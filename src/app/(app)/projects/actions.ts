@@ -46,8 +46,8 @@ export async function createProject(_: CreateProjectState, formData: FormData): 
   }
 
   revalidatePath("/projects");
-  // First stop for a new brand: teach Postbrain who it is.
-  redirect(`/projects/${project.id}/brain`);
+  // First stop for a new brand: the guided setup, from brand brain to the first approved post.
+  redirect(`/projects/${project.id}/start`);
 }
 
 // ---------------------------------------------------------------------------

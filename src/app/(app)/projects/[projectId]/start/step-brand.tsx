@@ -1,0 +1,286 @@
+"use client";
+
+import { ArrowRightIcon, PencilIcon } from "lucide-react";
+import Link from "next/link";
+import { useEffect, useState, useTransition } from "react";
+import { TelegramMark } from "@/components/brand/logo";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import { RULE_KIND_STYLES } from "@/lib/constants";
+import { cn } from "@/lib/utils";
+import { onboardBrand, reviewOnboardingRules } from "../brain/actions";
+import { isGuess, stripGuess } from "../brain/fields";
+import { readTelegramChannel } from "./actions";
+import { ErrorLine, StepFrame, Thinking, useStartNav } from "./step-frame";
+import type { SetupState } from "./steps";
+
+type Mode = "telegram" | "paste";
+
+// Remembered for the Channels step, so the channel we read can be added in one click.
+export function telegramHandleKey(projectId: string) {
+  return `postbrain:start:telegram:${projectId}`;
+}
+
+export function StepBrand({ state }: { state: SetupState }) {
+  return state.brand.onboarded ? <BrandSummary state={state} /> : <BrandInput state={state} />;
+}
+
+function BrandInput({ state }: { state: SetupState }) {
+  const { projectId } = state;
+  const { refresh } = useStartNav(projectId);
+  const [mode, setMode] = useState<Mode>("telegram");
+  const [handle, setHandle] = useState("");
+  const [found, setFound] = useState<{ title: string; count: number } | null>(null);
+  const [posts, setPosts] = useState("");
+  const [about, setAbout] = useState("");
+  const [error, setError] = useState<string>();
+  const [reading, startReading] = useTransition();
+  const [building, startBuilding] = useTransition();
+  const [startedAt, setStartedAt] = useState(0);
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    if (!building) return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [building]);
+
+  function read() {
+    setError(undefined);
+    startReading(async () => {
+      const result = await readTelegramChannel(projectId, handle);
+      if (result.error || !result.preview) return setError(result.error ?? "Couldn't read that channel.");
+      const { preview } = result;
+      setPosts(preview.posts.join("\n\n"));
+      setAbout([preview.title, preview.description].filter(Boolean).join("\n"));
+      setFound({ title: preview.title || `@${preview.handle}`, count: preview.posts.length });
+      window.sessionStorage.setItem(telegramHandleKey(projectId), JSON.stringify({ handle: `@${preview.handle}`, title: preview.title }));
+    });
+  }
+
+  function build() {
+    setError(undefined);
+    const fd = new FormData();
+    fd.set("path", "import");
+    fd.set("about", about);
+    fd.set("posts", posts);
+    setStartedAt(Date.now());
+    setNow(Date.now());
+    startBuilding(async () => {
+      const result = await onboardBrand(projectId, {}, fd);
+      if (result.error) return setError(result.error);
+      refresh();
+    });
+  }
+
+  const canBuild = posts.trim().length + about.trim().length >= 80;
+  const showMaterial = mode === "paste" || found !== null;
+  const elapsed = startedAt ? Math.max(0, Math.round((now - startedAt) / 1000)) : 0;
+
+  return (
+    <StepFrame
+      step="brand"
+      title="About your brand"
+      description="Show Postbrain how you already write. It drafts your voice, audience and first rules; you check them next."
+      actions={
+        <>
+          <Button type="button" onClick={build} disabled={!canBuild || building || reading}>
+            {building ? "Building your brand brain…" : "Build brand brain"}
+          </Button>
+          {building ? (
+            <Thinking text={elapsed >= 10 ? `Reading your posts… ${elapsed}s · up to a minute` : "Reading your posts…"} />
+          ) : !canBuild ? (
+            <span className="text-sm text-muted-foreground">{mode === "telegram" ? "Read a channel first." : "Paste a few posts or a short description."}</span>
+          ) : null}
+        </>
+      }
+    >
+      <div role="radiogroup" aria-label="Where should Postbrain read from?" className="grid gap-2 sm:grid-cols-2">
+        <ModeButton checked={mode === "telegram"} onClick={() => setMode("telegram")} disabled={building}>
+          <TelegramMark className="size-5" /> From a Telegram channel
+        </ModeButton>
+        <ModeButton checked={mode === "paste"} onClick={() => setMode("paste")} disabled={building}>
+          <PencilIcon className="size-4" /> Paste posts or text
+        </ModeButton>
+      </div>
+
+      {mode === "telegram" ? (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="start-handle">Public channel</Label>
+          <form
+            className="flex flex-col gap-2 sm:flex-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (handle.trim() && !reading) read();
+            }}
+          >
+            <Input
+              id="start-handle"
+              value={handle}
+              onChange={(e) => setHandle(e.target.value)}
+              maxLength={200}
+              placeholder="@yourchannel or t.me/yourchannel"
+              autoComplete="off"
+              className="sm:flex-1"
+              disabled={building}
+            />
+            <Button type="submit" variant="outline" disabled={!handle.trim() || reading || building}>
+              {reading ? "Reading…" : "Read posts"}
+            </Button>
+          </form>
+          <p className="text-xs text-muted-foreground">Postbrain reads the channel&apos;s public preview on t.me. Nothing is posted.</p>
+          {found ? (
+            <p role="status" className="mt-1 rounded-xl bg-[#e5f6ec] px-3 py-2 text-sm text-[#18794e]">
+              Found {found.count} recent {found.count === 1 ? "post" : "posts"} from {found.title}. Check them below, then build.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      <ErrorLine message={error} />
+
+      {showMaterial ? (
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="start-posts">Posts</Label>
+            <p className="-mt-0.5 text-xs text-muted-foreground">5–10 posts, separated by a blank line. Remove any that don&apos;t sound like you.</p>
+            <Textarea
+              id="start-posts"
+              value={posts}
+              onChange={(e) => setPosts(e.target.value)}
+              maxLength={30_000}
+              placeholder={"First post…\n\nSecond post…"}
+              className="max-h-[40dvh] min-h-40"
+              disabled={building}
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="start-about">
+              About the brand <span className="font-normal text-muted-foreground">(bio, website text, channel description)</span>
+            </Label>
+            <Textarea
+              id="start-about"
+              value={about}
+              onChange={(e) => setAbout(e.target.value)}
+              maxLength={30_000}
+              placeholder="What you do, for whom, and anything people should know."
+              className="min-h-20"
+              disabled={building}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      <p className="text-xs text-muted-foreground">
+        No posts yet?{" "}
+        <Link href={`/projects/${projectId}/brain`} className="font-medium text-foreground underline-offset-4 hover:underline">
+          Answer six short questions instead
+        </Link>
+        , then come back here.
+      </p>
+    </StepFrame>
+  );
+}
+
+function ModeButton({ checked, onClick, disabled, children }: { checked: boolean; onClick: () => void; disabled?: boolean; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      role="radio"
+      aria-checked={checked}
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(
+        "flex cursor-pointer items-center gap-2 rounded-xl border px-3 py-2.5 text-left text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-60",
+        checked ? "border-foreground/40 bg-background ring-1 ring-foreground/20" : "hover:border-foreground/25",
+      )}
+    >
+      {children}
+    </button>
+  );
+}
+
+function BrandSummary({ state }: { state: SetupState }) {
+  const { projectId, brand } = state;
+  const { go } = useStartNav(projectId);
+  const [pending, startTransition] = useTransition();
+  const [error, setError] = useState<string>();
+  const rules = brand.proposedRules.length > 0 ? brand.proposedRules : brand.activeRules;
+  const shown = rules.slice(0, 3);
+
+  function confirm() {
+    setError(undefined);
+    startTransition(async () => {
+      if (brand.proposedRules.length > 0) {
+        // Keeps every rule Postbrain proposed; they can be paused or deleted on Brand brain anytime.
+        const result = await reviewOnboardingRules(
+          projectId,
+          brand.proposedRules.map((r) => r.id),
+        );
+        if (result.error) return setError(result.error);
+      }
+      go("voice");
+    });
+  }
+
+  return (
+    <StepFrame
+      step="brand"
+      title="Here's how Postbrain sees your brand"
+      description="A first draft. If something's off, fix it in Brand brain; every draft follows what's there."
+      actions={
+        <>
+          <Button type="button" onClick={confirm} disabled={pending}>
+            {pending ? "Saving…" : "Looks right"}
+            <ArrowRightIcon />
+          </Button>
+          <Button variant="outline" nativeButton={false} render={<Link href={`/projects/${projectId}/brain`} />}>
+            Edit in Brand brain
+          </Button>
+        </>
+      }
+    >
+      <dl className="grid gap-3 md:grid-cols-2">
+        <SummaryRow label="Voice" value={brand.character} />
+        <SummaryRow label="Audience" value={brand.audience} />
+      </dl>
+      <div className="flex flex-col gap-2">
+        <h3 className="text-sm font-medium">
+          Rules every draft follows
+          {rules.length > shown.length ? <span className="font-normal text-muted-foreground"> · {rules.length - shown.length} more in Brand brain</span> : null}
+        </h3>
+        {shown.length > 0 ? (
+          <ul className="flex flex-col gap-1.5">
+            {shown.map((rule) => (
+              <li key={rule.id} className="flex items-start gap-2 rounded-xl border bg-panel px-3 py-2 text-sm">
+                <span className={cn("mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", RULE_KIND_STYLES[rule.kind].className)}>
+                  {RULE_KIND_STYLES[rule.kind].label}
+                </span>
+                <span className="min-w-0 break-words">{rule.text}</span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-sm text-muted-foreground">No rules yet. Postbrain learns them from your edits.</p>
+        )}
+      </div>
+      <ErrorLine message={error} />
+    </StepFrame>
+  );
+}
+
+function SummaryRow({ label, value }: { label: string; value: string | null }) {
+  const guess = isGuess(value);
+  const text = value ? (guess ? stripGuess(value) : value) : null;
+  return (
+    <div className="flex min-w-0 flex-col gap-1 rounded-xl border bg-panel p-3">
+      <dt className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+        {label}
+        {guess ? <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] text-brand-ink">Guess</span> : null}
+      </dt>
+      <dd className={cn("line-clamp-5 text-sm break-words whitespace-pre-line", !text && "text-muted-foreground")}>{text || "Not set yet"}</dd>
+    </div>
+  );
+}

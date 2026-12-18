@@ -4,6 +4,8 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Sat 19 Dec 2026 (hackathon day 2)
 
+- **05:30 · Guided onboarding at `/projects/[id]/start`:** new brands land there. Steps: about your brand (public Telegram channel read via `t.me/s/<handle>` only, fixed host, or pasted text) → pick a voice → channels → pillars → first post with the edit→rule moment → approve & publish. Progress comes from the database; no new tables.
+- **05:30 · Sidebar collapses to an icon rail** (not hidden), with tooltips. Home is full width with Next step / To do today / This week / This month.
 - **04:30 · Full marketing loop, without a page per stage** (`research/product/marketing-loop.md`): Understand → Research → Pillars → Schedule → Formats → Create → Publish → Results → Improve. It fits the existing pages plus **Results** (manual metrics + AI "what worked" → proposed rules with evidence, source `results`) and **Library** (v0 text: snippets inserted verbatim, glossary, reference posts; files later). Platform APIs can't give view counts before the freeze (Telegram bots can't read views; LinkedIn analytics needs partner review), so results are logged manually and the arithmetic is done in code, not by the model.
 - **04:30 · Multi-platform:** one idea (parent post) → one version per channel (child posts via `parent_id`), adapted by AI from `channels.instructions` + language + platform spec (`src/lib/platform-specs.ts`); YouTube extras in `content_items.platform_fields`. Later: rubric × channel table, channel-scoped rules.
 - **04:30 · Keep two levels (All brands → brand pages)** — standard practice (Buffer orgs, Planable workspaces, Vercel team → projects). All brands = brand cards only (Sam: "I liked the card-like design, nothing extra").
