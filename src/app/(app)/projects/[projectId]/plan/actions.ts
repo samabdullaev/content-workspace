@@ -7,22 +7,42 @@ import { loadBrandContext } from "@/lib/ai/context";
 import { PLAN_SYSTEM, planSchema } from "@/lib/ai/prompts/plan";
 import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
+import { cancelSchedule, schedulePost } from "../items/[itemId]/actions";
+import { MOVABLE_STATUSES } from "./plan-rules";
 
+type Result = { error?: string };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
-function planPath(projectId: string) {
-  return `/projects/${projectId}/plan`;
+async function requireUser() {
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims.sub;
+  if (!userId) throw new AiError("Your session expired. Sign in again.");
+  return { supabase, userId };
 }
 
-// Proposes ideas from today to the end of the given month. Nothing is saved until the user accepts.
+function revalidatePlan(projectId: string) {
+  revalidatePath(`/projects/${projectId}/plan`);
+  revalidatePath(`/projects/${projectId}/home`);
+}
+
+// Runs an action and turns AiError (session/AI problems) into a normal error result.
+async function guarded<T extends Result>(fn: () => Promise<T>): Promise<T | Result> {
+  try {
+    return await fn();
+  } catch (error) {
+    if (error instanceof AiError) return { error: error.message };
+    throw error;
+  }
+}
+
+// Proposes ideas from today to the end of the given month. Nothing is saved to the plan until the user accepts.
+// Replaces any earlier unreviewed ideas: the client asks the user before calling this when ideas are waiting.
 export async function proposeMonth(projectId: string, month: string): Promise<{ error?: string; count?: number }> {
   if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Invalid month." };
-  try {
-    const supabase = await createClient();
-    const { data } = await supabase.auth.getClaims();
-    const userId = data?.claims.sub;
-    if (!userId) return { error: "Your session expired. Sign in again." };
+  return guarded(async () => {
+    const { supabase, userId } = await requireUser();
 
     const context = await loadBrandContext(projectId);
     const rubrics = context.rubrics.filter((r) => r.active && r.per_month > 0);
@@ -40,6 +60,8 @@ export async function proposeMonth(projectId: string, month: string): Promise<{ 
       .from("content_items")
       .select("title, planned_for")
       .eq("project_id", projectId)
+      .eq("is_suggestion", false)
+      .neq("status", "archived")
       .gte("planned_for", monthStart)
       .lte("planned_for", monthEnd);
     if (error) return { error: error.message };
@@ -82,86 +104,187 @@ Plan posts from ${from} to ${monthEnd} (inclusive).`,
       });
     if (rows.length === 0) return { error: "No ideas fit this month. Try again or add rubrics." };
 
-    // Replace any earlier unreviewed suggestions with the new batch.
-    const { error: clearError } = await supabase.from("content_items").delete().eq("project_id", projectId).eq("is_suggestion", true)
-    .is("campaign_id", null);
+    const { error: clearError } = await supabase
+      .from("content_items")
+      .delete()
+      .eq("project_id", projectId)
+      .eq("is_suggestion", true)
+      .is("campaign_id", null);
     if (clearError) return { error: clearError.message };
     const { error: insertError } = await supabase.from("content_items").insert(rows);
     if (insertError) return { error: insertError.message };
 
-    revalidatePath(planPath(projectId));
+    revalidatePlan(projectId);
     return { count: rows.length };
-  } catch (error) {
-    if (error instanceof AiError) return { error: error.message };
-    throw error;
-  }
+  });
 }
 
-const idsSchema = z.array(z.string().uuid()).max(100);
+const idsSchema = z.array(z.string().uuid()).min(1, "Nothing selected.").max(100);
+const isoDate = z.string().regex(ISO_DATE, "Pick a valid date.");
 
-export async function acceptSuggestions(projectId: string, ids: string[]): Promise<{ error?: string }> {
-  const parsed = idsSchema.safeParse(ids);
-  if (!parsed.success || parsed.data.length === 0) return { error: "Nothing selected." };
-  const supabase = await createClient();
-  const { error } = await supabase
-    .from("content_items")
-    .update({ is_suggestion: false })
-    .eq("project_id", projectId)
-    .eq("is_suggestion", true)
-    .is("campaign_id", null)
-    .in("id", parsed.data);
-  if (error) return { error: error.message };
-  // Anything not accepted from this batch is discarded.
-  const { error: discardError } = await supabase
-    .from("content_items")
-    .delete()
-    .eq("project_id", projectId)
-    .eq("is_suggestion", true)
-    .is("campaign_id", null);
-  if (discardError) return { error: discardError.message };
-  revalidatePath(planPath(projectId));
-  return {};
+// Accepts the given ideas into the plan. Ideas not in the list stay waiting (never deleted here).
+// With plannedFor, the ideas land on that day instead of the proposed one (drag an idea to another day).
+export async function acceptSuggestions(projectId: string, ids: string[], plannedFor?: string): Promise<Result> {
+  const parsedIds = idsSchema.safeParse(ids);
+  if (!parsedIds.success) return { error: parsedIds.error.issues[0]?.message };
+  const parsedDate = plannedFor === undefined ? undefined : isoDate.safeParse(plannedFor);
+  if (parsedDate && !parsedDate.success) return { error: parsedDate.error.issues[0]?.message };
+  return guarded(async () => {
+    const { supabase } = await requireUser();
+    const { data, error } = await supabase
+      .from("content_items")
+      .update(parsedDate ? { is_suggestion: false, planned_for: parsedDate.data } : { is_suggestion: false })
+      .eq("project_id", projectId)
+      .eq("is_suggestion", true)
+      .is("campaign_id", null)
+      .in("id", parsedIds.data)
+      .select("id");
+    if (error) return { error: error.message };
+    if (!data?.length) return { error: "These ideas are gone. Refresh the page." };
+    revalidatePlan(projectId);
+    return {};
+  });
 }
 
-export async function discardSuggestions(projectId: string): Promise<{ error?: string }> {
-  const supabase = await createClient();
-  const { error } = await supabase.from("content_items").delete().eq("project_id", projectId).eq("is_suggestion", true)
-    .is("campaign_id", null);
-  if (error) return { error: error.message };
-  revalidatePath(planPath(projectId));
-  return {};
+const restorableSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  raw_input: z.string().max(20_000).nullable(),
+  planned_for: isoDate.nullable(),
+  rubric_id: z.string().uuid().nullable(),
+  channel_id: z.string().uuid().nullable(),
+});
+export type SkippedIdea = z.infer<typeof restorableSchema>;
+
+// Skips one idea. Returns its fields so the client can offer Undo.
+export async function skipSuggestion(projectId: string, id: string): Promise<Result & { skipped?: SkippedIdea }> {
+  const parsed = z.string().uuid().safeParse(id);
+  if (!parsed.success) return { error: "Unknown idea." };
+  return guarded(async () => {
+    const { supabase } = await requireUser();
+    const { data, error } = await supabase
+      .from("content_items")
+      .delete()
+      .eq("project_id", projectId)
+      .eq("id", parsed.data)
+      .eq("is_suggestion", true)
+      .is("campaign_id", null)
+      .select("title, raw_input, planned_for, rubric_id, channel_id");
+    if (error) return { error: error.message };
+    if (!data?.length) return { error: "This idea is already gone." };
+    revalidatePlan(projectId);
+    return { skipped: data[0] };
+  });
+}
+
+// Undo for skipSuggestion: puts the idea back as a waiting suggestion.
+export async function restoreSuggestion(projectId: string, idea: SkippedIdea): Promise<Result> {
+  const parsed = restorableSchema.safeParse(idea);
+  if (!parsed.success) return { error: "Couldn't restore that idea." };
+  return guarded(async () => {
+    const { supabase, userId } = await requireUser();
+    const { error } = await supabase.from("content_items").insert({
+      ...parsed.data,
+      project_id: projectId,
+      source: "ai_plan",
+      is_suggestion: true,
+      created_by: userId,
+    });
+    if (error) return { error: error.message };
+    revalidatePlan(projectId);
+    return {};
+  });
+}
+
+export async function discardSuggestions(projectId: string): Promise<Result> {
+  return guarded(async () => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase
+      .from("content_items")
+      .delete()
+      .eq("project_id", projectId)
+      .eq("is_suggestion", true)
+      .is("campaign_id", null);
+    if (error) return { error: error.message };
+    revalidatePlan(projectId);
+    return {};
+  });
 }
 
 const newItemSchema = z.object({
   title: z.string().trim().min(1, "Give the post a title.").max(200),
   rubric_id: z.string().uuid().nullable(),
-  planned_for: z.string().regex(ISO_DATE).nullable(),
+  planned_for: isoDate.nullable(),
 });
 
-export async function createItem(projectId: string, _: { error?: string }, formData: FormData): Promise<{ error?: string; ok?: boolean }> {
-  const raw = Object.fromEntries(formData);
-  const parsed = newItemSchema.safeParse({
-    title: raw.title,
-    rubric_id: raw.rubric_id || null,
-    planned_for: raw.planned_for || null,
-  });
+export async function createItem(projectId: string, input: z.input<typeof newItemSchema>): Promise<Result & { id?: string }> {
+  const parsed = newItemSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-
-  const supabase = await createClient();
-  const { data } = await supabase.auth.getClaims();
-  let channelId: string | null = null;
-  if (parsed.data.rubric_id) {
-    const { data: rubric } = await supabase.from("rubrics").select("channel_id").eq("id", parsed.data.rubric_id).single();
-    channelId = rubric?.channel_id ?? null;
-  }
-  const { error } = await supabase.from("content_items").insert({
-    project_id: projectId,
-    ...parsed.data,
-    channel_id: channelId,
-    source: "team",
-    created_by: data?.claims.sub,
+  return guarded(async () => {
+    const { supabase, userId } = await requireUser();
+    let channelId: string | null = null;
+    if (parsed.data.rubric_id) {
+      const { data: rubric, error } = await supabase
+        .from("rubrics")
+        .select("channel_id")
+        .eq("id", parsed.data.rubric_id)
+        .eq("project_id", projectId)
+        .single();
+      if (error) return { error: "That rubric no longer exists. Pick another one." };
+      channelId = rubric.channel_id;
+    }
+    const { data, error } = await supabase
+      .from("content_items")
+      .insert({ project_id: projectId, ...parsed.data, channel_id: channelId, source: "team", created_by: userId })
+      .select("id")
+      .single();
+    if (error) return { error: error.message };
+    revalidatePlan(projectId);
+    return { id: data.id };
   });
-  if (error) return { error: error.message };
-  revalidatePath(planPath(projectId));
-  return { ok: true };
+}
+
+// Moves a post on the plan: a new day (or no day) and/or a new working status.
+// Scheduled and published posts are fixed by their send time: they never move here.
+// Reviewers are limited further by the DB trigger (status only, review states only).
+const moveSchema = z
+  .object({
+    planned_for: isoDate.nullable().optional(),
+    status: z.enum(MOVABLE_STATUSES).optional(),
+  })
+  .refine((v) => v.planned_for !== undefined || v.status !== undefined, "Nothing to change.");
+
+export async function moveItem(projectId: string, itemId: string, changes: z.input<typeof moveSchema>): Promise<Result> {
+  const id = z.string().uuid().safeParse(itemId);
+  const parsed = moveSchema.safeParse(changes);
+  if (!id.success) return { error: "Unknown post." };
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  return guarded(async () => {
+    const { supabase } = await requireUser();
+    const { data, error } = await supabase
+      .from("content_items")
+      .update(parsed.data)
+      .eq("project_id", projectId)
+      .eq("id", id.data)
+      .eq("is_suggestion", false)
+      .in("status", [...MOVABLE_STATUSES])
+      .select("id");
+    if (error) return { error: error.message };
+    if (!data?.length) return { error: "This post changed in the meantime. Refresh the page." };
+    revalidatePlan(projectId);
+    return {};
+  });
+}
+
+// Board: Approved → Scheduled goes through the editor's scheduling rules (body, channel, time).
+export async function scheduleFromPlan(projectId: string, itemId: string, when: string): Promise<Result> {
+  const result = await schedulePost(projectId, itemId, when);
+  if (!result.error) revalidatePlan(projectId);
+  return result;
+}
+
+// Board: Scheduled → Approved cancels the send.
+export async function unscheduleFromPlan(projectId: string, itemId: string): Promise<Result> {
+  const result = await cancelSchedule(projectId, itemId);
+  if (!result.error) revalidatePlan(projectId);
+  return result;
 }

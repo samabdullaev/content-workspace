@@ -1,235 +1,123 @@
 "use client";
 
-import { DatePicker } from "@/components/app/controls/date-picker";
-import { SelectField } from "@/components/app/controls/select-field";
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  pointerWithin,
+  rectIntersection,
+  useSensor,
+  useSensors,
+  type Announcements,
+  type CollisionDetection,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { PlusIcon } from "lucide-react";
 import Link from "next/link";
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useId, useOptimistic, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
 import { AiMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { PLATFORMS, RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
-import type { Database } from "@/lib/supabase/database.types";
-import { itemReason } from "@/lib/item-reason";
-import { cn } from "@/lib/utils";
-import { acceptSuggestions, createItem, discardSuggestions, proposeMonth } from "./actions";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { STATUS_STYLES } from "@/lib/constants";
+import {
+  acceptSuggestions,
+  discardSuggestions,
+  moveItem,
+  proposeMonth,
+  restoreSuggestion,
+  scheduleFromPlan,
+  skipSuggestion,
+  unscheduleFromPlan,
+} from "./actions";
+import { PlanBoard } from "./plan-board";
+import { PlanCalendar } from "./plan-calendar";
+import { DragPreview, PlanProvider, type DragSource } from "./plan-cards";
+import { ConfirmDialog, FILTER_STATUSES, IdeasStrip, Kbd, PlanFilters, ScheduleDialog, ShortcutsDialog } from "./plan-controls";
+import {
+  brandDayOf,
+  brandTimeOf,
+  checkBoardDrop,
+  checkDayDrop,
+  dayOf,
+  formatDay,
+  isMovable,
+  shiftMonth,
+  type Channel,
+  type DropCheck,
+  type Item,
+  type Role,
+  type Rubric,
+  type Status,
+  type Suggestion,
+  type View,
+} from "./plan-rules";
+import { useMonthHref } from "./month-nav";
+import { QuickAdd } from "./quick-add";
 
-type Tables = Database["public"]["Tables"];
-type Item = Pick<Tables["content_items"]["Row"], "id" | "title" | "status" | "planned_for" | "rubric_id" | "channel_id" | "raw_input" | "scheduled_at"> & {
-  draft_options: { chosen: boolean }[];
-};
-type Suggestion = Pick<Tables["content_items"]["Row"], "id" | "title" | "raw_input" | "planned_for" | "rubric_id">;
-type Rubric = Pick<Tables["rubrics"]["Row"], "id" | "name" | "color">;
-type Channel = Pick<Tables["channels"]["Row"], "id" | "name" | "platform">;
-type Status = Database["public"]["Enums"]["item_status"];
+type ItemPatch = { id: string } & Partial<Pick<Item, "planned_for" | "status" | "scheduled_at">>;
+type MoveChanges = Parameters<typeof moveItem>[2];
 
-const BOARD: Status[] = ["idea", "drafting", "in_review", "approved", "scheduled", "published"];
-
-function formatDay(iso: string) {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
-}
-
-function RubricPill({ rubric }: { rubric?: Rubric }) {
-  if (!rubric) return null;
-  return (
-    <span className={cn("self-start rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase", RUBRIC_COLOR_STYLES[rubric.color].className)}>
-      {rubric.name}
-    </span>
-  );
-}
-
-function ItemCard({ projectId, item, rubric, channel }: { projectId: string; item: Item; rubric?: Rubric; channel?: Channel }) {
-  return (
-    <Link
-      href={`/projects/${projectId}/items/${item.id}`}
-      className="flex flex-col gap-2 rounded-xl border bg-card p-3 shadow-[0_1px_2px_rgba(17,17,17,0.05)] transition hover:border-foreground/20 hover:shadow-md"
-    >
-      <RubricPill rubric={rubric} />
-      <span className="text-[13.5px] leading-snug font-semibold">{item.title}</span>
-      <span className="text-xs text-muted-foreground">{itemReason(item)}</span>
-      <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-        {item.planned_for ? <span className="rounded-md border px-1.5 py-0.5">{formatDay(item.planned_for)}</span> : <span>No date</span>}
-        {channel ? <span>{PLATFORMS[channel.platform].label}</span> : null}
-      </span>
-    </Link>
-  );
-}
-
-function IdeaReview({ projectId, ideas, rubrics }: { projectId: string; ideas: Suggestion[]; rubrics: Map<string, Rubric> }) {
-  const [unselected, setUnselected] = useState<Set<string>>(() => new Set());
-  const [pending, startTransition] = useTransition();
-  const [error, setError] = useState<string>();
-  const selected = ideas.filter((i) => !unselected.has(i.id)).map((i) => i.id);
-
-  function run(fn: () => Promise<{ error?: string }>) {
-    startTransition(async () => {
-      const result = await fn();
-      if (result.error) setError(result.error);
-    });
-  }
-
-  return (
-    <section className="flex flex-col gap-3 rounded-2xl border-[1.5px] border-dashed border-[#ffb497] bg-[#fffbf8] p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <AiMark />
-        <span className="text-sm">
-          <b>{ideas.length} ideas</b> <span className="text-muted-foreground">from your rubrics. Untick the ones you don&apos;t want.</span>
-        </span>
-        <div className="ml-auto flex gap-2">
-          <Button variant="outline" size="sm" disabled={pending} onClick={() => run(() => discardSuggestions(projectId))}>
-            Discard
-          </Button>
-          <Button size="sm" disabled={pending || selected.length === 0} onClick={() => run(() => acceptSuggestions(projectId, selected))}>
-            {pending ? "Saving…" : `Add ${selected.length} to plan`}
-          </Button>
-        </div>
-      </div>
-      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-      <ul className="flex flex-col divide-y rounded-xl border bg-card">
-        {ideas.map((idea) => (
-          <li key={idea.id}>
-            <label className="flex cursor-pointer items-start gap-3 p-3">
-              <input
-                type="checkbox"
-                className="mt-1 size-4 accent-foreground"
-                checked={!unselected.has(idea.id)}
-                onChange={() =>
-                  setUnselected((prev) => {
-                    const next = new Set(prev);
-                    if (next.has(idea.id)) next.delete(idea.id);
-                    else next.add(idea.id);
-                    return next;
-                  })
-                }
-              />
-              <span className="w-16 shrink-0 pt-0.5 text-xs text-muted-foreground">{idea.planned_for ? formatDay(idea.planned_for) : ""}</span>
-              <span className="flex flex-1 flex-col gap-1">
-                <span className="flex flex-wrap items-center gap-2">
-                  <RubricPill rubric={idea.rubric_id ? rubrics.get(idea.rubric_id) : undefined} />
-                  <span className="text-sm font-semibold">{idea.title}</span>
-                </span>
-                {idea.raw_input ? <span className="text-xs leading-relaxed text-muted-foreground">{idea.raw_input}</span> : null}
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function NewItemForm({ projectId, rubrics }: { projectId: string; rubrics: Rubric[] }) {
-  const [state, action, pending] = useActionState(createItem.bind(null, projectId), {});
-  const formRef = useRef<HTMLFormElement>(null);
-  // Only the title clears after adding, so several ideas can go into the same rubric and day quickly.
-  useEffect(() => {
-    const title = formRef.current?.elements.namedItem("title");
-    if (state.ok && title instanceof HTMLInputElement) {
-      title.value = "";
-      title.focus();
+/** View and filters live in the URL (?view=calendar|board&status=a,b&rubric=id,id) so they survive reloads and can be linked to. */
+function useUrlState(rubrics: Map<string, Rubric>) {
+  const params = useSearchParams();
+  const view: View = params.get("view") === "board" ? "board" : "calendar";
+  const statusFilter = (params.get("status")?.split(",") ?? []).filter((s): s is Status => (FILTER_STATUSES as string[]).includes(s));
+  const rubricFilter = (params.get("rubric")?.split(",") ?? []).filter((id) => rubrics.has(id));
+  const update = useCallback((changes: Record<string, string | null>, mode: "push" | "replace") => {
+    const next = new URLSearchParams(window.location.search);
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
     }
-  }, [state]);
-  return (
-    <form ref={formRef} action={action} className="flex flex-wrap items-center gap-2">
-      <Input name="title" placeholder="New post idea…" aria-label="New post title" className="min-w-52 flex-1" maxLength={200} />
-      <SelectField
-        name="rubric_id"
-        aria-label="Rubric"
-        defaultValue=""
-        placeholder="No rubric"
-        className="w-48"
-        options={[{ value: "", label: "No rubric" }, ...rubrics.map((r) => ({ value: r.id, label: r.name, dotClassName: cn(RUBRIC_COLOR_STYLES[r.color].className, "ring-1 ring-foreground/15") }))]}
-      />
-      <DatePicker name="planned_for" aria-label="Planned date" placeholder="No date" className="w-44" />
-      <Button type="submit" variant="outline" disabled={pending}>
-        Add
-      </Button>
-      {state.error ? <p role="alert" className="basis-full text-sm text-destructive">{state.error}</p> : null}
-    </form>
-  );
+    const qs = next.toString();
+    const url = qs ? `?${qs}` : window.location.pathname;
+    if (mode === "push") window.history.pushState(null, "", url);
+    else window.history.replaceState(null, "", url);
+  }, []);
+  return { view, statusFilter, rubricFilter, update };
 }
 
-function CalendarView({
-  projectId,
-  month,
-  today,
-  items,
-  rubrics,
-}: {
-  projectId: string;
-  month: string;
-  today: string;
-  items: Item[];
-  rubrics: Map<string, Rubric>;
-}) {
-  const [y, m] = month.split("-").map(Number);
-  const days = new Date(Date.UTC(y, m, 0)).getUTCDate();
-  const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // Monday first
-  const byDay = new Map<string, Item[]>();
-  for (const item of items) {
-    if (!item.planned_for) continue;
-    byDay.set(item.planned_for, [...(byDay.get(item.planned_for) ?? []), item]);
-  }
-  return (
-    <div className="overflow-x-auto">
-      <div className="grid min-w-[760px] grid-cols-7 gap-1.5">
-        {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d) => (
-          <div key={d} className="px-1 pb-1 text-xs font-medium text-muted-foreground">
-            {d}
-          </div>
-        ))}
-        {Array.from({ length: offset }, (_, i) => (
-          <div key={`pad-${i}`} />
-        ))}
-        {Array.from({ length: days }, (_, i) => {
-          const iso = `${month}-${String(i + 1).padStart(2, "0")}`;
-          const dayItems = byDay.get(iso) ?? [];
-          const isToday = iso === today;
-          return (
-            <div
-              key={iso}
-              className={cn(
-                "flex min-h-24 flex-col gap-1 rounded-xl border p-1.5",
-                dayItems.length === 0 && iso > today ? "hatch border-dashed" : "bg-card",
-                isToday && "border-brand",
-              )}
-            >
-              <span
-                className={cn(
-                  "flex size-6 items-center justify-center rounded-full text-xs",
-                  isToday ? "bg-brand font-semibold text-white" : "text-muted-foreground",
-                )}
-              >
-                {i + 1}
-              </span>
-              {dayItems.map((item) => {
-                const rubric = item.rubric_id ? rubrics.get(item.rubric_id) : undefined;
-                return (
-                  <Link
-                    key={item.id}
-                    href={`/projects/${projectId}/items/${item.id}`}
-                    className={cn(
-                      "truncate rounded-md px-1.5 py-1 text-[11.5px] leading-tight",
-                      rubric ? RUBRIC_COLOR_STYLES[rubric.color].className : "bg-muted",
-                    )}
-                    title={item.title}
-                  >
-                    {STATUS_STYLES[item.status].symbol} {item.title}
-                  </Link>
-                );
-              })}
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
+function isTyping(target: EventTarget | null) {
+  if (!(target instanceof HTMLElement)) return false;
+  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.closest("[role=dialog],[role=menu],[role=listbox]") !== null;
 }
+
+// Pointer first (what's under the cursor); rectangles for the keyboard sensor.
+const collision: CollisionDetection = (args) => {
+  const hits = pointerWithin(args);
+  return hits.length > 0 ? hits : rectIntersection(args);
+};
+
+function sourceTitle(data: unknown) {
+  const source = data as DragSource | undefined;
+  if (!source) return "the post";
+  return `"${source.kind === "item" ? source.item.title : source.idea.title}"`;
+}
+function targetLabel(id: string | number | undefined) {
+  const s = String(id ?? "");
+  if (s.startsWith("col:")) return STATUS_STYLES[s.slice(4) as Status]?.label ?? s;
+  if (s.startsWith("day:")) return formatDay(s.slice(4), true);
+  if (s === "tray") return "No date";
+  return "nowhere";
+}
+const announcements: Announcements = {
+  onDragStart: ({ active }) => `Picked up ${sourceTitle(active.data.current)}.`,
+  onDragOver: ({ active, over }) => (over ? `${sourceTitle(active.data.current)} is over ${targetLabel(over.id)}.` : `${sourceTitle(active.data.current)} is no longer over a target.`),
+  onDragEnd: ({ active, over }) => (over ? `Dropped ${sourceTitle(active.data.current)} on ${targetLabel(over.id)}.` : `${sourceTitle(active.data.current)} was dropped back.`),
+  onDragCancel: ({ active }) => `Cancelled. ${sourceTitle(active.data.current)} stays where it was.`,
+};
 
 export function PlanView({
   projectId,
   month,
   today,
+  role,
+  currentMonth,
   items,
   suggestions,
   rubrics,
@@ -238,86 +126,389 @@ export function PlanView({
   projectId: string;
   month: string;
   today: string;
+  role: Role;
+  currentMonth: string;
   items: Item[];
   suggestions: Suggestion[];
   rubrics: Rubric[];
   channels: Channel[];
 }) {
+  const router = useRouter();
   const rubricMap = new Map(rubrics.map((r) => [r.id, r]));
   const channelMap = new Map(channels.map((c) => [c.id, c]));
-  const [error, setError] = useState<string>();
-  const [pending, startTransition] = useTransition();
+  const url = useUrlState(rubricMap);
+  const updateUrl = url.update;
+  const monthHref = useMonthHref(`/projects/${projectId}/plan`, currentMonth);
+  const prevHref = monthHref(shiftMonth(month, -1));
+  const nextHref = monthHref(shiftMonth(month, 1));
+  const canEdit = role !== "reviewer";
+
+  // Optimistic copies: moves and idea decisions show at once; they fall back to the server data if an action fails.
+  const [liveItems, patchItem] = useOptimistic(items, (state, patch: ItemPatch) => state.map((i) => (i.id === patch.id ? { ...i, ...patch } : i)));
+  const [liveIdeas, hideIdeas] = useOptimistic(suggestions, (state, ids: string[] | "all") => (ids === "all" ? [] : state.filter((s) => !ids.includes(s.id))));
+  const [, startMove] = useTransition();
+  const [bulkPending, startBulk] = useTransition();
+  const [planning, startPlanning] = useTransition();
+  const [schedulePending, startSchedule] = useTransition();
+
+  const [planError, setPlanError] = useState<string>();
+  const [newOpen, setNewOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [confirmReplace, setConfirmReplace] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [scheduling, setScheduling] = useState<Item | null>(null);
+  const [scheduleError, setScheduleError] = useState<string>();
+  const [active, setActive] = useState<DragSource | null>(null);
+  const justDragged = useRef(false);
+
+  // ---- filters ----
+  const matchesRubric = (rubricId: string | null) => url.rubricFilter.length === 0 || (rubricId !== null && url.rubricFilter.includes(rubricId));
+  const shownItems = liveItems.filter((i) => matchesRubric(i.rubric_id) && (url.statusFilter.length === 0 || url.statusFilter.includes(i.status)));
+  const shownIdeas = liveIdeas.filter((s) => matchesRubric(s.rubric_id) && (url.statusFilter.length === 0 || url.statusFilter.includes("idea")));
+  const filtering = url.rubricFilter.length > 0 || url.statusFilter.length > 0;
+  const activeRubrics = rubrics.filter((r) => r.active && r.per_month > 0);
+
+  // ---- moves ----
+  function move(id: string, changes: MoveChanges, undo?: { changes: MoveChanges; label: string }) {
+    startMove(async () => {
+      patchItem({ id, ...changes });
+      const result = await moveItem(projectId, id, changes);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      if (undo) toast.success(undo.label, { duration: 5000, action: { label: "Undo", onClick: () => move(id, undo.changes) } });
+    });
+  }
+
+  function unschedule(item: Item) {
+    startMove(async () => {
+      patchItem({ id: item.id, status: "approved", scheduled_at: null });
+      const result = await unscheduleFromPlan(projectId, item.id);
+      if (result.error) toast.error(result.error);
+      else toast.success(`Unscheduled · back in Approved`);
+    });
+  }
+
+  function schedule(item: Item, when: string) {
+    startSchedule(async () => {
+      setScheduleError(undefined);
+      patchItem({ id: item.id, status: "scheduled", scheduled_at: when });
+      const result = await scheduleFromPlan(projectId, item.id, when);
+      if (result.error) {
+        setScheduleError(result.error);
+        return;
+      }
+      setScheduling(null);
+      toast.success(`Scheduled for ${formatDay(brandDayOf(when), true)}, ${brandTimeOf(when)}`);
+    });
+  }
+
+  // ---- AI ideas ----
+  function accept(idea: Suggestion, day?: string) {
+    startMove(async () => {
+      hideIdeas([idea.id]);
+      const result = await acceptSuggestions(projectId, [idea.id], day);
+      if (result.error) toast.error(result.error);
+      else toast.success(day && day !== idea.planned_for ? `Added to ${formatDay(day, true)}` : "Added to the plan");
+    });
+  }
+
+  function skip(idea: Suggestion) {
+    startMove(async () => {
+      hideIdeas([idea.id]);
+      const result = await skipSuggestion(projectId, idea.id);
+      if (result.error || !result.skipped) {
+        toast.error(result.error ?? "Couldn't skip that idea.");
+        return;
+      }
+      const skipped = result.skipped;
+      toast("Skipped", {
+        duration: 5000,
+        action: {
+          label: "Undo",
+          onClick: () =>
+            startMove(async () => {
+              const restored = await restoreSuggestion(projectId, skipped);
+              if (restored.error) toast.error(restored.error);
+            }),
+        },
+      });
+    });
+  }
+
+  function addAll() {
+    const ids = shownIdeas.map((s) => s.id);
+    if (ids.length === 0) return;
+    startBulk(async () => {
+      hideIdeas(ids);
+      const result = await acceptSuggestions(projectId, ids.slice(0, 100));
+      if (result.error) toast.error(result.error);
+      else toast.success(`${ids.length} ${ids.length === 1 ? "idea" : "ideas"} added to the plan`);
+    });
+  }
+
+  function discardAll() {
+    startBulk(async () => {
+      hideIdeas("all");
+      const result = await discardSuggestions(projectId);
+      if (result.error) toast.error(result.error);
+      else toast("Ideas discarded. You can plan again any time.");
+    });
+  }
+
+  function planWithAi() {
+    startPlanning(async () => {
+      setPlanError(undefined);
+      const result = await proposeMonth(projectId, month);
+      if (result.error) setPlanError(result.error);
+      else toast.success(`${result.count} ideas are waiting on the ${url.view === "board" ? "board" : "calendar"}`);
+    });
+  }
+  const askPlan = () => (liveIdeas.length > 0 ? setConfirmReplace(true) : planWithAi());
+
+  // ---- drag and drop ----
+  // Stable id so the drag-and-drop accessibility attributes match between server and browser.
+  const dndId = useId();
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(TouchSensor, { activationConstraint: { delay: 250, tolerance: 8 } }),
+    useSensor(KeyboardSensor, { keyboardCodes: { start: ["Space"], cancel: ["Escape"], end: ["Space"] } }),
+  );
+
+  function check(source: DragSource, targetId: string): DropCheck | null {
+    if (targetId.startsWith("col:")) {
+      if (source.kind !== "item") return null;
+      return checkBoardDrop(source.item, targetId.slice(4) as Status, role);
+    }
+    const day = targetId.startsWith("day:") ? targetId.slice(4) : targetId === "tray" ? null : undefined;
+    if (day === undefined) return null;
+    if (source.kind === "item") {
+      if (dayOf(source.item) === day) return { ok: true, kind: "none" };
+      return checkDayDrop(day, today, "item");
+    }
+    return checkDayDrop(day, today, "idea");
+  }
+
+  function onDragStart(event: DragStartEvent) {
+    setActive((event.active.data.current as DragSource | undefined) ?? null);
+  }
+
+  function endDrag() {
+    setActive(null);
+    justDragged.current = true;
+    setTimeout(() => (justDragged.current = false), 60);
+  }
+
+  function onDragEnd(event: DragEndEvent) {
+    endDrag();
+    const source = event.active.data.current as DragSource | undefined;
+    if (!source || !event.over) return;
+    const targetId = String(event.over.id);
+    const verdict = check(source, targetId);
+    if (!verdict) return;
+    if (!verdict.ok) {
+      toast(verdict.reason);
+      return;
+    }
+    if (source.kind === "idea") {
+      if (verdict.kind === "accept") accept(source.idea, targetId.slice(4));
+      return;
+    }
+    const item = source.item;
+    switch (verdict.kind) {
+      case "status": {
+        const status = targetId.slice(4) as Status;
+        if (!isMovable(item.status) || !isMovable(status)) return;
+        move(item.id, { status }, { changes: { status: item.status }, label: `Moved to ${STATUS_STYLES[status].label}` });
+        return;
+      }
+      case "date": {
+        const day = targetId === "tray" ? null : targetId.slice(4);
+        move(item.id, { planned_for: day }, { changes: { planned_for: item.planned_for }, label: day ? `Moved to ${formatDay(day, true)}` : "Date cleared" });
+        return;
+      }
+      case "schedule":
+        setScheduleError(undefined);
+        setScheduling(item);
+        return;
+      case "unschedule":
+        unschedule(item);
+        return;
+    }
+  }
+
+  // ---- keyboard ----
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+      if (document.querySelector("[data-slot=popover-content],[data-slot=dialog-content]")) return;
+      const key = e.key.toLowerCase();
+      if (key === "n" && canEdit) setNewOpen(true);
+      else if (key === "c") updateUrl({ view: null }, "push");
+      else if (key === "b") updateUrl({ view: "board" }, "push");
+      else if (key === "[") router.push(prevHref);
+      else if (key === "]") router.push(nextHref);
+      else if (e.key === "?") setShortcutsOpen(true);
+      else return;
+      e.preventDefault();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [canEdit, updateUrl, router, prevHref, nextHref]);
+
+  const defaultRubric = url.rubricFilter.length === 1 ? url.rubricFilter[0] : undefined;
 
   return (
-    <div className="flex flex-col gap-5">
-      {suggestions.length > 0 ? (
-        <IdeaReview projectId={projectId} ideas={suggestions} rubrics={rubricMap} />
-      ) : (
-        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-[#efede9] px-3 py-2.5">
-          <AiMark />
-          <span className="text-sm">
-            {pending ? (
-              "Reading your brand brain and rubrics…"
-            ) : (
-              <>
-                <b>Plan the rest of the month</b> <span className="text-muted-foreground">from your {rubrics.length} rubrics.</span>
-              </>
-            )}
-          </span>
-          <Button
-            size="sm"
-            className="ml-auto"
-            disabled={pending}
-            onClick={() =>
-              startTransition(async () => {
-                setError(undefined);
-                const result = await proposeMonth(projectId, month);
-                if (result.error) setError(result.error);
-              })
-            }
-          >
-            {pending ? "Planning…" : "Plan with AI"}
-          </Button>
-        </div>
-      )}
-      {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-      <NewItemForm projectId={projectId} rubrics={rubrics} />
-      <Tabs defaultValue="board">
-        <TabsList>
-          <TabsTrigger value="board">Board</TabsTrigger>
-          <TabsTrigger value="calendar">Calendar</TabsTrigger>
-        </TabsList>
-        <TabsContent value="board" className="mt-4">
-          <div className="overflow-x-auto pb-2">
-            <div className="grid min-w-[900px] grid-cols-6 gap-2.5">
-              {BOARD.map((status) => {
-                const style = STATUS_STYLES[status];
-                const column = items.filter((i) => i.status === status);
-                return (
-                  <div key={status} className="flex flex-col gap-2.5">
-                    <span className={cn("inline-flex items-center gap-1.5 self-start rounded-full px-2.5 py-1 text-xs font-medium", style.className)}>
-                      {style.symbol} {style.label}
-                      <span className="rounded-full bg-white px-1.5 text-[11px] text-foreground">{column.length}</span>
-                    </span>
-                    {column.map((item) => (
-                      <ItemCard
-                        key={item.id}
-                        projectId={projectId}
-                        item={item}
-                        rubric={item.rubric_id ? rubricMap.get(item.rubric_id) : undefined}
-                        channel={item.channel_id ? channelMap.get(item.channel_id) : undefined}
-                      />
-                    ))}
-                  </div>
-                );
-              })}
-            </div>
+    <PlanProvider
+      value={{
+        projectId,
+        today,
+        role,
+        rubrics: rubricMap,
+        channels: channelMap,
+        active,
+        check: (id) => (active ? check(active, id) : null),
+        consumeClick: () => justDragged.current,
+        accept,
+        skip,
+        pendingIdeas: bulkPending,
+      }}
+    >
+      <div className="flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <Tabs value={url.view} onValueChange={(v) => url.update({ view: v === "board" ? "board" : null }, "push")}>
+            <TabsList>
+              <TabsTrigger value="calendar">Calendar</TabsTrigger>
+              <TabsTrigger value="board">Board</TabsTrigger>
+            </TabsList>
+          </Tabs>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-9 gap-2"
+              disabled={planning || !canEdit || activeRubrics.length === 0}
+              onClick={askPlan}
+            >
+              <AiMark className="size-5 rounded-md [&_svg]:size-3" />
+              {planning ? "Planning…" : "Plan with AI"}
+            </Button>
+            {canEdit ? (
+              <QuickAdd
+                projectId={projectId}
+                rubrics={rubrics}
+                defaultRubric={defaultRubric}
+                open={newOpen}
+                onOpenChange={setNewOpen}
+                trigger={
+                  <Button size="sm" className="h-9 gap-2">
+                    <PlusIcon />
+                    New idea
+                    <Kbd className="hidden sm:inline-flex">N</Kbd>
+                  </Button>
+                }
+              />
+            ) : null}
           </div>
-        </TabsContent>
-        <TabsContent value="calendar" className="mt-4">
-          <CalendarView projectId={projectId} month={month} today={today} items={items} rubrics={rubricMap} />
-        </TabsContent>
-      </Tabs>
-    </div>
+        </div>
+
+        {rubrics.length === 0 ? (
+          <p className="rounded-xl border border-dashed bg-card/60 px-3 py-2.5 text-sm text-muted-foreground">
+            Plans are built from rubrics.{" "}
+            <Link href={`/projects/${projectId}/rubrics`} className="font-medium text-foreground underline underline-offset-4">
+              Add a rubric
+            </Link>{" "}
+            and Plan with AI fills the month for you.
+          </p>
+        ) : (
+          <PlanFilters
+            rubrics={rubrics}
+            monthItems={liveItems}
+            rubricFilter={url.rubricFilter}
+            statusFilter={url.statusFilter}
+            onRubrics={(ids) => url.update({ rubric: ids.join(",") || null }, "replace")}
+            onStatuses={(s) => url.update({ status: s.join(",") || null }, "replace")}
+          />
+        )}
+
+        <IdeasStrip
+          count={liveIdeas.length}
+          view={url.view}
+          planning={planning}
+          bulkPending={bulkPending}
+          rubricCount={activeRubrics.length}
+          error={planError}
+          onAddAll={addAll}
+          onDiscard={() => setConfirmDiscard(true)}
+          onPlanAgain={askPlan}
+        />
+
+        {filtering && shownItems.length === 0 && shownIdeas.length === 0 ? (
+          <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            No posts match these filters.
+            <Button variant="link" size="sm" className="h-auto p-0" onClick={() => url.update({ rubric: null, status: null }, "replace")}>
+              Clear filters
+            </Button>
+          </p>
+        ) : null}
+        {!filtering && liveItems.length === 0 && liveIdeas.length === 0 && rubrics.length > 0 && !planning ? (
+          <p className="text-sm text-muted-foreground">
+            Nothing planned for this month yet. Use <b className="font-medium text-foreground">Plan with AI</b>, or press <Kbd>N</Kbd> to add an idea.
+          </p>
+        ) : null}
+
+        <DndContext
+          id={dndId}
+          sensors={sensors}
+          collisionDetection={collision}
+          onDragStart={onDragStart}
+          onDragEnd={onDragEnd}
+          onDragCancel={endDrag}
+          accessibility={{
+            announcements,
+            screenReaderInstructions: { draggable: "Press Space to pick up the card. Use the arrow keys to move it, Space to drop it, Escape to cancel." },
+          }}
+        >
+          {url.view === "board" ? (
+            <PlanBoard items={shownItems} ideas={shownIdeas} statusFilter={url.statusFilter} />
+          ) : (
+            <PlanCalendar month={month} items={shownItems} allItems={liveItems} ideas={shownIdeas} rubrics={rubrics} defaultRubric={defaultRubric} />
+          )}
+          <DragOverlay>{active ? <DragPreview source={active} /> : null}</DragOverlay>
+        </DndContext>
+
+        <p className="hidden text-xs text-muted-foreground md:block">
+          Drag cards to move them. Press <Kbd>?</Kbd> for shortcuts.
+        </p>
+      </div>
+
+      <ConfirmDialog
+        open={confirmReplace}
+        onOpenChange={setConfirmReplace}
+        title={`Replace the ${liveIdeas.length} waiting ${liveIdeas.length === 1 ? "idea" : "ideas"}?`}
+        description="Planning again swaps the ideas you haven't added or skipped for a fresh set. Posts already in your plan stay as they are."
+        confirm="Plan again"
+        onConfirm={planWithAi}
+      />
+      <ConfirmDialog
+        open={confirmDiscard}
+        onOpenChange={setConfirmDiscard}
+        title={`Discard ${liveIdeas.length} ${liveIdeas.length === 1 ? "idea" : "ideas"}?`}
+        description="You can plan again any time. Posts already in your plan stay as they are."
+        confirm="Discard"
+        destructive
+        onConfirm={discardAll}
+      />
+      <ScheduleDialog
+        item={scheduling}
+        today={today}
+        pending={schedulePending}
+        error={scheduleError}
+        onCancel={() => setScheduling(null)}
+        onSchedule={(when) => scheduling && schedule(scheduling, when)}
+      />
+      <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+    </PlanProvider>
   );
 }

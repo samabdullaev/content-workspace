@@ -1,0 +1,318 @@
+"use client";
+
+import { useDraggable, useDroppable } from "@dnd-kit/core";
+import { CheckIcon, XIcon } from "lucide-react";
+import Link from "next/link";
+import { createContext, useContext } from "react";
+import { AiMark } from "@/components/brand/logo";
+import { PLATFORMS, RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
+import { itemReason } from "@/lib/item-reason";
+import { cn } from "@/lib/utils";
+import {
+  brandTimeOf,
+  canDragOnBoard,
+  canDragOnCalendar,
+  dayOf,
+  formatDay,
+  isLate,
+  type Channel,
+  type DropCheck,
+  type Item,
+  type Role,
+  type Rubric,
+  type Suggestion,
+} from "./plan-rules";
+
+export type DragSource = { kind: "item"; item: Item } | { kind: "idea"; idea: Suggestion };
+
+type PlanCtx = {
+  projectId: string;
+  today: string;
+  role: Role;
+  rubrics: Map<string, Rubric>;
+  channels: Map<string, Channel>;
+  /** What is being dragged right now, if anything. */
+  active: DragSource | null;
+  /** Whether the dragged thing may land on a drop target id ("col:idea", "day:2026-12-22", "tray"). */
+  check: (targetId: string) => DropCheck | null;
+  /** True right after a drag ended, so the click that follows a drop doesn't open the post. */
+  consumeClick: () => boolean;
+  accept: (idea: Suggestion, day?: string) => void;
+  skip: (idea: Suggestion) => void;
+  pendingIdeas: boolean;
+};
+
+const Ctx = createContext<PlanCtx | null>(null);
+export const PlanProvider = Ctx.Provider;
+export function usePlan() {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error("usePlan must be used inside PlanProvider");
+  return ctx;
+}
+
+export function RubricPill({ rubric, className }: { rubric?: Rubric; className?: string }) {
+  if (!rubric) return null;
+  return (
+    <span className={cn("max-w-full truncate self-start rounded-full px-2 py-0.5 text-[11px] font-semibold", RUBRIC_COLOR_STYLES[rubric.color].className, className)}>
+      {rubric.name}
+    </span>
+  );
+}
+
+/** Status symbol + word, so status never relies on a glyph or colour alone. */
+export function StatusTag({ item, compact }: { item: Item; compact?: boolean }) {
+  const style = STATUS_STYLES[item.status];
+  return (
+    <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full font-medium", compact ? "px-1.5 text-[10.5px]" : "px-2 py-0.5 text-[11px]", style.className)}>
+      <span aria-hidden="true">{style.symbol}</span>
+      {style.label}
+    </span>
+  );
+}
+
+export function LateTag({ item }: { item: Item }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-ink">
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
+      Late{item.planned_for ? ` · planned ${formatDay(item.planned_for)}` : ""}
+    </span>
+  );
+}
+
+function useCardDrag(id: string, source: DragSource, enabled: boolean) {
+  const drag = useDraggable({ id, data: source, disabled: !enabled });
+  const state = { isDragging: drag.isDragging, props: enabled ? { ...drag.attributes, ...drag.listeners } : {} };
+  return [drag.setNodeRef, state] as const;
+}
+
+/** Board card: rubric, title, what's next, day. Drag it to another column. */
+export function BoardCard({ item }: { item: Item }) {
+  const plan = usePlan();
+  const rubric = item.rubric_id ? plan.rubrics.get(item.rubric_id) : undefined;
+  const channel = item.channel_id ? plan.channels.get(item.channel_id) : undefined;
+  const [attachDrag, drag] = useCardDrag(`item:${item.id}`, { kind: "item", item }, canDragOnBoard(item, plan.role));
+  const day = dayOf(item);
+  const late = isLate(item, plan.today);
+  return (
+    <Link
+      ref={attachDrag}
+      {...drag.props}
+      href={`/projects/${plan.projectId}/items/${item.id}`}
+      draggable={false}
+      onClick={(e) => {
+        if (plan.consumeClick()) e.preventDefault();
+      }}
+      aria-label={`${item.title}${late ? ", late" : ""}${rubric ? `, ${rubric.name}` : ""}`}
+      className={cn(
+        "flex touch-manipulation flex-col gap-2 rounded-xl border bg-card p-3 shadow-[0_1px_2px_rgba(17,17,17,0.05)] transition outline-none hover:border-foreground/20 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
+        drag.isDragging && "opacity-40",
+      )}
+    >
+      <BoardCardBody item={item} rubric={rubric} channel={channel} day={day} late={late} />
+    </Link>
+  );
+}
+
+function BoardCardBody({ item, rubric, channel, day, late }: { item: Item; rubric?: Rubric; channel?: Channel; day: string | null; late: boolean }) {
+  return (
+    <>
+      <RubricPill rubric={rubric} />
+      <span className="text-[13.5px] leading-snug font-semibold">{item.title}</span>
+      <span className="text-xs text-muted-foreground">{itemReason(item)}</span>
+      <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        {late ? (
+          <LateTag item={item} />
+        ) : day ? (
+          <span className="rounded-md border px-1.5 py-0.5">
+            {formatDay(day)}
+            {item.status === "scheduled" && item.scheduled_at ? ` · ${brandTimeOf(item.scheduled_at)}` : ""}
+          </span>
+        ) : (
+          <span>No date</span>
+        )}
+        {channel ? <span>{PLATFORMS[channel.platform].label}</span> : null}
+      </span>
+    </>
+  );
+}
+
+/** The floating copy under the pointer while dragging: tilted 2° with a lift shadow. */
+export function DragPreview({ source }: { source: DragSource }) {
+  const plan = usePlan();
+  const title = source.kind === "item" ? source.item.title : source.idea.title;
+  const rubricId = source.kind === "item" ? source.item.rubric_id : source.idea.rubric_id;
+  const rubric = rubricId ? plan.rubrics.get(rubricId) : undefined;
+  return (
+    <div
+      className={cn(
+        "flex w-56 rotate-2 cursor-grabbing flex-col gap-1.5 rounded-xl border p-2.5 shadow-[0_12px_28px_rgba(17,17,17,0.18)]",
+        source.kind === "idea" ? "border-[1.5px] border-dashed border-[#ffb497] bg-[#fffbf8]" : "bg-card",
+      )}
+    >
+      <RubricPill rubric={rubric} />
+      <span className="line-clamp-2 text-[13px] leading-snug font-semibold">{title}</span>
+      {source.kind === "item" ? <StatusTag item={source.item} compact /> : <span className="text-[11px] text-muted-foreground">AI idea</span>}
+    </div>
+  );
+}
+
+/** Calendar chip: rubric colour, status word, time or Late, and the title on up to 2 lines. */
+export function CalendarChip({ item, draggable = true }: { item: Item; draggable?: boolean }) {
+  const plan = usePlan();
+  const rubric = item.rubric_id ? plan.rubrics.get(item.rubric_id) : undefined;
+  const [attachDrag, drag] = useCardDrag(`item:${item.id}`, { kind: "item", item }, draggable && canDragOnCalendar(item, plan.role));
+  const late = isLate(item, plan.today);
+  return (
+    <Link
+      ref={draggable ? attachDrag : undefined}
+      {...(draggable ? drag.props : {})}
+      href={`/projects/${plan.projectId}/items/${item.id}`}
+      draggable={false}
+      onClick={(e) => {
+        if (plan.consumeClick()) e.preventDefault();
+      }}
+      aria-label={`${item.title}, ${STATUS_STYLES[item.status].label}${late ? ", late" : ""}`}
+      className={cn(
+        "flex touch-manipulation flex-col gap-0.5 rounded-md px-1.5 py-1 text-[11.5px] leading-tight outline-none transition hover:brightness-[0.97] focus-visible:ring-2 focus-visible:ring-ring",
+        rubric ? RUBRIC_COLOR_STYLES[rubric.color].className : "bg-muted",
+        drag.isDragging && "opacity-40",
+      )}
+    >
+      <span className="flex items-center gap-1 text-[10.5px] font-medium opacity-90">
+        <span aria-hidden="true">{STATUS_STYLES[item.status].symbol}</span>
+        <span>{STATUS_STYLES[item.status].label}</span>
+        {item.status === "scheduled" && item.scheduled_at ? <span className="ml-auto tabular-nums">{brandTimeOf(item.scheduled_at)}</span> : null}
+        {late ? (
+          <span className="ml-auto inline-flex items-center gap-1 font-semibold text-brand-ink">
+            <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
+            Late
+          </span>
+        ) : null}
+      </span>
+      <span className="line-clamp-2 font-medium text-foreground/90">{item.title}</span>
+    </Link>
+  );
+}
+
+/** Always-visible Add / Skip buttons for an AI idea. They never start a drag. */
+function IdeaButtons({ idea, size }: { idea: Suggestion; size: "sm" | "xs" }) {
+  const plan = usePlan();
+  if (plan.role === "reviewer") return null;
+  const stop = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation(), onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation() };
+  const base = cn(
+    "inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border bg-card transition disabled:opacity-50",
+    size === "sm" ? "h-7 gap-1 px-2 text-xs font-medium" : "size-5",
+  );
+  return (
+    <span className="flex shrink-0 gap-1">
+      <button
+        type="button"
+        {...stop}
+        disabled={plan.pendingIdeas}
+        onClick={() => plan.accept(idea)}
+        aria-label={`Add "${idea.title}" to the plan`}
+        className={cn(base, "border-foreground/15 hover:border-foreground hover:bg-foreground hover:text-background")}
+      >
+        <CheckIcon className={size === "sm" ? "size-3.5" : "size-3"} />
+        {size === "sm" ? "Add" : null}
+      </button>
+      <button
+        type="button"
+        {...stop}
+        disabled={plan.pendingIdeas}
+        onClick={() => plan.skip(idea)}
+        aria-label={`Skip "${idea.title}"`}
+        className={cn(base, "border-foreground/10 text-muted-foreground hover:border-foreground/30 hover:text-foreground")}
+      >
+        <XIcon className={size === "sm" ? "size-3.5" : "size-3"} />
+        {size === "sm" ? "Skip" : null}
+      </button>
+    </span>
+  );
+}
+
+/** An AI idea (dashed = proposed). Enter adds it, Backspace skips it, drag it to another day to add it there. */
+export function GhostCard({ idea, variant }: { idea: Suggestion; variant: "board" | "chip" }) {
+  const plan = usePlan();
+  const rubric = idea.rubric_id ? plan.rubrics.get(idea.rubric_id) : undefined;
+  const [attachDrag, drag] = useCardDrag(`idea:${variant}:${idea.id}`, { kind: "idea", idea }, variant === "chip" && plan.role !== "reviewer");
+  const dragKeyDown = (drag.props as { onKeyDown?: (e: React.KeyboardEvent) => void }).onKeyDown;
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.target === e.currentTarget && !plan.active) {
+      if (e.key === "Enter") return plan.accept(idea);
+      if (e.key === "Backspace" || e.key === "Delete") return plan.skip(idea);
+    }
+    dragKeyDown?.(e);
+  };
+  const label = `AI idea: ${idea.title}${idea.planned_for ? `, proposed for ${formatDay(idea.planned_for, true)}` : ""}. Enter adds it, Backspace skips it.`;
+
+  if (variant === "chip") {
+    return (
+      <div
+        ref={attachDrag}
+        {...drag.props}
+        tabIndex={0}
+        role="group"
+        aria-label={label}
+        onKeyDown={onKeyDown}
+        className={cn(
+          "flex touch-manipulation items-start gap-1 rounded-md border-[1.5px] border-dashed border-[#ffb497] bg-[#fffbf8] px-1.5 py-1 text-[11.5px] leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          drag.isDragging && "opacity-40",
+        )}
+      >
+        <span className="line-clamp-2 flex-1 font-medium">{idea.title}</span>
+        <IdeaButtons idea={idea} size="xs" />
+      </div>
+    );
+  }
+  return (
+    <div
+      tabIndex={0}
+      role="group"
+      aria-label={label}
+      onKeyDown={onKeyDown}
+      className="flex flex-col gap-2 rounded-xl border-[1.5px] border-dashed border-[#ffb497] bg-[#fffbf8] p-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      <span className="flex items-center gap-1.5">
+        <AiMark className="size-4 rounded-[5px] [&_svg]:size-2.5" />
+        <RubricPill rubric={rubric} />
+      </span>
+      <span className="text-[13.5px] leading-snug font-semibold">{idea.title}</span>
+      {idea.raw_input ? <span className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">{idea.raw_input}</span> : null}
+      <span className="flex items-center justify-between gap-2">
+        <span className="text-xs text-muted-foreground">{idea.planned_for ? formatDay(idea.planned_for, true) : "No date"}</span>
+        <IdeaButtons idea={idea} size="sm" />
+      </span>
+    </div>
+  );
+}
+
+type DropState = { isOver: boolean; dragging: boolean; valid: boolean; reason: string | null };
+
+/** A drop target that shows whether the dragged thing may land here, and why not. */
+export function useDropTarget(id: string) {
+  const plan = usePlan();
+  const drop = useDroppable({ id });
+  const verdict = plan.active ? plan.check(id) : null;
+  const state = {
+    isOver: drop.isOver,
+    dragging: plan.active !== null,
+    valid: verdict?.ok === true && verdict.kind !== "none",
+    reason: verdict && !verdict.ok ? verdict.reason : null,
+  };
+  return [drop.setNodeRef, state] as const;
+}
+
+/** Classes for a drop target's state: ink outline when valid and hovered, muted hatch with not-allowed when invalid. */
+export function dropClasses(t: DropState) {
+  if (!t.dragging) return "";
+  if (t.reason) return t.isOver ? "hatch cursor-not-allowed" : "opacity-60";
+  if (t.valid && t.isOver) return "outline-[1.5px] outline-foreground outline-offset-1";
+  if (t.valid) return "outline-[1.5px] outline-dashed outline-foreground/25 outline-offset-1";
+  return "";
+}
+
+export function DropReason({ target }: { target: DropState }) {
+  if (!target.reason) return null;
+  return <span className="rounded-full bg-card px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground shadow-sm">{target.reason}</span>;
+}
