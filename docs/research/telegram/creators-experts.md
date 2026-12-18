@@ -20,13 +20,13 @@ Caveats: views keep growing, so December posts are under-counted; rubric/hook ta
 
 ## 1. @muhammadali_eshonqulov (55.2K): the educator-entrepreneur
 
-**Numbers** Cadence: 31–129/mo. The spike was April 2026 (129), during a webinar launch: on 21 April alone the channel posted a run of "Batafsil efirda 👇" teaser posts; Busiest weekday: Tuesday (160). Peak time: 20:00–23:00 (349 of 713 posts fall in 18–24); Formats: video 59%, text 19%, photo 18%, 15 audio posts, 3 polls. 119 posts are forwards, mostly from his school and project channels; Length: median 289 chars; 30% are under 200 chars; Emoji in 64% of posts (👇🔥🔔📞⚡👉✅). Hashtags in 2%; Sign-off `@Muhammadali_Eshonqulov` on 149 posts.
+**Numbers** Cadence: 31–129/mo; spike April 2026 (129, webinar launch); Tuesday busiest; 49% of posts at 18:00–24:00; Formats: video 59%, text 19%, photo 18%, 15 audio posts, 3 polls. 119 forwards from his school/project channels; Length: median 289 chars; 30% are under 200 chars; Emoji in 64% of posts (👇🔥🔔📞⚡👉✅). Hashtags in 2%; Sign-off `@Muhammadali_Eshonqulov` on 149 posts.
 
 **Sales** 18% of posts are hard sells; About 40% are promo-adjacent once event, marathon and school-admission posts are counted.
 
 **Top posts** Emotional, community or moral content: "Vatanga Qaytish" (185K views), a recommended list of 100 books (73.5K, a document), a charity appeal (60.5K), and short adab clips (57–58K).
 
-**Weakest posts** The 21 April launch-day burst: 4.2–4.6K views each. Every one was the same template ("…Batafsil efirda 👇 Qo'shilish uchun havola"). Mass-posting identical CTAs cut reach to a quarter of the median.
+**Weakest posts** The 21 April launch-day burst: 4.2–4.6K views each. all the same "Batafsil efirda 👇" template, a quarter of median reach.
 
 **Brand brain draft**
 - **Message:** Upbringing, knowledge and good habits build a strong family and nation. Join our schools and programmes.
@@ -54,7 +54,7 @@ Caveats: views keep growing, so December posts are under-counted; rubric/hook ta
 
 ## 2. @yetimdasturchi (30.4K): the hacker diarist
 
-**Numbers** Cadence: 6–31/mo; none in November 2026; Weekday: Tuesday leads (40). The others are flat; Time: 40 of 207 posts were sent between 00:00 and 06:00, so a true night owl; Formats: photo 61%, text 26%, video 9%, 6 documents, 16 forwards; Length: median 258 chars, but 17% run over 1,200 chars (long write-ups on C, hardware and reverse engineering); Emoji in 30% of posts. Hashtags in 0%.
+**Numbers** Cadence: 6–31/mo; none in November 2026; 40 of 207 posts sent 00:00–06:00; Formats: photo 61%, text 26%, video 9%, 6 documents, 16 forwards; Length: median 258 chars, but 17% run over 1,200 chars; Emoji in 30% of posts. Hashtags in 0%.
 
 **Sales** 11% of posts are hard sells, mostly third-party ads. He sells no course of his own.
 
@@ -122,7 +122,7 @@ Caveats: views keep growing, so December posts are under-counted; rubric/hook ta
 
 ## 4. @marketingbolimi (9.99K): the industry commentator
 
-**Numbers** Cadence: about 24/mo. March 2026 had 1 post: a Ramadan break announced in a post that itself got 6.6K views, the second best of the year; Weekday: Saturday (56) and Tuesday (53) lead. Sunday is quiet (18); Time: 15:00–18:00 is the peak (17:00 is the top hour); Formats: photo 48%, text 31%, video 17%, 2 polls; Length: median 521 chars; 14% run over 1,200 chars; 76% of posts carry links; Sign-off "Marketing oʻzbek tilida — @marketingbolimi" on about 190 posts; Emoji in 27% of posts (⚪➡🔹 used as bullets). Hashtags in 2%.
+**Numbers** Cadence: about 24/mo. March 2026 had 1 post (Ramadan break; the announcement got 6.6K views, #2 of the year); Weekday: Saturday (56) and Tuesday (53) lead. Sunday is quiet (18); Time: 15:00–18:00 is the peak (17:00 is the top hour); Formats: photo 48%, text 31%, video 17%, 2 polls; Length: median 521 chars; 14% run over 1,200 chars; 76% of posts carry links; Sign-off "Marketing oʻzbek tilida — @marketingbolimi" on about 190 posts; Emoji in 27% of posts (⚪➡🔹 used as bullets). Hashtags in 2%.
 
 **Sales** 19% of posts are hard sells; About 31% are promo-adjacent (seminars, school, partner courses).
 
