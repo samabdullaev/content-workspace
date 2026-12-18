@@ -58,170 +58,139 @@ Researched Sat 19 Dec 2026. Scope: the screens inside the app (Home, Plan, edito
 
 ## 1. Home ("Today")
 
-**Borrow**
-- **A1 Atrium**, the best fit overall. A date eyebrow, a big "Good morning, Daniel", then an AI brief card that writes **one sentence about what needs you** ("Three things need you today…") with three action chips. Next to it a **"Needs your approval (3)" card with the top item and black Approve + outline Review buttons**. Below sits "Today's priorities" as checklist rows, each with a status pill and a verb button (Open, Decide).
-- **A2 Kept.** A one-line subtitle under the greeting ("October closes in 2 days. Six questions need you first.") and a black CTA that **counts the work** ("Answer 6 questions"). Also a segmented progress bar ("6 of 7 accounts").
-- **A3 AI inbox.** Tab pills with counts ("Needs you 36 · Waiting 12"), plus a meter made of **tick bars** ("Drafts by Claude, 17 of 24 used today").
-- **A4 Stroke** and **A5 Driftwork.** A month-progress bar with a "today" marker, a single **black "Next meeting" card** as the only dark element, and orange **hatched progress bars**.
+**Borrow:** **A1** gives the greeting, then an AI brief card with one sentence ("Three things need you today…") and action chips, and a **"Needs your approval (3)" card with black Approve + outline Review**. **A2** gives a subtitle that counts the work and a CTA that names it ("Answer 6 questions"). **A3** gives count tabs ("Needs you 36 · Waiting 12") and a meter of tick bars. **A4/A5** give a month bar with a "today" marker and hatched orange progress.
 
 **Spec**
-- **Header (no card):** an eyebrow ("Saturday · 19 December"), then H1 "Good morning, Sam" in Inter Tight 32/600. Below it one generated sentence: "3 posts need you today · 2 drafts wait for approval · Tuesday has no post yet." Right side: a black CTA **"Start today (3)"** and a ghost button "✦ Plan with AI".
-- **Row 1 (above the fold), 2/3 + 1/3:**
-  - *Brief card.* The gradient AI icon, then 2–3 lines naming specific items as links, then chips ("Draft the meetup recap", "Fill Tuesday", "Review rules").
-  - *Waiting for approval.* A count badge, the top item (rubric dot, title, channel, "due 18:00"), black **Approve** and outline **Open**, then "+2 more →".
+- **Header (no card):** eyebrow "Saturday · 19 December", H1 "Good morning, Sam" (Inter Tight 32/600), and one generated line: "3 posts need you today · 2 drafts wait for approval · Tuesday has no post yet". On the right, a black **"Start today (3)"** and a ghost "✦ Plan with AI". The four stat numbers sit here as **clickable count chips** (Due today / Waiting / Scheduled / Ideas), each opening a filtered Plan, not as Tasklify's four big cards.
+- **Row 1 (2/3 + 1/3):** an AI brief card (gradient icon, 2–3 lines with linked items, chips), and *Waiting for approval* (top item, black Approve, "+2 more").
 - **Row 2, three cards:**
-  - *Today's queue.* Checklist rows: status-glyph pill, title, one verb button.
-  - *This week.* A 7-day strip. Each day is a column of post dots in rubric colours, with an orange "Now" pill on today. An empty cadence day is hatched and its label reads "+ fill".
-  - *Plan progress.* "December · 12 of 20 planned", drawn as a segmented bar: published solid black, scheduled grey, ideas hatched, empty light.
-- **Row 3:** *Rules learned recently* (the last 3 rules, each with "from your edit · Tue" and Undo) and *Upcoming posts* (a dense list of the next 5).
-- **Stats:** do not use Tasklify's 4 vanity stat cards. Put the four numbers into the header as clickable count chips (Due today / Waiting / Scheduled this week / Ideas), each linking to a filtered Plan.
-- **Density:** at 1280×720, the header and rows 1–2 fit. Cards use 20px padding on a `--frame` canvas.
+  - *Today's queue:* checklist rows, each with a status pill and one verb button.
+  - *This week:* a 7-day strip with rubric-colour dots, an orange "Now" pill, and empty cadence days hatched with "+ fill".
+  - *Plan progress:* "12 of 20 planned", a segmented bar (published black, scheduled grey, ideas hatched).
+- **Row 3:** *Rules learned* (the last 3, each with its source and Undo) and *Upcoming* (the next 5).
+- **Fold:** at 1280×720, the header and rows 1–2 are visible. Cards have 20px padding on `--frame`.
 
 ## 2. Plan · board
 
-**Borrow**
-- **B1 Kanva**, the Tasklify detail done right. The dragged card is **rotated about 4°, lifted with a shadow, and shows a grab cursor**. Where it came from, a **dashed placeholder** stays.
-- **B2 FourAxis.** Each column has a **very faint tint of its status colour**, a coloured dot and a count in the header, and "+ …" in the header.
-- **B3 Uxerplan.** View tabs (Board · List · Calendar · Table) sit under the title, with **"Generate with AI" as an outline button beside the solid primary**.
-- **B4 batch bar.** A dark floating bar with keyboard hints, used for bulk accept and reject.
-- **B5/B6.** Each status pill has its own icon glyph, so colour is never the only signal.
+**Borrow:**
+- **B1:** the Tasklify detail. The dragged card is **rotated about 4° with a lifted shadow and a grab cursor**, and a **dashed placeholder** stays where it was.
+- **B2:** faint status-tinted columns, a dot and a count in each header.
+- **B3:** view tabs under the title, and **"Generate with AI" as an outline button beside the solid primary**.
+- **B4:** a floating dark bulk bar with key hints.
+- **B5/B6:** pills with icon glyphs.
 
 **Spec**
-- **Top bar:** breadcrumb (UzTech ▸ Plan), avatars, black "New post", and an outline "✦ Plan this month".
-- **Title row:** "December" with ‹ › arrows. A segmented control (Board · Calendar · List) on the left, filter chips (Rubric, Channel, Language UZ/EN) on the right.
-- **AI proposals tray:** shown only when there are proposals. It is a collapsible strip above the board: "✦ Postbrain proposed 8 ideas". Proposal cards are **dashed**, with ✓ and ✕ buttons. Selecting several brings up the floating dark bar (B4): "Accept 5 · Reject · A / R".
-- **Columns:** Idea · Drafting · In review · Approved · Scheduled · Published. Each column is 272px wide on `--panel` with a 12px radius. The header is a soft status pill with a glyph and a count. "+ Add" sits at the bottom of Idea only.
-- **Card** (white, 1px border):
-  - a 3px rubric-colour left edge, and a rubric chip;
-  - the title, clamped to 2 lines;
-  - a meta row: channel glyph, a `UZ` or `EN` mono chip, and a date chip tinted by urgency (grey, then amber under 2 days, red when overdue);
-  - a footer with an avatar, a 💬 count, and "3 options" when drafts exist.
-- **Interactions:** drag between columns (dnd-kit). Moving a card into Approved without approval opens the approve dialog. Hover shows a quick "Open" arrow.
+- **Top bar:** breadcrumb, avatars, black "New post", outline "✦ Plan this month".
+- **Title row:** "December" with ‹ ›, a Board · Calendar · List segmented control, and filter chips (Rubric, Channel, UZ/EN).
+- **AI proposals tray** (only when there are proposals): "✦ Postbrain proposed 8 ideas", **dashed** cards with ✓ and ✕. Selecting several opens the B4 bar ("Accept 5 · Reject · A / R").
+- **Columns:** Idea → Drafting → In review → Approved → Scheduled → Published. 272px wide on `--panel`, each header a soft status pill with a count.
+- **Card** (white, bordered):
+  - a 3px rubric-colour left edge;
+  - the title on 2 lines;
+  - channel glyph, a mono `UZ`/`EN` chip, and a date chip tinted by urgency (grey, then amber under 2 days, red when overdue);
+  - a footer with avatar, 💬 count, and "3 options".
+- **Dragging** a card into Approved opens the approve dialog.
 
 ## 3. Plan · calendar
 
-**Borrow**
-- **C1 Unprocrast.** Each day header has a summary ("SUN 5 · 7 tasks"). It has a red **now-line** and a **small-caps coloured category label** above each event title.
-- **C2.** Today is an **orange filled number badge**.
-- **C3 Tasky.** Empty slots are **hatched**, which looks playful and still reads as "free".
-- **C4 Clario.** A month grid with 2 chips and then "+N more".
-- **C5.** A today pin with a vertical line, and hatched weekends.
+**Borrow:** **C1** gives day headers with counts ("SUN 5 · 7 tasks"), a now-line, and small-caps category labels. **C2** gives an **orange today badge**. **C3** gives **hatched empty slots**. **C4** gives "+N more". **C5** gives a today pin and hatched weekends.
 
 **Spec**
-- **Default view:** the month grid. Week is a toggle.
-- **Day cell:** the date number at top-left, with today as a 24px `--brand` circle. Up to 3 post chips (rubric dot, time, truncated title, status glyph), then "+2". Past days show `--panel` with muted text.
-- **Cadence gaps:** a day a rubric expects (for example "Tuesday tip") but that has no post gets a **hatched cell with a ghost "+ Tuesday tip"**. One click creates that idea.
-- **Right drawer:** "Unscheduled ideas" (300px, collapsible). Drag an idea onto a day to schedule it.
-- **Week view:** C1-style day headers with counts, and the orange now-line.
+- **Month grid by default,** week as a toggle.
+- **Day cell:** the date at top-left (today is a 24px `--brand` circle) and up to 3 chips (rubric dot, time, title, status glyph), then "+2". Past days use `--panel`.
+- **Cadence gaps:** a day a rubric expects but has no post shows **hatched with a ghost "+ Tuesday tip"**. One click creates the idea.
+- **Right drawer:** "Unscheduled ideas" (300px). Drag an idea onto a day to schedule it.
+- **Week view:** C1-style day headers and the orange now-line.
 
 ## 4. Post editor
 
-**Borrow**
-- **E1 Supergrow.** The editor is on the left and a **live platform post preview** on the right, with a device toggle, a "Check score" pill and "Copy text". Its footer holds Save as draft, Schedule and Publish.
-- **E2/E3.** A bubble menu on text selection: Rewrite · Shorter · Change tone (with emoji tone labels), and an "Ask AI" chip with a small orb.
-- **E4.** The agent run as a **step checklist with a "Running · 0:04" pill**. E6 adds "time remaining" to the same idea.
-- **E5.** A version history timeline with Restore.
+**Borrow:**
+- **E1:** the editor on the left and a **live post preview** on the right, with a device toggle, "Check score", and a Save / Schedule / Publish footer.
+- **E2/E3:** a selection bubble (Rewrite · Shorter · Tone) and an "Ask AI" chip with an orb.
+- **E4/E6:** a **step checklist with a "Running · 0:04" pill**.
+- **E5:** version history with Restore.
 
-**Spec**
-- **Layout:** main column (max 720px) plus a sticky right panel (380px).
-- **Header:** the item title (inline-editable), chips for rubric, channel and language, a 5-pill step bar (Notes → Options → Edit → Review → Publish) with the current step in black, and a "History" icon that opens E5.
-- **Notes:** a card with a textarea and quick add (link, numbers). When it is empty, the AI's single question shows as a prompt bubble.
-- **Options:** 3 cards side by side labelled *Typical / Bold / Rare* (soft pills). While generating, each card shows skeleton bars, and above them an E4 list ("Reading brand brain ✓ · Matching rubric ✓ · Writing 3 options…"). Choose by clicking a card or pressing 1, 2 or 3.
-- **Edit:** the chosen option expands into the editor, and the other two collapse into "Compare" tabs. Selecting text brings up the bubble (Rewrite, Shorter, UZ↔EN, Latin↔Cyrillic, Ask AI).
-- **Rule proposal:** after Save, a card slides up from the bottom of the editor with a `--brand-soft` fill and a dashed `--brand` border: "You removed the opening question. Remember this? *Never open with a question*". Buttons: "Add to brain" (black), "Not now".
+**Spec:** a main column (max 720px) plus a sticky right panel (380px).
+- **Header:** inline-editable title, chips (rubric, channel, language), a 5-pill step bar (Notes → Options → Edit → Review → Publish, current step in black), and a History icon that opens E5.
+- **Notes:** a textarea card. When it is empty, the AI's one question appears as a prompt bubble.
+- **Options:** 3 cards (*Typical / Bold / Rare*). While generating, each shows skeleton bars, under an E4 list ("Reading brand brain ✓ · Matching rubric ✓ · Writing…"). Press 1, 2 or 3 to pick.
+- **Edit:** the picked card becomes the editor, and the other two collapse into Compare tabs. The selection bubble offers Rewrite, Shorter, UZ↔EN, Latin↔Cyrillic and Ask AI.
+- **Rule proposal:** after Save, a card slides up from the bottom of the editor (`--brand-soft`, dashed `--brand` border): "You removed the opening question. Remember: *Never open with a question*?" Buttons: black **Add to brain**, and Not now.
 - **Right panel:**
-  - (1) A **Telegram preview**: channel avatar and name, a white bubble on Telegram's wallpaper, with a Mobile/Desktop toggle.
-  - (2) **Checks**, one row each: length "812 / 4096 ✓", banned words, an AI-style phrase count, links. Clicking a row highlights the text in the editor.
-  - (3) An "Adapt" section with links to the linked versions.
-- **Sticky footer:** Save · Send to review · black **Publish ▾** split button (Publish now / Schedule).
+  - (1) A **Telegram preview**: a bubble on Telegram's wallpaper, with a Mobile/Desktop toggle.
+  - (2) **Checks**, one row each: "812 / 4096 ✓", banned words, AI-style phrases, links. Clicking a row highlights the text.
+  - (3) Adapted versions.
+- **Sticky footer:** Save · Send to review · a black **Publish ▾** split button (Publish now / Schedule).
 
 ## 5. Brand brain
 
-**Borrow**
-- **V1 Copy.ai brand voice.** An AI-written **"Preview brand voice" paragraph** you can steer with "Additional instructions, e.g. 'make it funnier'" and an **Improve** button.
-- **V3 SnapCraft.** Brand-kit rows: colour swatches and font rows with small controls.
-- **V4.** A double sidebar for long settings.
-- **E5.** History with Restore, so brain edits can be undone.
+**Borrow:** **V1** gives an AI **"Preview brand voice" paragraph** steered by "Additional instructions, e.g. 'make it funnier'" and an **Improve** button. **V3** gives brand-kit rows. **V4** gives a double sidebar. **E5** gives Restore.
 
 **Spec**
-- **Layout:** two columns. Left is a sticky 200px section nav (Profile · Audience · Voice · Never-rules · Samples · History), topped by a **completeness ring** ("Brain 78%").
-- **Top card, "How Postbrain sees UzTech":** a 3–4 line voice summary, an instruction input ("Make it…") and an Improve button.
-- **Sections:** cards with read mode by default. Click to edit inline, then Save or Cancel. Show "Last changed by Sam · 3 Dec".
-- **Never-rules:** a proposed-rules inbox comes first (a `--brand-soft` strip, "3 new from your edits", Accept and Dismiss on each). Below it, a rules table. Each row: the rule text, a source chip ("From edit · 12 Dec" / "Onboarding" / "Manual"), "applied 14×", an on/off switch, and a ⋯ menu.
-- **Samples:** a two-column grid of excerpt cards with UZ/EN chips and a "★ best" toggle.
-- **History:** the E5 timeline in a sheet.
+- **Left nav:** sticky, 200px (Profile · Audience · Voice · Never-rules · Samples · History), with a **completeness ring** ("Brain 78%").
+- **Top card:** "How Postbrain sees UzTech", a 3–4 line voice summary, a "Make it…" input and Improve.
+- **Sections:** read mode by default; click to edit inline, then Save or Cancel. Show "Last changed by Sam · 3 Dec".
+- **Never-rules:** first a **proposed-rules inbox** (a `--brand-soft` strip, "3 new from your edits", Accept or Dismiss). Then a table of rules, each row with:
+  - the rule;
+  - a source chip ("From edit · 12 Dec" / Onboarding / Manual);
+  - "applied 14×";
+  - a switch and a ⋯ menu.
+- **Samples:** a two-column grid of excerpt cards with UZ/EN chips and a ★ toggle.
+- **History:** a sheet.
 
 ## 6. Rubrics
 
-**Borrow**
-- **V2.** Template cards with a small **"ADDED" badge** in place of the add button, and tag rows.
-- **V5.** Pastel idea cards, used as the rubric colour language.
-- **V6.** A **stamp-edged "starter pack" card**, used for the starter rubrics in onboarding.
+**Borrow:** **V2** gives template cards with an **"ADDED" badge** in place of the add button. **V5** gives pastel cards as the colour language. **V6** gives a **stamp-edged starter card**, used for onboarding's starter rubrics.
 
 **Spec**
-- **Grid:** 3 columns of cards. Each card has a 6px top band in the rubric colour, a rotated emoji tile (`rotate-[-4deg]`), the name, a one-liner, a cadence chip ("Every Tue · 10:00"), and the next post date.
-- **Health row:** 8 dots for the last 8 slots (filled = posted, hollow = missed, hatched = upcoming).
-- **"✦ Suggested for you" row:** dashed cards with "Add". An added card flips to an "ADDED ✓" badge (V2).
+- **Grid:** 3 columns. Each card has a 6px rubric-colour top band, a slightly rotated emoji tile, the name, a one-liner, a cadence chip ("Every Tue · 10:00") and the next date.
+- **Health row:** 8 dots (filled = posted, hollow = missed, hatched = upcoming).
+- **"✦ Suggested for you" row:** dashed cards with "Add"; once added, the card flips to "ADDED ✓".
 - **Card click:** opens a side sheet with the rubric's posts and its settings.
 
 ## 7. Channels
 
-**Borrow**
-- **H1 Untitled UI.** A split modal: **a tilted collage of app icons on the left** with "Add integrations", "I'll do this later" and Continue; a list on the right with Connected and Connect buttons.
-- **H2 Discord setup.** The required permissions listed with plain explanations, next to a small diagram: **two tiles joined by a dashed line, with a green check tile**.
-- **H3.** A settings grid of channel cards with toggles.
+**Borrow:** **H1** gives a split modal with a **tilted collage of app icons** on the left, "I'll do this later" and Continue, and a Connect list on the right. **H2** gives the required permissions in plain words next to a **two-tile diagram with a dashed line and a ✓ tile**. **H3** gives a grid of channel cards with toggles.
 
 **Spec**
-- **Page:** channel cards in a grid. The Telegram card shows a green dot, "Connected", the @handle, subscribers and the last post. LinkedIn and Instagram cards show the "Copy + open" mode with a grey "Manual" chip.
+- **Channel cards:**
+  - *Telegram:* green dot, @handle, subscribers, last post.
+  - *LinkedIn and Instagram:* a grey "Manual · Copy + open" chip.
 - **Connect Telegram:** a 720px dialog.
-  - *Left rail:* 3 steps (Add @PostbrainBot as admin → Paste channel @handle → Send test post), each with a description, in the O1 style.
-  - *Right pane:* the current step's instructions. For step 1, a mono checklist of the exact admin rights needed (Post messages, Edit messages).
-  - *Header diagram:* a Postbrain tile, a dashed line, a Telegram tile. The line turns solid green and a ✓ tile appears when verification passes.
-- **Step 3:** shows the test post in the Telegram preview and a "Did it arrive? Yes / Not yet" check.
+  - *Left rail:* 3 steps (Add @PostbrainBot as admin → Paste @channel → Send test post), in the O1 style.
+  - *Right pane:* the current step, with a mono checklist of the exact admin rights.
+  - *Header diagram:* Postbrain tile, a dashed line, a Telegram tile. The line turns solid green when verification passes.
+  - *Step 3:* the test post preview and "Did it arrive? Yes / Not yet".
 
 ## 8. Campaigns
 
-**Borrow**
-- **K1 Eurekads.** The campaign header lists the people and roles, with an approver comment. The timeline has **orange flags marking the start and end dates**. Phase bars (Awareness, Consideration) carry channel sub-bars, and there is a Timeline/Table toggle.
-- **K2.** A "Week 17" label, a today pin with a line, and a soft "Launch Week" block.
+**Borrow:** **K1** gives **orange start and end date flags**, phase bars with channel sub-bars, a people/approver header and a Timeline/Table toggle. **K2** gives a week label, a today pin and a soft "Launch Week" block.
 
 **Spec**
-- **List:** cards with the name, event date, a countdown chip ("in 9 days", in `--brand-ink` on `--brand-soft`), and a **chain of 6 dots** (T-7 … T+2) filled by status.
-- **Detail header:** name, date, place, and a "Details" disclosure.
-- **Timeline:** day columns from T-7 to T+2. The **T0 column has an orange flag and a tinted column**. Each post is a block on its day, and a thin connector line joins the blocks into a chain. AI-proposed blocks are dashed until accepted. A Timeline/List toggle sits above.
-- **Accept:** "Accept chain" sends all the blocks to Plan.
+- **List:** cards with the name, date, a countdown chip ("in 9 days", `--brand-ink` on `--brand-soft`) and a **chain of 6 dots** (T-7…T+2) filled by status.
+- **Detail:** day columns from T-7 to T+2. The **T0 column is tinted and flagged orange**. Posts are blocks joined by a thin connector line. AI-proposed blocks are dashed until **Accept chain** sends them to Plan. A Timeline/List toggle sits above.
 
 ## 9. Onboarding
 
-**Borrow**
-- **O1 setup wizard.** A left rail with numbered steps and one-line descriptions, the form on the right, and Back/Continue at the bottom.
-- **O3.** One question per screen, answered with **large option rows**.
-- **O2.** "Almost done! 2 of 3 complete": done rows fade out and the open row has an action.
-- **O4 Krea.** A **time-aware prompt** ("What do you want to create this afternoon?").
-- **V6.** Stamp-edged starter cards.
+**Borrow:** **O1** gives a left-rail stepper with descriptions and Back/Continue. **O3** gives one question per screen with large option rows. **O2** gives "Almost done! 2 of 3 complete", with done rows faded. **O4** gives a time-aware prompt. **V6** gives stamp starter cards.
 
 **Spec**
-- **Shell:** full screen on `--frame`, with a centred 1040px white card split 320 / 720.
-- **Left rail:** the steps, plus a **live "brain card"** that fills in as the user answers (name, audience, 2–3 voice traits). The user sees the product being built.
-- **Path choice:** two big cards, "I already post" (an import icon tile) and "Starting from zero" (a seed tile), each with a 1-line promise and a "~2 min" chip.
-- **Six questions:** option rows plus an "Other…" input, with progress dots. Enter continues.
-- **Voice picker:** three post cards in different voices side by side. Pick one, then tap chips for what you dislike ("Too formal", "Emoji", "Too long").
-- **Build:** an E4 step list ("Reading your posts ✓ · Finding voice ✓ · Writing rules…").
-- **Then:** the review screen, then starter rubric cards with ✓ / ✕.
-- **After onboarding:** Home shows an O2-style card, "Set up Postbrain · 2 of 4": Connect Telegram, Plan the month, Publish the first post, Invite a reviewer.
+- **Shell:** full screen on `--frame`, with a white 1040px card split 320 / 720.
+- **Left rail:** the steps, plus a **live "brain card"** that fills in as the user answers (name, audience, voice traits).
+- **Path choice:** two big cards, "I already post" and "Starting from zero", each with a "~2 min" chip.
+- **Six questions:** option rows plus "Other…", with dots for progress. Enter continues.
+- **Voice picker:** three post cards side by side. Pick one, then tap dislike chips ("Too formal", "Emoji", "Too long").
+- **Build:** an E4 step list, then the review screen, then starter rubric cards with ✓ / ✕.
+- **After onboarding:** Home shows "Set up Postbrain · 2 of 4" (Connect Telegram, Plan the month, First post, Invite a reviewer).
 
 ## 10. Empty states
 
-**Borrow**
-- **X1.** **Three fanned icon tiles** inside a dashed panel, then the title, one line of text and one button.
-- **X2.** Grey line icons on an **orange blob with asterisk sparkles**, which is on-brand for `--brand`.
-- **X3.** A handwritten hint ("Drag it for docs ↘") next to a line drawing.
-- **X4.** A dashed "Continue →" CTA for an unfinished item.
+**Borrow:** **X1** gives **three fanned icon tiles** in a dashed panel. **X2** gives line icons on an **orange blob with asterisk sparkles**, which is on-brand. **X3** gives a handwritten hint arrow. **X4** gives a dashed "Continue →" CTA for unfinished items.
 
-**Spec:** one `<EmptyState>` component. It is a dashed `--border` panel with three fanned tiles (−8°, 0°, 8°; the middle tile `--brand-soft` with a `--brand` icon), the title, one line, a primary button and a secondary "✦ Let AI suggest". Copy:
-- Plan: "No posts this month yet", with "Plan with AI".
+**Spec:** one `<EmptyState>` component. A dashed panel with three tiles at −8°, 0° and 8° (the middle tile `--brand-soft` with a `--brand` icon), a title, one line, a primary button and "✦ Let AI suggest". Copy:
+- Plan: "No posts this month yet".
 - Approvals: "Nothing waiting. Enjoy the quiet."
-- Rules: "Edit a draft and Postbrain will learn your rules from it."
+- Rules: "Edit a draft and Postbrain learns your rules."
 - Campaigns: "Got an event coming?"
 - Channels: "Connect Telegram to publish in one click."
 
@@ -229,20 +198,18 @@ Researched Sat 19 Dec 2026. Scope: the screens inside the app (Home, Plan, edito
 
 ## Ten delight details (each under an hour)
 
-1. **Tilted drag card.** While dragging: `rotate-3 scale-[1.03] shadow-xl cursor-grabbing`. The origin becomes a `border-dashed bg-panel` placeholder (B1, Tasklify).
-2. **Hatched fills.** A `.hatch` utility, `repeating-linear-gradient(135deg, #e7e5e0 0 1px, transparent 1px 6px)`, for empty cadence days, ideas in progress bars and upcoming rubric dots (C3, X5, A5).
-3. **Orange "today" everywhere.** Today's date is a `--brand` circle in the calendar, a "Now" pill on the week strip and a flag on the campaign T0 (C2, K1).
-4. **Shimmer and ticking steps while the AI works.** A gradient text shimmer on "Writing 3 options…" and steps that tick ✓ one by one with a 150ms fade (E4).
-5. **Brain bump.** When a rule is saved, the sidebar's "Brand brain" item gets a `+1` badge that pops (`animate-in zoom-in-50`) and the brain icon pulses once.
-6. **Fanned empty tiles.** Tiles spread an extra 4° on hover (`group-hover:rotate-[-12deg]`) (X1).
-7. **Character ring.** An 18px SVG ring next to the counter fills grey → amber (80%) → red (95%) against Telegram's 4096 limit.
-8. **Paper-plane send.** On Publish, a lucide `Send` icon moves 40px up and right and fades, and the card slides into the Published column. No confetti.
-9. **Time-aware, bilingual greeting.** "Good morning, Sam" / "Xayrli tong, Sam" chosen by the project's language, and an evening variant ("Wrapping up? 1 post is still in review") (O4).
-10. **Status glyph pills.** Each status has its own icon: dashed circle = idea, half-filled = drafting, eye = review, check = approved, clock = scheduled, paper plane = published (B5). Approval rows show `kbd` hints on hover (A approve, R reject).
-
----
+1. **Tilted drag card:** `rotate-3 scale-[1.03] shadow-xl cursor-grabbing`, with a dashed `bg-panel` placeholder (B1).
+2. **`.hatch` utility:** `repeating-linear-gradient(135deg,#e7e5e0 0 1px,transparent 1px 6px)` for gaps, ideas and upcoming dots (C3, X5).
+3. **Orange "today":** a calendar circle, a "Now" pill and the T0 flag (C2, K1).
+4. **AI-at-work:** shimmer text on "Writing 3 options…" and steps ticking ✓ one by one (E4).
+5. **Brain bump:** on a saved rule, the sidebar's Brand brain item pops a `+1` badge (`zoom-in-50`).
+6. **Fanned empty tiles** spread a further 4° on hover (X1).
+7. **Character ring:** an 18px SVG ring, grey → amber (80%) → red (95%) against Telegram's 4096 limit.
+8. **Paper-plane publish:** the `Send` icon flies 40px up and right and fades, and the card slides to Published. No confetti.
+9. **Bilingual greeting by time of day:** "Xayrli tong, Sam", plus an evening variant ("Wrapping up? 1 post is still in review") (O4).
+10. **Status glyph pills:** dashed circle = idea, half circle = drafting, eye = review, check = approved, clock = scheduled, plane = published (B5). `kbd` hints on hover in approvals (A approve, R reject).
 
 ## Judgement calls
 
 - **At most one dark element per page.** Primary buttons are already near-black, so add no dark hero. The floating batch bar is the exception.
-- **No new colours.** Reserve the orange for "today / now / AI noticed something".
+- **No new colours.** Status tints and rubric colours are enough. Keep orange for "today / now / AI noticed something".
