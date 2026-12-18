@@ -4,6 +4,11 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Sat 19 Dec 2026 (hackathon day 2)
 
+- **02:40 · Working mode:** for the app/dashboard, Claude acts independently (sensible decisions, no approval stops); Sam reviews and leaves feedback afterwards. Dashboard design research running (concepts + real products) → `research/design/dashboard-concepts.md`, `product-dashboards.md`.
+- **02:40 · Landing/login feedback done:** bigger buttons and inputs (default 40px, lg 48px), pointer cursor on all clickable items, hero highlight = dark pill + orange underline, logo scrolls to top, new logo mark (dark rounded square, white post bubble, orange spark) + favicon/icon/apple-icon, split login page with product panel.
+- **02:40 · Demo account:** `demo@postbrain.test` / `PostbrainDemo2026` (reserved .test domain, no personal data), holds the UzTech demo brand. Shared with Sam for testing.
+- **02:40 · Security:** channel→Telegram binding (`channels.external_id`) can only be written by server code after verification (DB trigger); only owners/editors can connect.
+
 - **01:45 · AI model: Claude Opus 5.5** (`claude-opus-5-5`, effort `medium`) for all writing, per Anthropic's current guidance (replaces the earlier Sonnet 5.5 plan). Server-side refusal fallback on (`fallbacks: "default"`). Measured: brand onboarding ≈ 2.3k in / 1.7k out ≈ $0.04. Daily cap 60 AI actions per user (`src/lib/ai/client.ts`); every call logged in `ai_usage`.
 - **01:45 · Brand brain shipped:** two onboarding paths (import posts / six questions), editable platform + audience + goals, rules list (never/always/style), voice samples. AI marks guesses with "Suggested:" instead of inventing facts.
 - **01:30 · Clock note:** the times logged at "02:45" and "03:30" below were estimates and ran ahead; they happened around 00:45 and 01:10.
