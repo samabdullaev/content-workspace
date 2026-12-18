@@ -26,7 +26,23 @@ async function call<T>(method: string, params: Record<string, unknown>): Promise
 export type TgChat = { id: number; type: string; title?: string; username?: string; description?: string };
 
 export const getMe = () => call<{ id: number; username: string }>("getMe", {});
+
+// The bot's identity never changes while the server runs; cache it so live checks cost one call less.
+let botIdentity: Promise<{ id: number; username: string }> | undefined;
+export function getBot() {
+  botIdentity ??= getMe().catch((err: unknown) => {
+    botIdentity = undefined;
+    throw err;
+  });
+  return botIdentity;
+}
+
+/** Deep link that opens Telegram's channel picker with "add this bot as admin, can post" pre-filled. */
+export function botAdminLink(botUsername: string) {
+  return `https://t.me/${botUsername}?startchannel&admin=post_messages`;
+}
 export const getChat = (chatId: string | number) => call<TgChat>("getChat", { chat_id: chatId });
+export const getChatMemberCount = (chatId: string | number) => call<number>("getChatMemberCount", { chat_id: chatId });
 export const getChatMember = (chatId: string | number, userId: number) =>
   call<{ status: string; can_post_messages?: boolean }>("getChatMember", { chat_id: chatId, user_id: userId });
 export const sendMessage = (chatId: string, text: string) =>

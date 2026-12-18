@@ -2,21 +2,46 @@ import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createClient } from "@/lib/supabase/server";
-import { getMe, verificationCode } from "@/lib/telegram";
+import { botAdminLink, getBot, verificationCode } from "@/lib/telegram";
 import { ChannelsView } from "./channels-view";
 
 async function Channels({ params }: Pick<PageProps<"/projects/[projectId]/channels">, "params">) {
   const { projectId } = await params;
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("channels")
-    .select("id, platform, name, handle, language, role, external_id")
-    .eq("project_id", projectId)
-    .order("created_at", { ascending: true });
-  if (error) throw new Error(error.message);
-  const bot = await getMe();
-  const codes = Object.fromEntries(data.filter((c) => c.platform === "telegram").map((c) => [c.id, verificationCode(c.id)]));
-  return <ChannelsView projectId={projectId} channels={data} botUsername={bot.username} codes={codes} />;
+  const { data: claims } = await supabase.auth.getClaims();
+  const [channels, brand, scheduled, membership] = await Promise.all([
+    supabase
+      .from("channels")
+      .select("id, platform, name, handle, language, role, external_id")
+      .eq("project_id", projectId)
+      .order("created_at", { ascending: true }),
+    supabase.from("brand_profiles").select("languages").eq("project_id", projectId).maybeSingle(),
+    // Scheduled posts per channel: removing a channel leaves them with nowhere to publish.
+    supabase.from("content_items").select("channel_id").eq("project_id", projectId).eq("status", "scheduled").not("channel_id", "is", null),
+    supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", claims?.claims.sub ?? "").maybeSingle(),
+  ]);
+  if (channels.error) throw new Error(channels.error.message);
+  if (brand.error) throw new Error(brand.error.message);
+  if (scheduled.error) throw new Error(scheduled.error.message);
+  if (membership.error) throw new Error(membership.error.message);
+
+  const bot = await getBot();
+  const codes = Object.fromEntries(channels.data.filter((c) => c.platform === "telegram").map((c) => [c.id, verificationCode(c.id)]));
+  const scheduledCounts: Record<string, number> = {};
+  for (const item of scheduled.data) if (item.channel_id) scheduledCounts[item.channel_id] = (scheduledCounts[item.channel_id] ?? 0) + 1;
+
+  return (
+    <ChannelsView
+      projectId={projectId}
+      channels={channels.data}
+      botUsername={bot.username}
+      botAdminUrl={botAdminLink(bot.username)}
+      codes={codes}
+      defaultLanguage={brand.data?.languages[0] ?? "en"}
+      scheduledCounts={scheduledCounts}
+      canEdit={membership.data?.role === "owner" || membership.data?.role === "editor"}
+    />
+  );
 }
 
 export default function ChannelsPage({ params }: PageProps<"/projects/[projectId]/channels">) {

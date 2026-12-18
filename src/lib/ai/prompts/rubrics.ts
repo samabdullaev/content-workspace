@@ -15,6 +15,7 @@ export const rubricSuggestionsSchema = z.object({
         per_month: z.number().int().describe("Posts per month, 1-12."),
         description: z.string().describe("What a post in this series contains, in one or two sentences."),
         example: z.string().describe("One concrete example post title for this brand."),
+        why: z.string().describe("Why it fits this brand, under 12 words, in English, e.g. 'Fits your goal: community growth'."),
         color: z.enum(E.rubric_color),
       }),
     )

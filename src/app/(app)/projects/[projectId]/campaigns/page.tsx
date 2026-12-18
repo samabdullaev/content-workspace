@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import { CampaignsView, type CampaignWithItems } from "./campaigns-view";
 
@@ -9,7 +10,7 @@ async function Campaigns({ params }: Pick<PageProps<"/projects/[projectId]/campa
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("campaigns")
-    .select("id, name, type, starts_at, details, items:content_items(id, title, raw_input, planned_for, status, is_suggestion)")
+    .select("id, name, type, starts_at, details, status, items:content_items(id, title, raw_input, planned_for, status, is_suggestion)")
     .eq("project_id", projectId)
     .order("starts_at", { ascending: true });
   if (error) throw new Error(error.message);
@@ -17,7 +18,7 @@ async function Campaigns({ params }: Pick<PageProps<"/projects/[projectId]/campa
     ...c,
     items: [...c.items].sort((a, b) => (a.planned_for ?? "").localeCompare(b.planned_for ?? "")),
   }));
-  return <CampaignsView projectId={projectId} campaigns={campaigns} />;
+  return <CampaignsView projectId={projectId} campaigns={campaigns} today={brandToday()} />;
 }
 
 export default function CampaignsPage({ params }: PageProps<"/projects/[projectId]/campaigns">) {

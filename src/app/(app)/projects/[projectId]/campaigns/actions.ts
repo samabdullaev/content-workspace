@@ -7,8 +7,13 @@ import { loadBrandContext } from "@/lib/ai/context";
 import { CAMPAIGN_SYSTEM, campaignChainSchema } from "@/lib/ai/prompts/campaign";
 import { Constants } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
+import { MAX_OFFSET, MIN_OFFSET, addDays, dayOffset, offsetLabel } from "./campaign-options";
 
 type Result = { error?: string; ok?: boolean };
+export type CreateCampaignState = Result & { id?: string; plan?: boolean };
+
+const E = Constants.public.Enums;
+const idSchema = z.string().uuid();
 
 function campaignsPath(projectId: string) {
   return `/projects/${projectId}/campaigns`;
@@ -16,63 +21,128 @@ function campaignsPath(projectId: string) {
 
 const campaignSchema = z.object({
   name: z.string().trim().min(1, "Give it a name.").max(120),
-  type: z.enum(Constants.public.Enums.campaign_type),
+  type: z.enum(E.campaign_type),
   date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date."),
   time: z.string().regex(/^\d{2}:\d{2}$/).or(z.literal("")),
   details: z.string().trim().max(4000),
+  intent: z.enum(["plan", "create"]).default("create"),
 });
 
-export async function createCampaign(projectId: string, _: Result, formData: FormData): Promise<Result> {
-  const parsed = campaignSchema.safeParse(Object.fromEntries(formData));
+export async function createCampaign(projectId: string, _: CreateCampaignState, formData: FormData): Promise<CreateCampaignState> {
+  const parsed = campaignSchema.safeParse({ time: "", details: "", ...Object.fromEntries(formData) });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-  const { name, type, date, time, details } = parsed.data;
+  const { name, type, date, time, details, intent } = parsed.data;
 
   const supabase = await createClient();
-  const { error } = await supabase.from("campaigns").insert({
-    project_id: projectId,
-    name,
-    type,
-    // Stored as the local wall-clock time; the brand's timezone setting comes later.
-    starts_at: `${date}T${time || "00:00"}:00Z`,
-    details: details || null,
-  });
+  const { data, error } = await supabase
+    .from("campaigns")
+    .insert({
+      project_id: projectId,
+      name,
+      type,
+      // Stored as the local wall-clock time; the brand's timezone setting comes later.
+      starts_at: `${date}T${time || "00:00"}:00Z`,
+      details: details || null,
+    })
+    .select("id")
+    .single();
   if (error) return { error: error.message };
+  revalidatePath(campaignsPath(projectId));
+  return { ok: true, id: data.id, plan: intent === "plan" };
+}
+
+// Undo data: the campaign row and its accepted posts (the FK nulls campaign_id on delete).
+const snapshotSchema = z.object({
+  campaign: z.object({
+    id: z.string().uuid(),
+    name: z.string().trim().min(1).max(120),
+    type: z.enum(E.campaign_type),
+    starts_at: z.string().max(40),
+    details: z.string().max(4000).nullable(),
+    status: z.enum(E.campaign_status),
+    created_at: z.string().max(40),
+  }),
+  itemIds: z.array(z.string().uuid()).max(500),
+});
+export type CampaignSnapshot = z.infer<typeof snapshotSchema>;
+
+export async function deleteCampaign(projectId: string, campaignId: string): Promise<{ error?: string; snapshot?: CampaignSnapshot }> {
+  if (!idSchema.safeParse(campaignId).success) return { error: "Campaign not found." };
+  const supabase = await createClient();
+  const [campaign, items] = await Promise.all([
+    supabase
+      .from("campaigns")
+      .select("id, name, type, starts_at, details, status, created_at")
+      .eq("id", campaignId)
+      .eq("project_id", projectId)
+      .single(),
+    supabase.from("content_items").select("id").eq("project_id", projectId).eq("campaign_id", campaignId).eq("is_suggestion", false),
+  ]);
+  if (campaign.error) return { error: "Campaign not found." };
+  if (items.error) return { error: items.error.message };
+
+  // Unreviewed proposals belong to the chain only; without this they'd leak into the plan's suggestions.
+  const clear = await supabase.from("content_items").delete().eq("project_id", projectId).eq("campaign_id", campaignId).eq("is_suggestion", true);
+  if (clear.error) return { error: clear.error.message };
+  const { data, error } = await supabase.from("campaigns").delete().eq("id", campaignId).eq("project_id", projectId).select("id");
+  if (error) return { error: error.message };
+  if (data.length === 0) return { error: "You can't delete this campaign." };
+
+  revalidatePath(campaignsPath(projectId));
+  return { snapshot: { campaign: campaign.data, itemIds: items.data.map((i) => i.id) } };
+}
+
+export async function restoreCampaign(projectId: string, snapshot: CampaignSnapshot): Promise<Result> {
+  const parsed = snapshotSchema.safeParse(snapshot);
+  if (!parsed.success) return { error: "Can't undo this delete." };
+  const { campaign, itemIds } = parsed.data;
+  const supabase = await createClient();
+  const { error } = await supabase.from("campaigns").insert({ project_id: projectId, ...campaign });
+  if (error) return { error: error.message };
+  if (itemIds.length > 0) {
+    const relink = await supabase
+      .from("content_items")
+      .update({ campaign_id: campaign.id })
+      .eq("project_id", projectId)
+      .is("campaign_id", null)
+      .in("id", itemIds);
+    if (relink.error) return { error: relink.error.message };
+  }
   revalidatePath(campaignsPath(projectId));
   return { ok: true };
 }
 
-export async function deleteCampaign(projectId: string, campaignId: string): Promise<void> {
-  const supabase = await createClient();
-  const { error } = await supabase.from("campaigns").delete().eq("id", campaignId).eq("project_id", projectId);
-  if (error) throw new Error(error.message);
-  revalidatePath(campaignsPath(projectId));
-}
-
-function addDays(isoDate: string, days: number) {
-  const d = new Date(`${isoDate}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + days);
-  return d.toISOString().slice(0, 10);
-}
-
-export async function planChain(projectId: string, campaignId: string): Promise<Result> {
+// Plans the chain, or fills its gaps: accepted posts go into the prompt so the AI proposes only
+// what's missing (this used to create a second, near-duplicate chain).
+export async function planChain(projectId: string, campaignId: string): Promise<Result & { count?: number }> {
+  if (!idSchema.safeParse(campaignId).success) return { error: "Campaign not found." };
   try {
     const supabase = await createClient();
     const { data: claims } = await supabase.auth.getClaims();
     const userId = claims?.claims.sub;
     if (!userId) return { error: "Your session expired. Sign in again." };
 
-    const { data: campaign, error } = await supabase
-      .from("campaigns")
-      .select("id, name, type, starts_at, details")
-      .eq("id", campaignId)
-      .eq("project_id", projectId)
-      .single();
+    const [{ data: campaign, error }, accepted] = await Promise.all([
+      supabase.from("campaigns").select("id, name, type, starts_at, details").eq("id", campaignId).eq("project_id", projectId).single(),
+      supabase
+        .from("content_items")
+        .select("title, planned_for, raw_input")
+        .eq("project_id", projectId)
+        .eq("campaign_id", campaignId)
+        .eq("is_suggestion", false)
+        .neq("status", "archived")
+        .order("planned_for"),
+    ]);
     if (error) return { error: "Campaign not found." };
+    if (accepted.error) return { error: accepted.error.message };
 
     const context = await loadBrandContext(projectId);
     if (!context.onboarded) return { error: "Set up the brand brain first." };
 
     const eventDay = campaign.starts_at.slice(0, 10);
+    const acceptedLines = accepted.data.map(
+      (p) => `- ${p.planned_for ? offsetLabel(dayOffset(eventDay, p.planned_for)) : "no date"}: ${p.title}${p.raw_input ? ` (${p.raw_input})` : ""}`,
+    );
     const result = await generate({
       action: "campaign_chain",
       userId,
@@ -87,14 +157,18 @@ Date: ${eventDay}${campaign.starts_at.slice(11, 16) !== "00:00" ? `, ${campaign.
 Details: ${campaign.details ?? "(none)"}
 </campaign>
 
-Plan the chain of posts.`,
+<accepted_posts>
+${acceptedLines.join("\n") || "(none yet)"}
+</accepted_posts>
+
+${acceptedLines.length ? "Propose only the posts this chain is still missing." : "Plan the chain of posts."}`,
       schema: campaignChainSchema,
     });
 
     const rubricByName = new Map(context.rubrics.map((r) => [r.name.toLowerCase(), r]));
     const fallbackChannel = context.channels.find((c) => c.platform === "telegram")?.id ?? context.channels[0]?.id ?? null;
     const rows = result.posts
-      .filter((p) => p.offset_days >= -14 && p.offset_days <= 7)
+      .filter((p) => p.offset_days >= MIN_OFFSET && p.offset_days <= MAX_OFFSET && p.title.trim())
       .sort((a, b) => a.offset_days - b.offset_days)
       .map((p) => {
         const rubric = rubricByName.get(p.rubric_name.toLowerCase());
@@ -103,7 +177,7 @@ Plan the chain of posts.`,
           campaign_id: campaignId,
           rubric_id: rubric?.id ?? null,
           channel_id: rubric?.channel_id ?? fallbackChannel,
-          title: p.title.slice(0, 200),
+          title: p.title.trim().slice(0, 200),
           raw_input: p.angle,
           planned_for: addDays(eventDay, p.offset_days),
           source: "campaign" as const,
@@ -111,19 +185,46 @@ Plan the chain of posts.`,
           created_by: userId,
         };
       });
-    if (rows.length === 0) return { error: "No posts were proposed. Add more details and try again." };
 
-    const clear = await supabase.from("content_items").delete().eq("campaign_id", campaignId).eq("is_suggestion", true);
+    const clear = await supabase.from("content_items").delete().eq("project_id", projectId).eq("campaign_id", campaignId).eq("is_suggestion", true);
     if (clear.error) return { error: clear.error.message };
+    if (rows.length === 0) {
+      if (accepted.data.length > 0) return { ok: true, count: 0 };
+      return { error: "No posts were proposed. Add more details and try again." };
+    }
     const insert = await supabase.from("content_items").insert(rows);
     if (insert.error) return { error: insert.error.message };
 
     revalidatePath(campaignsPath(projectId));
-    return { ok: true };
+    return { ok: true, count: rows.length };
   } catch (err) {
     if (err instanceof AiError) return { error: err.message };
     throw err;
   }
+}
+
+// Moves a proposed post to another day of the chain. The offset is never stored: planned_for is
+// the single source of truth, computed here from the campaign's own date.
+export async function moveProposal(projectId: string, campaignId: string, itemId: string, offset: number): Promise<Result> {
+  if (!idSchema.safeParse(campaignId).success || !idSchema.safeParse(itemId).success) return { error: "Post not found." };
+  const parsedOffset = z.number().int().min(MIN_OFFSET).max(MAX_OFFSET).safeParse(offset);
+  if (!parsedOffset.success) return { error: `Pick a day between ${offsetLabel(MIN_OFFSET)} and ${offsetLabel(MAX_OFFSET)}.` };
+
+  const supabase = await createClient();
+  const { data: campaign, error } = await supabase.from("campaigns").select("starts_at").eq("id", campaignId).eq("project_id", projectId).single();
+  if (error) return { error: "Campaign not found." };
+  const { data, error: updateError } = await supabase
+    .from("content_items")
+    .update({ planned_for: addDays(campaign.starts_at.slice(0, 10), parsedOffset.data) })
+    .eq("id", itemId)
+    .eq("project_id", projectId)
+    .eq("campaign_id", campaignId)
+    .eq("is_suggestion", true)
+    .select("id");
+  if (updateError) return { error: updateError.message };
+  if (data.length === 0) return { error: "That proposal is gone. Refresh the page." };
+  revalidatePath(campaignsPath(projectId));
+  return { ok: true };
 }
 
 const idsSchema = z.array(z.string().uuid()).max(30);
@@ -140,7 +241,7 @@ export async function acceptChain(projectId: string, campaignId: string, ids: st
     .eq("is_suggestion", true)
     .in("id", parsed.data);
   if (accept.error) return { error: accept.error.message };
-  const discard = await supabase.from("content_items").delete().eq("campaign_id", campaignId).eq("is_suggestion", true);
+  const discard = await supabase.from("content_items").delete().eq("project_id", projectId).eq("campaign_id", campaignId).eq("is_suggestion", true);
   if (discard.error) return { error: discard.error.message };
   revalidatePath(campaignsPath(projectId));
   revalidatePath(`/projects/${projectId}/plan`);

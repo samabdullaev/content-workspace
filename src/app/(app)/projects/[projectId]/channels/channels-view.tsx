@@ -1,79 +1,230 @@
 "use client";
 
+import { ChevronDownIcon, MoreHorizontalIcon, PencilIcon, PlusIcon } from "lucide-react";
+import { useActionState, useCallback, useEffect, useState, useTransition } from "react";
+import { toast } from "sonner";
 import { SelectField } from "@/components/app/controls/select-field";
-import { useActionState, useEffect, useRef, useState, useTransition } from "react";
+import { TelegramMark } from "@/components/brand/logo";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
 import type { Database } from "@/lib/supabase/database.types";
-import { addChannel, connectTelegram, deleteChannel, type ActionState } from "./actions";
+import { cn } from "@/lib/utils";
+import { Field, FormError, FormSheet, SheetActions, SheetBody } from "../_setup/form-sheet";
+import { addChannel, deleteChannel, updateChannel, type AddChannelState } from "./actions";
+import { RoleField } from "./role-field";
+import { TelegramWizard, type WizardTarget } from "./telegram-wizard";
 
+type Enums = Database["public"]["Enums"];
 type Channel = Pick<Database["public"]["Tables"]["channels"]["Row"], "id" | "platform" | "name" | "handle" | "language" | "role" | "external_id">;
+type SheetState = { mode: "closed" } | { mode: "add"; platform: Enums["platform"] } | { mode: "edit"; channel: Channel };
 
+const LANGUAGE_CHIPS: Record<Enums["content_language"], string> = { en: "EN", uz: "UZ", uz_cyrl: "ЎЗ", ru: "RU" };
 
-function ConnectTelegram({ projectId, channel, botUsername, code }: { projectId: string; channel: Channel; botUsername: string; code: string }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(connectTelegram.bind(null, projectId, channel.id), {});
+function PlatformGlyph({ platform }: { platform: Enums["platform"] }) {
+  if (platform === "telegram") return <TelegramMark className="size-10" />;
   return (
-    <form action={action} className="mt-1 flex basis-full flex-col gap-3 rounded-xl bg-background p-4 text-sm">
-      <ol className="flex list-decimal flex-col gap-1.5 pl-5">
-        <li>
-          In Telegram, add <b>@{botUsername}</b> to the channel as an admin with <b>Post messages</b> allowed.
-        </li>
-        <li>
-          Put <code className="rounded bg-card px-1.5 py-0.5 font-mono text-[13px]">{code}</code> in the channel description and save. It proves
-          the channel is yours; remove it after connecting.
-        </li>
-        <li>Enter the channel&apos;s public username and connect.</li>
-      </ol>
-      <div className="flex flex-wrap gap-2">
-        <Input name="username" defaultValue={channel.handle ?? ""} placeholder="@yourchannel" aria-label="Channel username" className="w-56" />
-        <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Checking…" : "Connect"}
-        </Button>
-      </div>
-      {state.error ? <p role="alert" className="text-destructive">{state.error}</p> : null}
-    </form>
+    <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted font-heading text-sm font-semibold">
+      {PLATFORMS[platform].label.slice(0, 2)}
+    </span>
   );
 }
 
-function ChannelRow({ projectId, channel, botUsername, code }: { projectId: string; channel: Channel; botUsername: string; code?: string }) {
+function StatusPill({ channel }: { channel: Channel }) {
+  if (!PLATFORMS[channel.platform].publishes) {
+    return <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Copy-ready</span>;
+  }
+  return channel.external_id ? (
+    <span className="rounded-full bg-[#e5f6ec] px-2 py-0.5 text-xs font-medium text-[#18794e]">● Connected</span>
+  ) : (
+    <span className="rounded-full border border-dashed px-2 py-0.5 text-xs text-muted-foreground">Not connected</span>
+  );
+}
+
+function ChannelCard({
+  projectId,
+  channel,
+  scheduled,
+  canEdit,
+  onEdit,
+  onConnect,
+}: {
+  projectId: string;
+  channel: Channel;
+  scheduled: number;
+  canEdit: boolean;
+  onEdit: () => void;
+  onConnect: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
-  const [connecting, setConnecting] = useState(false);
   const platform = PLATFORMS[channel.platform];
-  const canConnect = platform.publishes && !channel.external_id && code;
+  const needsConnect = platform.publishes && !channel.external_id;
+
   return (
-    <li className="flex flex-wrap items-center gap-3 py-3.5">
-      <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{platform.label}</span>
-      <div className="min-w-0 flex-1">
-        <div className="font-medium">
-          {channel.name} {channel.handle ? <span className="text-muted-foreground">{channel.handle}</span> : null}
-        </div>
-        <div className="text-xs text-muted-foreground">
-          {LANGUAGE_LABELS[channel.language]}
-          {channel.role ? ` · ${channel.role}` : ""}
+    <article className={cn("flex flex-col rounded-2xl border bg-card transition-colors hover:border-foreground/20", pending && "opacity-60")}>
+      <div className="flex flex-1 items-start gap-3 p-4">
+        <PlatformGlyph platform={channel.platform} />
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 className="truncate font-medium">{channel.name}</h3>
+            <span className="rounded border px-1.5 py-px font-mono text-[10px] text-muted-foreground" title={LANGUAGE_LABELS[channel.language]}>
+              {LANGUAGE_CHIPS[channel.language]}
+            </span>
+          </div>
+          <p className="truncate text-xs text-muted-foreground">
+            {platform.label}
+            {channel.handle ? ` · ${channel.handle}` : ""}
+          </p>
+          {channel.role ? (
+            <p className="truncate text-sm" title={channel.role}>
+              {channel.role}
+            </p>
+          ) : null}
         </div>
       </div>
-      {canConnect ? (
-        <Button variant="outline" size="sm" onClick={() => setConnecting((v) => !v)}>
-          {connecting ? "Close" : "Connect"}
+      <footer className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
+        <StatusPill channel={channel} />
+        {scheduled > 0 ? <span className="text-xs text-muted-foreground">{scheduled} scheduled</span> : null}
+        {canEdit ? (
+          <div className="ml-auto flex items-center gap-1">
+            {needsConnect ? (
+              <Button size="sm" onClick={onConnect}>
+                Connect
+              </Button>
+            ) : null}
+            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={onEdit}>
+              <PencilIcon /> Edit
+            </Button>
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" className="text-muted-foreground" aria-label={`More for ${channel.name}`} />}>
+                <MoreHorizontalIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-40">
+                {platform.publishes && channel.external_id ? <DropdownMenuItem onClick={onConnect}>Reconnect</DropdownMenuItem> : null}
+                {platform.publishes && channel.external_id ? <DropdownMenuSeparator /> : null}
+                <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
+                  Remove
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        ) : null}
+      </footer>
+
+      <AlertDialog open={confirming} onOpenChange={setConfirming}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Remove {channel.name}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {scheduled > 0
+                ? `${scheduled} scheduled post${scheduled === 1 ? "" : "s"} will lose ${scheduled === 1 ? "its" : "their"} channel and won't publish.`
+                : "No scheduled posts use it. Posts planned for it stay in the plan without a channel."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={pending}
+              onClick={() =>
+                startTransition(async () => {
+                  const r = await deleteChannel(projectId, channel.id);
+                  if (r.error) toast.error(r.error);
+                  else {
+                    setConfirming(false);
+                    toast(`Removed ${channel.name}`);
+                  }
+                })
+              }
+            >
+              {pending ? "Removing…" : "Remove channel"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </article>
+  );
+}
+
+function ChannelForm({
+  projectId,
+  sheet,
+  defaultLanguage,
+  onDone,
+}: {
+  projectId: string;
+  sheet: Exclude<SheetState, { mode: "closed" }>;
+  defaultLanguage: Enums["content_language"];
+  onDone: () => void;
+}) {
+  const editing = sheet.mode === "edit" ? sheet.channel : undefined;
+  const platform = editing ? editing.platform : sheet.mode === "add" ? sheet.platform : "telegram";
+  const action = editing
+    ? (updateChannel.bind(null, projectId, editing.id) as (s: AddChannelState, f: FormData) => Promise<AddChannelState>)
+    : addChannel.bind(null, projectId);
+  const [state, formAction, pending] = useActionState<AddChannelState, FormData>(action, {});
+  const [role, setRole] = useState(editing?.role ?? "");
+  useEffect(() => {
+    if (state.ok) {
+      toast.success(editing ? "Channel saved" : "Channel added");
+      onDone();
+    }
+  }, [state, editing, onDone]);
+
+  return (
+    <form action={formAction} className="flex min-h-0 flex-1 flex-col">
+      <SheetBody>
+        {!editing ? <input type="hidden" name="platform" value={platform} /> : null}
+        <Field label="Name" htmlFor="ch-name">
+          <Input id="ch-name" name="name" defaultValue={editing?.name} placeholder="e.g. UzTech UK" maxLength={80} required autoFocus />
+        </Field>
+        {platform !== "telegram" ? (
+          <Field label="Handle or link" htmlFor="ch-handle">
+            <Input id="ch-handle" name="handle" defaultValue={editing?.handle ?? ""} placeholder="@uztech" maxLength={120} />
+          </Field>
+        ) : editing?.handle ? (
+          <p className="text-xs text-muted-foreground">
+            Telegram handle {editing.handle} is set when the channel is connected.
+          </p>
+        ) : null}
+        <Field label="Language" htmlFor="ch-language" hint="Posts for this channel are written in it.">
+          <SelectField
+            id="ch-language"
+            name="language"
+            defaultValue={editing?.language ?? defaultLanguage}
+            options={Object.entries(LANGUAGE_LABELS).map(([value, label]) => ({ value, label }))}
+          />
+        </Field>
+        <RoleField id="ch-role" name="role" value={role} onChange={setRole} />
+        <FormError message={state.error} />
+      </SheetBody>
+      <SheetActions>
+        <Button type="button" variant="outline" onClick={onDone}>
+          Cancel
         </Button>
-      ) : (
-        <span className={channel.external_id ? "text-xs font-medium text-[#18794e]" : "text-xs text-muted-foreground"}>
-          {platform.publishes ? (channel.external_id ? "✓ Connected" : "Not connected") : "Copy-ready posts"}
-        </span>
-      )}
-      <Button
-        variant="ghost"
-        size="sm"
-        disabled={pending}
-        aria-label={`Remove channel ${channel.name}`}
-        onClick={() => startTransition(() => deleteChannel(projectId, channel.id))}
-      >
-        Remove
-      </Button>
-      {canConnect && connecting ? <ConnectTelegram projectId={projectId} channel={channel} botUsername={botUsername} code={code} /> : null}
-    </li>
+        <Button type="submit" disabled={pending}>
+          {pending ? "Saving…" : editing ? "Save changes" : "Add channel"}
+        </Button>
+      </SheetActions>
+    </form>
   );
 }
 
@@ -81,60 +232,140 @@ export function ChannelsView({
   projectId,
   channels,
   botUsername,
+  botAdminUrl,
   codes,
+  defaultLanguage,
+  scheduledCounts,
+  canEdit,
 }: {
   projectId: string;
   channels: Channel[];
   botUsername: string;
+  botAdminUrl: string;
   codes: Record<string, string>;
+  defaultLanguage: Enums["content_language"];
+  scheduledCounts: Record<string, number>;
+  canEdit: boolean;
 }) {
-  const [state, action, pending] = useActionState<ActionState, FormData>(addChannel.bind(null, projectId), {});
-  const formRef = useRef<HTMLFormElement>(null);
-  useEffect(() => {
-    if (state.ok) formRef.current?.reset();
-  }, [state]);
+  const [sheet, setSheet] = useState<SheetState>({ mode: "closed" });
+  const [wizard, setWizard] = useState<WizardTarget | null>(null);
+  const closeSheet = useCallback(() => setSheet({ mode: "closed" }), []);
+  const telegramConnected = channels.some((c) => c.platform === "telegram" && c.external_id);
+  const connectedCount = channels.filter((c) => c.external_id).length;
+
+  const addMenu = canEdit ? (
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button />}>
+        <PlusIcon /> Add channel <ChevronDownIcon className="opacity-60" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-64">
+        {(Object.keys(PLATFORMS) as Enums["platform"][]).map((p) => (
+          <DropdownMenuItem
+            key={p}
+            className="py-2"
+            onClick={() => (p === "telegram" ? setWizard({ kind: "create" }) : setSheet({ mode: "add", platform: p }))}
+          >
+            <span className="flex-1">{PLATFORMS[p].label}</span>
+            <span className={cn("text-xs", PLATFORMS[p].publishes ? "text-brand-ink" : "text-muted-foreground")}>
+              {PLATFORMS[p].publishes ? "Publishes directly" : "Copy-ready"}
+            </span>
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  ) : null;
 
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-      <section className="rounded-2xl border bg-card p-5">
-        <h2 className="font-heading text-base font-semibold">Channels</h2>
-        {channels.length === 0 ? (
-          <p className="py-4 text-sm text-muted-foreground">No channels yet. Add where this brand publishes.</p>
-        ) : (
-          <ul className="divide-y">
-            {channels.map((channel) => (
-              <ChannelRow key={channel.id} projectId={projectId} channel={channel} botUsername={botUsername} code={codes[channel.id]} />
-            ))}
-          </ul>
-        )}
-      </section>
-      <form ref={formRef} action={action} className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
-        <h2 className="font-heading text-base font-semibold">Add a channel</h2>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="platform">Platform</Label>
-          <SelectField id="platform" name="platform" defaultValue="telegram" options={Object.entries(PLATFORMS).map(([value, { label, publishes }]) => ({ value, label, description: publishes ? "Publish from Postbrain" : "Plan and draft only" }))} />
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="rounded-full border bg-card px-3 py-1.5 text-sm">
+          <b>{channels.length} channels</b>
+          <span className="text-muted-foreground"> · {connectedCount} connected</span>
+        </p>
+        <div className="ml-auto">{addMenu}</div>
+      </div>
+
+      {!telegramConnected && channels.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-[#2aabee]/50 bg-[#2aabee]/5 px-4 py-3">
+          <TelegramMark />
+          <p className="flex-1 text-sm">Connect Telegram to publish in one click.</p>
+          {canEdit ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const tg = channels.find((c) => c.platform === "telegram" && !c.external_id);
+                setWizard(tg ? { kind: "connect", channelId: tg.id, handle: tg.handle, name: tg.name } : { kind: "create" });
+              }}
+            >
+              Connect Telegram
+            </Button>
+          ) : null}
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="name">Name</Label>
-          <Input id="name" name="name" placeholder="e.g. UzTech UK" maxLength={80} required />
+      ) : null}
+
+      {channels.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card/60 px-6 py-14 text-center">
+          <h2 className="font-heading text-lg font-semibold">Where does this brand publish?</h2>
+          <p className="max-w-md text-sm text-muted-foreground">
+            Connect a Telegram channel to publish from Postbrain. Add LinkedIn, Instagram and others to get copy-ready posts.
+          </p>
+          {canEdit ? (
+            <div className="flex flex-wrap justify-center gap-2">
+              <Button onClick={() => setWizard({ kind: "create" })}>
+                <TelegramMark className="size-5" /> Connect Telegram
+              </Button>
+              {addMenu}
+            </div>
+          ) : null}
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="handle">Handle</Label>
-          <Input id="handle" name="handle" placeholder="@UzTechUK" maxLength={120} />
+      ) : (
+        <div className="grid gap-3 md:grid-cols-2">
+          {channels.map((channel) => (
+            <ChannelCard
+              key={channel.id}
+              projectId={projectId}
+              channel={channel}
+              scheduled={scheduledCounts[channel.id] ?? 0}
+              canEdit={canEdit}
+              onEdit={() => setSheet({ mode: "edit", channel })}
+              onConnect={() => setWizard({ kind: "connect", channelId: channel.id, handle: channel.handle, name: channel.name })}
+            />
+          ))}
         </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="language">Language</Label>
-          <SelectField id="language" name="language" defaultValue="uz" options={Object.entries(LANGUAGE_LABELS).map(([value, label]) => ({ value, label }))} />
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="role">Role</Label>
-          <Input id="role" name="role" placeholder="e.g. Community core, every CTA points here" maxLength={200} />
-        </div>
-        {state.error ? <p role="alert" className="text-sm text-destructive">{state.error}</p> : null}
-        <Button type="submit" disabled={pending}>
-          {pending ? "Adding…" : "Add channel"}
-        </Button>
-      </form>
+      )}
+
+      {!canEdit ? <p className="text-xs text-muted-foreground">Reviewers can see channels. Owners and editors add and connect them.</p> : null}
+
+      <FormSheet
+        open={sheet.mode !== "closed"}
+        onOpenChange={(open) => {
+          if (!open) closeSheet();
+        }}
+        title={sheet.mode === "edit" ? `Edit ${sheet.channel.name}` : sheet.mode === "add" ? `Add ${PLATFORMS[sheet.platform].label}` : "Channel"}
+        description={sheet.mode === "add" ? "Postbrain plans and drafts for it; you copy the post and publish." : undefined}
+      >
+        {sheet.mode !== "closed" ? (
+          <ChannelForm
+            key={sheet.mode === "edit" ? sheet.channel.id : sheet.platform}
+            projectId={projectId}
+            sheet={sheet}
+            defaultLanguage={defaultLanguage}
+            onDone={closeSheet}
+          />
+        ) : null}
+      </FormSheet>
+
+      <TelegramWizard
+        projectId={projectId}
+        target={wizard}
+        botUsername={botUsername}
+        botAdminUrl={botAdminUrl}
+        codes={codes}
+        defaultLanguage={defaultLanguage}
+        onClose={() => setWizard(null)}
+      />
     </div>
   );
 }
+
