@@ -4,6 +4,10 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Sat 19 Dec 2026 (hackathon day 2)
 
+- **01:45 · AI model: Claude Opus 5.5** (`claude-opus-5-5`, effort `medium`) for all writing, per Anthropic's current guidance (replaces the earlier Sonnet 5.5 plan). Server-side refusal fallback on (`fallbacks: "default"`). Measured: brand onboarding ≈ 2.3k in / 1.7k out ≈ $0.04. Daily cap 60 AI actions per user (`src/lib/ai/client.ts`); every call logged in `ai_usage`.
+- **01:45 · Brand brain shipped:** two onboarding paths (import posts / six questions), editable platform + audience + goals, rules list (never/always/style), voice samples. AI marks guesses with "Suggested:" instead of inventing facts.
+- **01:30 · Clock note:** the times logged at "02:45" and "03:30" below were estimates and ran ahead; they happened around 00:45 and 01:10.
+
 - **03:30 · Design v2 approved "for now".** Building it: landing page first, then the app screens.
 - **03:30 · Pricing (Claude's recommendation, Sam approved):** Free $0 (1 brand, daily AI limit, Telegram) · Creator $9/mo ≈ 115 000 soʻm (3 brands, unlimited drafts, campaigns, Claude/MCP) · Team $29/mo ≈ 370 000 soʻm (10 brands, teammates, approvals). Anchored to SMMplanner/SmmBox (~$6–7). Free during beta; founding members keep their price. Source of truth: `src/lib/pricing.ts`.
 - **03:30 · Landing claims:** live sign-up count shown only from 10 sign-ups up (`signup_count()` DB function); brands row reads "Built with our first brands" until they are actually onboarded.
