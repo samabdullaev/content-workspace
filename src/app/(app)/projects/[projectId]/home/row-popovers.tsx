@@ -3,9 +3,10 @@
 import { PlusIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { formatDay } from "@/components/app/controls/date-picker";
+import { addDaysIso, brandTodayIso, formatDay } from "@/components/app/controls/date-picker";
 import { DateTimePicker, brandDateTimeToIso } from "@/components/app/controls/date-time-picker";
 import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -19,7 +20,7 @@ import type { HomeItem } from "./types";
 const POPOVER_WIDTH = "w-[min(22rem,calc(100vw-2rem))]";
 
 /** "Add notes" in place: raw notes for an idea, saved with ⌘/Ctrl + Enter. */
-export function NotesPopover({ projectId, item }: { projectId: string; item: HomeItem }) {
+export function NotesPopover({ projectId, item, className }: { projectId: string; item: HomeItem; className?: string }) {
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [pending, startTransition] = useTransition();
@@ -33,7 +34,7 @@ export function NotesPopover({ projectId, item }: { projectId: string; item: Hom
     });
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button size="sm" variant="outline" data-primary data-notes />}>Add notes</PopoverTrigger>
+      <PopoverTrigger render={<Button size="sm" variant="outline" data-primary className={className} />}>Add notes</PopoverTrigger>
       <PopoverContent align="end" className={cn(POPOVER_WIDTH, "gap-2 p-3")}>
         <label htmlFor={`notes-${item.id}`} className="text-sm font-medium">
           Raw notes for “{item.title}”
@@ -168,5 +169,69 @@ export function AddIdeaPopover({
         </form>
       </PopoverContent>
     </Popover>
+  );
+}
+
+function isoOf(d: Date) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function dateOf(iso: string) {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d);
+}
+
+/** "Move date" from the row's ⋯ menu: quick picks plus a calendar. Picking a day moves the post at once. */
+export function MoveDialog({
+  item,
+  open,
+  onOpenChange,
+  onMove,
+}: {
+  item: HomeItem;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onMove: (iso: string) => void;
+}) {
+  const pick = (iso: string) => {
+    onOpenChange(false);
+    onMove(iso);
+  };
+  // Presets are computed on click, so render stays pure.
+  const presets: { label: string; iso: () => string }[] = [
+    { label: "Today", iso: () => brandTodayIso() },
+    { label: "Tomorrow", iso: () => addDaysIso(brandTodayIso(), 1) },
+    { label: "In 3 days", iso: () => addDaysIso(brandTodayIso(), 3) },
+    { label: "In a week", iso: () => addDaysIso(brandTodayIso(), 7) },
+  ];
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-sm">
+        <DialogHeader>
+          <DialogTitle>Move post</DialogTitle>
+          <DialogDescription className="truncate">
+            {item.plannedFor ? `Now on ${formatDay(item.plannedFor)} · ` : ""}
+            {item.title}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-1.5">
+          {presets.map((p) => (
+            <Button key={p.label} size="sm" variant="outline" className="h-10 sm:h-8" onClick={() => pick(p.iso())}>
+              {p.label}
+            </Button>
+          ))}
+        </div>
+        <Calendar
+          mode="single"
+          weekStartsOn={1}
+          selected={item.plannedFor ? dateOf(item.plannedFor) : undefined}
+          defaultMonth={item.plannedFor ? dateOf(item.plannedFor) : undefined}
+          onSelect={(d) => {
+            if (d) pick(isoOf(d));
+          }}
+          className="w-full bg-transparent p-0 [--cell-size:--spacing(9)]"
+          classNames={{ root: "w-full" }}
+        />
+      </DialogContent>
+    </Dialog>
   );
 }

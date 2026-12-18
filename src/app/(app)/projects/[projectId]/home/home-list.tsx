@@ -3,133 +3,83 @@
 import Link from "next/link";
 import { useEffect, useRef, useTransition } from "react";
 import { toast } from "sonner";
-import { DatePicker, formatDay } from "@/components/app/controls/date-picker";
 import { AiMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RULE_KIND_STYLES } from "@/lib/constants";
-import { cn } from "@/lib/utils";
-import { moveItems, resolveProposedRule } from "./actions";
-import { type HomeTab, useHome } from "./home-context";
-import { ItemRow } from "./item-row";
-import { PlanMonthButton } from "./home-header";
+import { resolveProposedRule } from "./actions";
+import { ItemRow, WeekLine } from "./item-row";
 import { AddIdeaPopover } from "./row-popovers";
-import type { HomeItem, HomeListData, ProposedRule } from "./types";
-
-const TABS: HomeTab[] = ["today", "review", "upcoming"];
+import type { HomeItem, NeedsYou, ProposedRule, ThisWeek } from "./types";
 
 function isTyping(target: EventTarget | null) {
   const el = target as HTMLElement | null;
   if (!el) return false;
-  return el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || Boolean(el.closest("[role=dialog],[role=menu],[role=listbox]"));
+  return (
+    el.isContentEditable ||
+    ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) ||
+    Boolean(el.closest("[role=dialog],[role=menu],[role=listbox]"))
+  );
 }
 
-/** J/K move between rows, Enter runs the row's main action, A approves, Space peeks, S moves the date, O opens, R sends back, N adds notes, Z undoes, 1–3 switch tabs. */
-function useKeyboard(listRef: React.RefObject<HTMLDivElement | null>) {
-  const { setTab, runUndo } = useHome();
+/** The only Home shortcuts: J/K move between rows, Enter runs the focused row's main action. */
+function useRowKeys(listRef: React.RefObject<HTMLElement | null>) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return;
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || isTyping(e.target)) return;
       const root = listRef.current;
       if (!root) return;
       const rows = Array.from(root.querySelectorAll<HTMLElement>("[data-home-row]"));
-      const current = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>("[data-home-row]") ?? null;
+      const current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       const index = current ? rows.indexOf(current) : -1;
-      const click = (selector: string) => {
-        const target = current?.querySelector<HTMLElement>(selector);
-        if (!target) return false;
-        e.preventDefault();
-        target.click();
-        return true;
-      };
       const key = e.key.toLowerCase();
       if (key === "j" || key === "k") {
         if (rows.length === 0) return;
         e.preventDefault();
-        const next = key === "j" ? Math.min(index + 1, rows.length - 1) : Math.max(index - 1, 0);
-        rows[index === -1 ? 0 : next].focus();
-        rows[index === -1 ? 0 : next].scrollIntoView({ block: "nearest" });
-      } else if (["1", "2", "3"].includes(key)) {
+        const next = index === -1 ? 0 : key === "j" ? Math.min(index + 1, rows.length - 1) : Math.max(index - 1, 0);
+        rows[next].focus();
+        rows[next].scrollIntoView({ block: "nearest" });
+      } else if (key === "enter" && index !== -1) {
+        // Only when the row itself has focus, never a button inside it.
+        const primary = rows[index].querySelector<HTMLElement>("[data-primary]");
+        if (!primary) return;
         e.preventDefault();
-        setTab(TABS[Number(key) - 1]);
-      } else if (key === "z") {
-        if (runUndo()) e.preventDefault();
-      } else if (!current || document.activeElement !== current) {
-        // The remaining keys act on the focused row itself, not on a button inside it.
-        return;
-      } else if (key === "enter") {
-        click("[data-primary]");
-      } else if (key === "a") {
-        click("[data-approve]");
-      } else if (key === " ") {
-        click("[data-peek]");
-      } else if (key === "s") {
-        click("[data-move] button");
-      } else if (key === "o") {
-        click("[data-open]");
-      } else if (key === "n") {
-        click("[data-notes]");
-      } else if (key === "r") {
-        // Send back sits in the Peek panel, so the post is read before it goes back.
-        if (!click("[data-sendback]")) click("[data-peek]");
+        primary.click();
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [listRef, setTab, runUndo]);
+  }, [listRef]);
 }
 
-function GroupHeader({ id, title, count, tone, action }: { id: string; title: string; count: number; tone?: "brand"; action?: React.ReactNode }) {
+function SectionLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div id={id} className="sticky top-0 z-10 flex h-10 scroll-mt-4 items-center justify-between gap-2 bg-panel px-2">
-      <h3 className="flex items-center gap-2 text-[13px] font-semibold">
-        {title}
-        <span className={cn("rounded-full bg-muted px-1.5 text-xs font-medium", tone === "brand" && "bg-brand-soft text-brand-ink")}>{count}</span>
-      </h3>
+    <div className="flex items-center justify-between gap-2 px-2">
+      <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{children}</h2>
       {action}
     </div>
   );
 }
 
-function Rows({ projectId, items, today }: { projectId: string; items: HomeItem[]; today: string }) {
+function Group({ title, count, tone, children }: { title: string; count: number; tone?: "brand"; children: React.ReactNode }) {
   return (
-    <ul className="flex flex-col">
-      {items.map((item) => (
-        <ItemRow key={item.id} projectId={projectId} item={item} today={today} />
-      ))}
-    </ul>
+    <section aria-label={title} className="flex flex-col">
+      <h3 className={tone === "brand" ? "px-2 py-1.5 text-[13px] font-semibold text-brand-ink" : "px-2 py-1.5 text-[13px] font-semibold"}>
+        {title} · {count}
+      </h3>
+      <ul className="flex flex-col">{children}</ul>
+    </section>
   );
 }
 
-function RescheduleAll({ projectId, items }: { projectId: string; items: HomeItem[] }) {
-  const { setUndo } = useHome();
-  const [pending, startTransition] = useTransition();
-  const move = (iso: string) => {
-    if (!iso) return;
-    const previous = items.map((i) => ({ id: i.id, planned_for: i.plannedFor }));
-    startTransition(async () => {
-      const res = await moveItems(projectId, items.map((i) => ({ id: i.id, planned_for: iso })));
-      if (res.error) return void toast.error(res.error);
-      const undo = async () => {
-        const back = await moveItems(projectId, previous);
-        if (back.error) toast.error(back.error);
-      };
-      setUndo(() => void undo());
-      toast(`Moved ${items.length} post${items.length === 1 ? "" : "s"} to ${formatDay(iso)}`, {
-        action: { label: "Undo (Z)", onClick: () => void undo() },
-      });
-    });
-  };
+function ItemGroup({ projectId, title, items, today, tone }: { projectId: string; title: string; items: HomeItem[]; today: string; tone?: "brand" }) {
+  if (items.length === 0) return null;
   return (
-    <DatePicker
-      aria-label="Reschedule all overdue posts"
-      value=""
-      placeholder={pending ? "Moving…" : "Reschedule all…"}
-      clearable={false}
-      onChange={move}
-      className="h-7 w-auto gap-1.5 px-2 text-xs"
-    />
+    <Group title={title} count={items.length} tone={tone}>
+      {items.map((item) => (
+        <ItemRow key={item.id} projectId={projectId} item={item} today={today} />
+      ))}
+    </Group>
   );
 }
 
@@ -143,12 +93,16 @@ function RuleRow({ projectId, rule }: { projectId: string; rule: ProposedRule })
     });
   const kind = RULE_KIND_STYLES[rule.kind];
   return (
-    <li data-home-row tabIndex={0} className="group/row flex flex-col gap-2 rounded-lg px-2 py-2.5 outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex-row sm:items-center sm:gap-3">
-      <div className="flex min-w-0 flex-1 items-start gap-3">
-        <AiMark className="mt-0.5 size-6 rounded-md" />
-        <div className="flex min-w-0 flex-col">
-          <span className="text-sm leading-snug">
-            <span className={cn("mr-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-medium", kind.className)}>{kind.label}</span>
+    <li
+      data-home-row
+      tabIndex={0}
+      className="flex flex-col gap-2 rounded-lg px-2 py-2.5 outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 sm:flex-row sm:items-center sm:gap-3"
+    >
+      <div className="flex min-w-0 flex-1 items-start gap-2.5">
+        <AiMark className="mt-0.5 size-4 rounded" />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="text-sm leading-snug break-words">
+            <span className={`mr-1.5 rounded-full px-1.5 py-0.5 text-[11px] font-medium ${kind.className}`}>{kind.label}</span>
             {rule.text}
           </span>
           {rule.evidence ? (
@@ -159,11 +113,11 @@ function RuleRow({ projectId, rule }: { projectId: string; rule: ProposedRule })
           ) : null}
         </div>
       </div>
-      <div className="flex flex-wrap items-center gap-1.5 sm:shrink-0">
-        <Button size="sm" variant="outline" data-primary disabled={pending} onClick={() => resolve(true)}>
+      <div className="flex items-center gap-1.5 sm:shrink-0">
+        <Button size="sm" variant="outline" className="h-10 flex-1 sm:h-8 sm:flex-none" data-primary disabled={pending} onClick={() => resolve(true)}>
           Add rule
         </Button>
-        <Button size="sm" variant="ghost" disabled={pending} onClick={() => resolve(false)}>
+        <Button size="sm" variant="ghost" className="h-10 sm:h-8" disabled={pending} onClick={() => resolve(false)}>
           Not this
         </Button>
       </div>
@@ -171,145 +125,113 @@ function RuleRow({ projectId, rule }: { projectId: string; rule: ProposedRule })
   );
 }
 
-function TodayPanel({ projectId, data }: { projectId: string; data: HomeListData }) {
-  const { overdue, dueToday, ready, rules, today } = data;
-  const empty = overdue.length + dueToday.length + ready.length + rules.length === 0;
-  const tomorrow = data.upcoming[1]?.iso ?? today;
+function NeedsYouSection({ projectId, today, tomorrow, needs }: { projectId: string; today: string; tomorrow: string; needs: NeedsYou }) {
+  const empty = needs.late.length + needs.today.length + needs.review.length + needs.ready.length + needs.rules.length === 0;
   return (
-    <div className="flex flex-col gap-3">
-      {overdue.length ? (
-        <section aria-label="Overdue">
-          <GroupHeader id="group-overdue" title="Overdue" count={overdue.length} tone="brand" action={<RescheduleAll projectId={projectId} items={overdue} />} />
-          <Rows projectId={projectId} items={overdue} today={today} />
-        </section>
-      ) : null}
-      {dueToday.length ? (
-        <section aria-label="Today">
-          <GroupHeader id="group-today" title="Today" count={dueToday.length} />
-          <Rows projectId={projectId} items={dueToday} today={today} />
-        </section>
-      ) : null}
-      {ready.length ? (
-        <section aria-label="Ready to publish">
-          <GroupHeader id="group-ready" title="Ready to publish" count={ready.length} />
-          <Rows projectId={projectId} items={ready} today={today} />
-        </section>
-      ) : null}
-      {rules.length ? (
-        <section aria-label="Ideas from your edits">
-          <GroupHeader id="group-rules" title="Rules from your edits" count={rules.length} />
-          <ul className="flex flex-col">
-            {rules.map((r) => (
-              <RuleRow key={r.id} projectId={projectId} rule={r} />
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
+    <section aria-labelledby="needs-you" className="flex flex-col gap-2">
+      <SectionLabel>
+        <span id="needs-you">Needs you</span>
+      </SectionLabel>
       {empty ? (
-        <div className="flex flex-col items-start gap-3 rounded-xl border border-dashed px-4 py-6">
-          <p className="text-sm">
-            Nothing needs you today.{data.nextPost ? <span className="text-muted-foreground"> Next post goes out {data.nextPost}.</span> : null}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {data.hasAnyPost ? null : <PlanMonthButton projectId={projectId} label={`Plan ${data.monthLabel}`} />}
-            <AddIdeaPopover projectId={projectId} iso={tomorrow} label="Add idea for tomorrow" className="border border-border" />
-          </div>
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed px-3 py-3">
+          <p className="text-sm">Nothing needs you today.</p>
+          <AddIdeaPopover projectId={projectId} iso={tomorrow} label="Add idea for tomorrow" className="h-10 sm:h-8" />
         </div>
-      ) : null}
-
-      {data.suggestionCount > 0 ? (
-        <Link
-          href={`/projects/${projectId}/plan`}
-          className="flex items-center gap-2 rounded-lg px-2 py-2 text-sm hover:bg-muted/50"
-        >
-          <AiMark className="size-5 rounded-md" />
-          <span>
-            {data.suggestionCount} AI idea{data.suggestionCount === 1 ? "" : "s"} waiting for you
-          </span>
-          <span className="ml-auto text-muted-foreground">Review on Plan →</span>
-        </Link>
-      ) : null}
-    </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <ItemGroup projectId={projectId} title="Late" items={needs.late} today={today} tone="brand" />
+          <ItemGroup projectId={projectId} title="Today" items={needs.today} today={today} />
+          <ItemGroup projectId={projectId} title="Waiting for review" items={needs.review} today={today} />
+          <ItemGroup projectId={projectId} title="Ready to publish" items={needs.ready} today={today} />
+          {needs.rules.length ? (
+            <Group title="Rules from your edits" count={needs.rules.length}>
+              {needs.rules.map((r) => (
+                <RuleRow key={r.id} projectId={projectId} rule={r} />
+              ))}
+            </Group>
+          ) : null}
+        </div>
+      )}
+    </section>
   );
 }
 
-function UpcomingPanel({ projectId, data }: { projectId: string; data: HomeListData }) {
-  return (
-    <div className="flex flex-col gap-1">
-      {data.upcoming.map((day, i) => (
-        <section key={day.iso} id={`day-${day.iso}`} aria-label={formatDay(day.iso)} className="scroll-mt-4">
-          <div className="sticky top-0 z-10 flex h-9 items-center gap-2 bg-panel px-2 text-[13px] font-semibold">
-            {formatDay(day.iso)}
-            {i === 0 ? <span className="rounded-full bg-brand px-1.5 text-[11px] font-medium text-white">Today</span> : null}
-          </div>
-          {day.items.length ? (
-            <Rows projectId={projectId} items={day.items} today={data.today} />
-          ) : (
-            <div className="hatch mx-2 mb-1 flex min-h-10 flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed px-3 py-1">
-              <span className="text-xs text-muted-foreground">Nothing planned</span>
-              <AddIdeaPopover projectId={projectId} iso={day.iso} className="h-7 bg-card" />
-            </div>
-          )}
-        </section>
-      ))}
-      <Link href={`/projects/${projectId}/plan?view=calendar`} className="self-start px-2 py-2 text-sm text-muted-foreground hover:text-foreground">
-        Open the calendar →
-      </Link>
-    </div>
-  );
+// Dates are brand-day strings, so format them as UTC to avoid timezone drift.
+function weekdayDay(iso: string) {
+  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
 }
 
-export function HomeList({ projectId, data }: { projectId: string; data: HomeListData }) {
-  const { tab, setTab } = useHome();
-  const listRef = useRef<HTMLDivElement>(null);
-  useKeyboard(listRef);
-  const todayCount = data.overdue.length + data.dueToday.length + data.ready.length + data.rules.length;
-  const upcomingCount = data.upcoming.reduce((n, d) => n + d.items.length, 0);
-  const counts: Record<HomeTab, number> = { today: todayCount, review: data.review.length, upcoming: upcomingCount };
-  const labels: Record<HomeTab, string> = { today: "Today", review: "Review", upcoming: "Upcoming" };
-
+function ThisWeekSection({ projectId, today, week }: { projectId: string; today: string; week: ThisWeek }) {
+  const base = `/projects/${projectId}`;
+  const k = week.emptyDays.length;
   return (
-    <div ref={listRef} id="home-list" className="min-w-0">
-      <Tabs value={tab} onValueChange={(v) => setTab(v as HomeTab)} className="gap-3">
-        <TabsList className="w-full sm:w-fit">
-          {TABS.map((t, i) => (
-            <TabsTrigger key={t} value={t} className="gap-1.5 px-3">
-              {labels[t]}
-              <span className="text-xs text-muted-foreground tabular-nums">{counts[t]}</span>
-              <span className="sr-only">(key {i + 1})</span>
-            </TabsTrigger>
+    <section aria-labelledby="this-week" className="flex flex-col gap-2">
+      <SectionLabel
+        action={
+          <Link href={`${base}/plan?view=calendar`} className="text-xs text-muted-foreground hover:text-foreground">
+            Open Plan →
+          </Link>
+        }
+      >
+        <span id="this-week">This week</span>
+      </SectionLabel>
+      {week.days.length ? (
+        <ul className="flex flex-col">
+          {week.days.map((day) => (
+            <li key={day.iso} className="flex min-w-0 flex-col sm:flex-row sm:items-start sm:gap-1">
+              <span className="px-2 pt-1.5 text-xs font-medium text-muted-foreground tabular-nums sm:w-16 sm:shrink-0">{weekdayDay(day.iso)}</span>
+              <ul className="flex min-w-0 flex-1 flex-col">
+                {day.items.map((item) => (
+                  <WeekLine key={item.id} projectId={projectId} item={item} />
+                ))}
+              </ul>
+            </li>
           ))}
-        </TabsList>
-        <TabsContent value="today">
-          <TodayPanel projectId={projectId} data={data} />
-        </TabsContent>
-        <TabsContent value="review">
-          {data.review.length ? (
-            <section aria-label="Waiting for review">
-              <GroupHeader
-                id="group-review"
-                title="Waiting for review"
-                count={data.review.length}
-                action={
-                  <Link href={`/projects/${projectId}/plan?status=in_review`} className="text-xs text-muted-foreground hover:text-foreground">
-                    Open in Plan →
-                  </Link>
-                }
-              />
-              <Rows projectId={projectId} items={data.review} today={data.today} />
-            </section>
-          ) : (
-            <p className="rounded-xl border border-dashed px-4 py-6 text-sm text-muted-foreground">Nothing waiting. Enjoy the quiet.</p>
-          )}
-        </TabsContent>
-        <TabsContent value="upcoming">
-          <UpcomingPanel projectId={projectId} data={data} />
-        </TabsContent>
-      </Tabs>
-      <p className="mt-4 hidden text-xs text-muted-foreground lg:block">
-        Keys: <kbd>J</kbd>/<kbd>K</kbd> move · <kbd>Enter</kbd> main action · <kbd>A</kbd> approve · <kbd>Space</kbd> peek · <kbd>S</kbd> move date · <kbd>Z</kbd> undo · <kbd>1</kbd>–<kbd>3</kbd> tabs
-      </p>
+        </ul>
+      ) : null}
+      {week.campaigns.map((c) => (
+        <Link key={c.id} href={`${base}/campaigns`} className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50">
+          <span aria-hidden="true" className="w-4 shrink-0 text-center text-brand-ink">
+            ✦
+          </span>
+          <span className="min-w-0 truncate">
+            {c.name} starts {c.day === today ? "today" : weekdayDay(c.day)}
+          </span>
+        </Link>
+      ))}
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 text-sm text-muted-foreground">
+        <span>
+          {k === 0
+            ? "Every day this week has a post."
+            : k === 7
+              ? "Nothing planned for the next 7 days."
+              : `${k} of 7 days have nothing planned.`}
+        </span>
+        {k > 0 ? <AddIdeaPopover projectId={projectId} iso={week.emptyDays[0]} label="Add idea" className="h-10 sm:h-8" /> : null}
+      </div>
+    </section>
+  );
+}
+
+export function HomeSections({
+  projectId,
+  today,
+  tomorrow,
+  needs,
+  week,
+}: {
+  projectId: string;
+  today: string;
+  tomorrow: string;
+  needs: NeedsYou;
+  week: ThisWeek;
+}) {
+  const listRef = useRef<HTMLDivElement>(null);
+  useRowKeys(listRef);
+  return (
+    <div ref={listRef} className="flex min-w-0 flex-col gap-8">
+      <NeedsYouSection projectId={projectId} today={today} tomorrow={tomorrow} needs={needs} />
+      <ThisWeekSection projectId={projectId} today={today} week={week} />
     </div>
   );
 }

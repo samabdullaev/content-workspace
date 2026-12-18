@@ -2,19 +2,22 @@ import type { Database } from "@/lib/supabase/database.types";
 
 type Enums = Database["public"]["Enums"];
 
-/** One post as Home's list needs it. Built on the server from content_items. */
+/** One post as Home needs it. Built on the server from content_items. */
 export type HomeItem = {
   id: string;
   title: string;
   status: Enums["item_status"];
   plannedFor: string | null;
+  /** The brand day the post sits on: scheduled posts on their send day (Plan's `dayOf`). */
+  day: string | null;
   reason: string;
   hasNotes: boolean;
   optionCount: number;
   hasChosen: boolean;
   rubric: { id: string; name: string; color: Enums["rubric_color"] } | null;
-  /** First 600 characters of the body, only for posts in review (Peek). */
-  peek: string | null;
+  /** Null when the post has no channel yet (it can't publish). */
+  channel: { platform: Enums["platform"]; name: string } | null;
+  body: string | null;
 };
 
 export type ProposedRule = {
@@ -24,18 +27,22 @@ export type ProposedRule = {
   evidence: string | null;
 };
 
-export type UpcomingDay = { iso: string; items: HomeItem[] };
+export type WeekDay = { iso: string; items: HomeItem[] };
 
-export type HomeListData = {
-  today: string;
-  overdue: HomeItem[];
-  dueToday: HomeItem[];
-  ready: HomeItem[];
+export type WeekCampaign = { id: string; name: string; day: string };
+
+/** Section 1 groups are disjoint: a post shows (and counts) once. */
+export type NeedsYou = {
+  late: HomeItem[];
+  today: HomeItem[];
   review: HomeItem[];
-  upcoming: UpcomingDay[];
+  ready: HomeItem[];
   rules: ProposedRule[];
-  suggestionCount: number;
-  nextPost: string | null;
-  hasAnyPost: boolean;
-  monthLabel: string;
+};
+
+export type ThisWeek = {
+  /** Only the days (tomorrow … +7) that have posts. */
+  days: WeekDay[];
+  emptyDays: string[];
+  campaigns: WeekCampaign[];
 };

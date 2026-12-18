@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
-import { cancelSchedule, draftOptions, publishNow, schedulePost } from "../items/[itemId]/actions";
+import { draftOptions, publishNow, schedulePost } from "../items/[itemId]/actions";
 import { proposeMonth } from "../plan/actions";
 
 type Result = { error?: string };
@@ -198,13 +198,6 @@ export async function publishFromHome(projectId: string, itemId: string): Promis
 export async function scheduleFromHome(projectId: string, itemId: string, when: string): Promise<Result> {
   if (badIds(projectId, itemId)) return { error: "Invalid post." };
   const result = await schedulePost(projectId, itemId, when);
-  if (!result.error) refresh(projectId, itemId);
-  return result;
-}
-
-export async function cancelFromHome(projectId: string, itemId: string): Promise<Result> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
-  const result = await cancelSchedule(projectId, itemId);
   if (!result.error) refresh(projectId, itemId);
   return result;
 }
