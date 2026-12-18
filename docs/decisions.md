@@ -1,0 +1,28 @@
+# Decision log
+
+Newest first. One line per decision, with the reason. Anything not here is still open (see bottom).
+
+## Fri 18 Dec 2026 (hackathon day 1, Tashkent)
+
+- **23:00 · AI cost:** use the Claude API with our own key, server-side only, with a Console workspace spend limit and a per-user daily cap. Claude chat subscriptions can't power an app for other users. If Sam's Claude plan is Max/Ultra/Team, its included monthly API credits pay for it. Why: founders won't bring their own keys; cost is about $0.02–0.03 per draft on Sonnet 5.5.
+- **23:00 · Uzbek quality:** no separate test. Sam tested Uzbek posts in ChatGPT and they were good.
+- **23:00 · Languages:** English and Uzbek are the two priorities (Uzbek Latin first, Cyrillic by code conversion). Russian is optional.
+- **23:00 · From-scratch onboarding:** add a "starting from zero" path (brief interview → voice picker → reference brands → starter rubrics by project type) next to "import my posts". Why: new startups have no voice yet.
+- **23:00 · Campaigns:** event/launch → content chain is the first Should item (it moves to Must if time allows). Why: UzTech's sheet shows communities run on event chains.
+- **23:00 · Course attribution:** the SMM course is by **Edfix** (edfix.uz); Sam studied it, he did not create it. Never pitch it as Sam's course. Sam's credibility is that he applied it to UzTech.
+- **23:00 · Direction approved:** spec v2 recommendations accepted "for now" (see `mvp-spec.md`).
+- **22:15 · Anti-generic principles:** input-first, 3 options (typical/bold/rare), never-rules, edit → rule loop, no-repeat history, EN+UZ anti-AI-style lists, deterministic checks, optional frameworks. Why: Ruben Hassid's research + YC patterns; the biggest risk is generic output.
+- **22:15 · Form factor:** hybrid. The web app is the system of record; MCP server + "export brand brain as Claude Skill" are Should items. Why: custom MCP connectors work on every Claude plan, it answers "why not just Claude", and it fits the Delever partner challenge.
+- **22:15 · Publishing:** Telegram (Must) and LinkedIn personal profile (Should) natively; Instagram/YouTube/X get copy + open. Why: only these two have self-serve, no-review posting APIs.
+- **22:15 · Cut for the hackathon:** Higgsfield video, thumbnail builder, analytics/reports, gstack, Instagram/X/YouTube APIs, LinkedIn company pages.
+- **21:15 · Target:** founders, creators and community founders running 1–3 brands themselves (not SMM freelancers). English UI.
+- **21:15 · Team:** Sam is solo, for now.
+- **21:15 · First users:** UzTech, Saydly, StarsOl (Telegram Stars marketplace), Sam's personal brand; then hackathon founders and UzTech members.
+- **21:00 · Repo:** github.com/samabdullaev/content-workspace; commit after every finished piece; no old code (hackathon rule).
+
+## Open
+
+- Product name (shortlist in chat: Postbrain, Tastemark, Tonebook).
+- Which Claude plan Sam has (decides whether included API credits cover the AI).
+- Accounts: Supabase, Telegram bot, Anthropic Console, Vercel; LinkedIn developer app later.
+- Confirm the UzTech sheet observation (plan has only 3 rows) before using it in the pitch.

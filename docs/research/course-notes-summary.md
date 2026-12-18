@@ -1,6 +1,6 @@
 # SMM course notes → product inputs
 
-Source: Sam's course deck "SMM 0 dan mutaxassislikka" (88 slides, 8 modules, Uzbek). This file keeps only what the product uses.
+Source: Sam's notes from the Edfix course "SMM 0 dan mutaxassislikka" (https://edfix.uz/courses/smm-0-dan-mutaxassislikka), which Sam studied in Jul–Aug 2026; 88 slides, 8 modules, Uzbek. Sam did not create the course. This file keeps only what the product uses.
 
 ## Modules
 1. Intro to SMM and marketing: marketing = research → value → communication → sales; SMM team roles (PM, copywriter, content manager, community manager, targetologist, designer, mobilographer, analyst…)

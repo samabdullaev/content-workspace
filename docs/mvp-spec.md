@@ -1,7 +1,7 @@
-# Content Workspace — MVP spec v2
+# MVP spec v3 (product name pending)
 
-Status: **draft v2, waiting for Sam's sign-off** · Fri 18 Dec 2026, 22:20 Tashkent · Code freeze **Sun 20 Dec, 14:00**
-v2 changes: it now draws on all research in `research/` (competitors, YC startups, PostAxis/Ferryman, Ruben Hassid, skills, platform APIs).
+Status: **v3, direction approved by Sam (Fri 18 Dec, 23:00)** · Name pending · Tashkent · Code freeze **Sun 20 Dec, 14:00**
+v2 drew on all research in `research/`. v3 adds the from-scratch onboarding path, event/launch campaigns from the UzTech sheet (`research/uztech-smm-sheet.md`), AI cost figures, and fixes the course attribution (Edfix course, studied by Sam). Decisions are logged in `decisions.md`.
 
 ## 1. One line
 
@@ -36,7 +36,7 @@ First users: UzTech (community), Saydly (startup), StarsOl (Telegram Stars marke
 
 **Why pay when prompts are free:** prompts are free; the system isn't. You pay for not re-pasting context, a brain that improves every week from your edits, a month planned for you, and one-click publishing. ("No magic prompt": results come from context plus a feedback loop.)
 
-**Honest moat:** not the code. It's distribution (UzTech, Sam's audience, the SMM course), the method (Sam teaches it), local fit (Uzbek, Telegram, Payme/Click, local pricing), and over time each brand's learned rules and history.
+**Honest moat:** not the code. It's distribution (UzTech, Sam's audience, the SMM course), the method (Sam studied it at Edfix and applied it to UzTech as a 10-sheet system, so he knows where it breaks), local fit (Uzbek, Telegram, Payme/Click, local pricing), and over time each brand's learned rules and history.
 
 ## 5. Core loop
 
@@ -63,7 +63,14 @@ Capture ──► Brand brain ──► Rubrics ──► Plan ──► Draft o
 ### Must: the demo loop (ship by Sat 22:00)
 1. **Auth + projects**: sign up, multiple projects, switcher.
 2. **Brand brain**: course brand platform (message, essence, character, values, rational/emotional benefits, attributes, USP), audience portrait, **never-rules**, voice samples, languages. **AI onboarding**: paste website/bio + 5–10 past posts → a brain draft to edit.
-3. **Channels**: Telegram, LinkedIn, Instagram, YouTube, X, each with language and handle.
+   - **Two onboarding paths.** *"I already post"*: import website/bio + past posts. *"Starting from zero"* (new startups with no voice yet):
+     a short brief interview (what you do, for whom, their pains, why you vs alternatives, what you never do, main goal; modelled on the UzTech Brief sheet and the course's strategy skeleton) →
+     **voice picker**: AI writes the same post in 3 contrasting voices (e.g. expert, friendly, bold), the user picks one and says what they dislike in the others → those become the first never-rules →
+     optional "brands you admire": paste 2–3 posts as style references (style only, never copied) →
+     **starter rubrics by project type** (community: event announce, reminder, recap, member spotlight; startup: build-in-public, launch, customer story, product tip, founder story; personal: lessons, opinions, behind the scenes).
+     From then on, the edit → rule loop grows the voice.
+   - Also from the UzTech sheet: main goal + KPI, publishing rhythm (e.g. Mon recap, Wed announce, Thu reminder), approver.
+3. **Channels**: Telegram, LinkedIn, Instagram, YouTube, X, each with language, handle and **role** (e.g. Telegram = community core and where every CTA points, Instagram = showcase, YouTube = archive, LinkedIn = professional face).
 4. **Rubrics**: goal, format, channel, posts/month, description, default framework, references. **AI suggests rubrics.**
 5. **Plan**: month calendar + status board. **AI proposes the month** from rubrics × frequency as idea cards; the user accepts or rejects each.
 6. **Capture + draft**: drop raw material on an idea → **3 draft options** (typical/bold/rare) with optional framework and headline type → editable.
@@ -71,6 +78,9 @@ Capture ──► Brand brain ──► Rubrics ──► Plan ──► Draft o
 8. **Adapt**: one click makes another channel or language version (EN ↔ UZ, Latin ↔ Cyrillic) as a linked item.
 9. **Workflow**: idea → drafting → in review → approved → scheduled → published, + production checklist (text / media / design).
 10. **Telegram publishing**: connect a channel via our bot (3-step guide), publish now or schedule.
+
+### Should, first: campaigns (events and launches)
+10b. **Campaign → content chain**: create an event or launch with a date (meetup, product launch, trip) → AI proposes the chain around it (announce T-7, reminder T-1 and T-2h, live T0, recap T+1, materials T+2, vibes reel), each item linked to the right rubric and channel. This is how UzTech actually works (the sheet's rubrics R01–R09 are one meetup chain) and how startups launch. If Must goes fast, this moves into Must.
 
 ### Should (in this order, from Sat 22:00)
 11. **LinkedIn publishing** to a personal profile (self-serve `w_member_social`, no review).
@@ -94,7 +104,7 @@ Instagram/X/YouTube API publishing (Meta review, X pay-per-post, Google verifica
 | Edit → rule | original vs edited text | 0–3 proposed rules |
 | Capture (bot) | voice transcript/text | project guess + idea/draft |
 
-Every call gets the same assembled context: brain + never-rules + anti-AI list (language) + channel rules + rubric + last 10 posts. Model: Claude; the exact model is chosen after the Uzbek quality test and a cost check against Anthropic pricing docs.
+Every call gets the same assembled context: brain + never-rules + anti-AI list (language) + channel rules + rubric + last 10 posts. Model: Claude Sonnet 5.5 for writing ($2 in / $10 out per million tokens, about $0.02–0.03 per draft action); Haiku 5.5 for cheap classification. Latin ↔ Cyrillic conversion is plain code, not AI. The brand brain is prompt-cached.
 
 ## 9. Data model (Supabase Postgres, RLS on every table)
 
@@ -104,14 +114,16 @@ projects          id, owner_id, name, type (personal|startup|community|other), c
 project_members   project_id, user_id, role (owner|editor|reviewer)
 brand_profiles    project_id (1:1), message, essence, character, values[], rational_benefits,
                   emotional_benefits, attributes, usp, audience_demographics, audience_psychographics,
-                  audience_pains, audience_goals, voice_samples[], languages[], updated_at
+                  audience_pains, audience_goals, voice_samples[], languages[], main_goal, kpi,
+                  publishing_rhythm, onboarding_path (import|scratch), updated_at
 brand_rules       id, project_id, kind (never|always|style), text, source (onboarding|edit|manual),
                   status (proposed|active|dismissed), created_at
 channels          id, project_id, platform (telegram|linkedin|instagram|youtube|x), name, handle,
-                  language, external_id (telegram chat id / linkedin urn), created_at
+                  language, role, external_id (telegram chat id / linkedin urn), created_at
 rubrics           id, project_id, channel_id, name, goal, format, per_month, description,
                   default_framework, reference_urls[], created_at
-content_items     id, project_id, rubric_id?, channel_id?, parent_id?, title, raw_input, body,
+campaigns         id, project_id, name, type (event|launch|other), starts_at, details, status, created_at
+content_items     id, project_id, rubric_id?, channel_id?, campaign_id?, parent_id?, title, raw_input, source, body,
                   language, framework?, headline_type?, status, scheduled_at?, published_at?,
                   external_post_id?, check_text, check_media, check_design, assignee_id?,
                   created_by, created_at, updated_at
@@ -148,7 +160,7 @@ Next.js 16 (App Router, TS strict) + Shadcn · Supabase (auth, Postgres + RLS, s
 
 ## 13. Risks
 
-1. **Uzbek quality** → test tonight with real UzTech posts; build the UZ anti-AI list from the results.
+1. **Uzbek quality**: Sam tested Uzbek posts in ChatGPT and found them good, so no separate test. The UZ anti-AI list is built from real UzTech edits.
 2. **Scope**: nothing from Should starts before Telegram publishing works end to end.
 3. **Telegram setup friction** → a 3-step in-app guide + a "test post" button.
 4. **"How are you different from PostAxis / SMMplanner / Claude Projects?"** → they move posts or start from zero; we plan the month and learn the brand from your edits, in Uzbek. See §4.
