@@ -138,3 +138,12 @@
     @apply font-sans;
   }
 }
+/* Landing "How it works": progress bar that advances the active step. */
+@keyframes step-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}

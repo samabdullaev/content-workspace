@@ -18,7 +18,7 @@ const CALENDAR = ["#fff4d6", "#fff", "#e6f0ff", "#fff", "#efeafe", "#ffe9ee", "#
 
 export function Features() {
   return (
-    <section id="features" className="mx-auto max-w-6xl px-4 pb-26 sm:px-6">
+    <section id="features" className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-26 sm:px-6">
       <SectionHeading
         eyebrow="Features"
         title="One workspace for every brand you run"

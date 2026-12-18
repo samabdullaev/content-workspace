@@ -12,7 +12,7 @@ const FAQ = [
 
 export function Faq() {
   return (
-    <section id="faq" className="mx-auto max-w-6xl px-4 pb-26 sm:px-6">
+    <section id="faq" className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-26 sm:px-6">
       <SectionHeading eyebrow="FAQ" title="Questions, answered" />
       <Accordion className="mx-auto grid max-w-3xl gap-2.5">
         {FAQ.map(([q, a]) => (
