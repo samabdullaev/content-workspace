@@ -4,6 +4,11 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Sat 19 Dec 2026 (hackathon day 2)
 
+- **01:20 · Visual directions A/B/C rejected** (Lapis, Paper & Ink, Graphite). New target: **playful but professional, not too formal**, for people who love SMM and design. Broad research running (landing, app UI, components, brand identity; 15–20 references each, incl. Dribbble/Behance/Pinterest) → `research/design/`.
+- **01:20 · Landing page needed:** simple, great-looking, shareable, with sign-up. Sam's references: light and airy SaaS pages with floating UI cards, pill badges, bento grids, highlighted headline words, giant footer wordmark; Honk-style playful pastel tiles.
+- **01:20 · Structure:** Sam delegates IA to Claude (`design/information-architecture.md` stands).
+- **01:20 · Dev AI usage:** the app can't run on the Claude subscription login (Anthropic doesn't allow claude.ai login in your own apps), so localhost also uses the API key. Plan: a separate Console workspace + key for development with a small spend limit, so dev and production costs are tracked apart.
+
 - **00:40 · Design before screens:** no more feature UI until the design phase is done (research → IA/flows → visual direction picked by Sam → wireframes of 4 core screens). Infra so far (deploy, DB, auth, RLS) didn't depend on design. IA draft: `design/information-architecture.md`.
 - **00:40 · Sam works through the night** (no sleep block).
 - **00:40 · E2E verified on production:** sign-up (no email confirmation) → /projects → create project, desktop and mobile. Known: font falls back to serif (Shadcn `--font-sans` self-reference), fix in the design pass.
