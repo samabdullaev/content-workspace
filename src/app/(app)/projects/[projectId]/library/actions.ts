@@ -1,0 +1,132 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { createClient } from "@/lib/supabase/server";
+import { ASSET_COLUMNS, NAME_MAX, TEXT_ASSET_KINDS, TEXT_MAX, type Asset } from "./fields";
+
+export type ActionState = { error?: string; ok?: boolean };
+
+const kindSchema = z.enum(TEXT_ASSET_KINDS);
+
+const assetInput = z
+  .object({
+    kind: kindSchema,
+    name: z.string().trim().min(1, "Give it a name.").max(NAME_MAX, `Keep the name under ${NAME_MAX} characters.`),
+    // Snippets are inserted verbatim: only leading blank lines and trailing whitespace are dropped.
+    text: z.string().max(TEXT_MAX, `Keep the text under ${TEXT_MAX} characters.`),
+    channelId: z.uuid().nullable(),
+  })
+  .transform((v) => ({ ...v, text: v.text.replace(/^\s*\n/, "").trimEnd() }))
+  .superRefine((v, ctx) => {
+    if (v.kind !== "glossary" && v.text.trim().length === 0) {
+      ctx.addIssue({ code: "custom", path: ["text"], message: v.kind === "snippet" ? "Add the snippet text." : "Paste the post text." });
+    }
+    if (v.kind !== "snippet" && v.channelId) {
+      ctx.addIssue({ code: "custom", path: ["channelId"], message: "Only snippets can belong to one channel." });
+    }
+  });
+
+export type AssetInput = z.input<typeof assetInput>;
+
+function libraryPath(projectId: string) {
+  return `/projects/${projectId}/library`;
+}
+
+// RLS (assets_write → can_edit_project) is the real guard; this gives reviewers a clear message.
+async function requireEditor(projectId: string) {
+  const supabase = await createClient();
+  const { data: claims } = await supabase.auth.getClaims();
+  const userId = claims?.claims.sub;
+  if (!userId) return { error: "Your session expired. Sign in again." } as const;
+  const { data: membership, error } = await supabase
+    .from("project_members")
+    .select("role")
+    .eq("project_id", projectId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) return { error: error.message } as const;
+  if (!membership || membership.role === "reviewer") return { error: "Only owners and editors can change the Library." } as const;
+  return { supabase } as const;
+}
+
+export async function saveAsset(projectId: string, assetId: string | null, input: AssetInput): Promise<ActionState & { asset?: Asset }> {
+  if (!z.uuid().safeParse(projectId).success) return { error: "Brand not found." };
+  if (assetId !== null && !z.uuid().safeParse(assetId).success) return { error: "That item was not found." };
+  const parsed = assetInput.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+
+  const auth = await requireEditor(projectId);
+  if ("error" in auth) return { error: auth.error };
+  const { kind, name, text, channelId } = parsed.data;
+  const values = { name, text_value: text, channel_id: kind === "snippet" ? channelId : null };
+
+  const query = assetId
+    ? auth.supabase.from("assets").update(values).eq("id", assetId).eq("project_id", projectId).eq("kind", kind)
+    : auth.supabase.from("assets").insert({ ...values, project_id: projectId, kind });
+  const { data, error } = await query.select(ASSET_COLUMNS).maybeSingle();
+  if (error) return { error: error.message };
+  if (!data) return { error: "That item was not found." };
+
+  revalidatePath(libraryPath(projectId));
+  return { ok: true, asset: data as Asset };
+}
+
+export async function deleteAsset(projectId: string, assetId: string): Promise<ActionState & { asset?: Asset }> {
+  if (!z.uuid().safeParse(assetId).success) return { error: "That item was not found." };
+  const auth = await requireEditor(projectId);
+  if ("error" in auth) return { error: auth.error };
+  const { data, error } = await auth.supabase
+    .from("assets")
+    .delete()
+    .eq("id", assetId)
+    .eq("project_id", projectId)
+    .in("kind", TEXT_ASSET_KINDS)
+    .select(ASSET_COLUMNS)
+    .maybeSingle();
+  if (error) return { error: error.message };
+  if (!data) return { error: "That item was already gone." };
+  revalidatePath(libraryPath(projectId));
+  return { ok: true, asset: data as Asset };
+}
+
+const restoreSchema = z.object({
+  id: z.uuid(),
+  kind: kindSchema,
+  name: z.string().min(1).max(NAME_MAX),
+  text_value: z.string().max(TEXT_MAX),
+  channel_id: z.uuid().nullable(),
+  created_at: z.string(),
+});
+
+// Undo for a delete: re-inserts the same row (same id and creation time, so it keeps its place).
+export async function restoreAsset(projectId: string, asset: Asset): Promise<ActionState> {
+  const parsed = restoreSchema.safeParse(asset);
+  if (!parsed.success) return { error: "Couldn't restore it." };
+  const auth = await requireEditor(projectId);
+  if ("error" in auth) return { error: auth.error };
+  const { error } = await auth.supabase.from("assets").insert({ ...parsed.data, project_id: projectId });
+  if (error) return { error: error.message };
+  revalidatePath(libraryPath(projectId));
+  return { ok: true };
+}
+
+export type PickerSnippet = Pick<Asset, "id" | "name" | "text_value" | "channel_id">;
+
+// For SnippetPicker: brand-wide snippets plus the ones for this channel. Members (incl. reviewers) can read.
+export async function listSnippets(projectId: string, channelId: string | null): Promise<ActionState & { snippets?: PickerSnippet[] }> {
+  if (!z.uuid().safeParse(projectId).success) return { error: "Brand not found." };
+  if (channelId !== null && !z.uuid().safeParse(channelId).success) return { error: "Channel not found." };
+  const supabase = await createClient();
+  let query = supabase
+    .from("assets")
+    .select("id, name, text_value, channel_id")
+    .eq("project_id", projectId)
+    .eq("kind", "snippet")
+    .not("text_value", "is", null)
+    .order("created_at", { ascending: true });
+  query = channelId ? query.or(`channel_id.is.null,channel_id.eq.${channelId}`) : query.is("channel_id", null);
+  const { data, error } = await query;
+  if (error) return { error: error.message };
+  return { ok: true, snippets: data as PickerSnippet[] };
+}

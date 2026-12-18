@@ -2,17 +2,27 @@ import "server-only";
 import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS, PROJECT_TYPE_LABELS } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/server";
 
-// The same brand context goes into every AI call: brain, rules, voice samples, channels and rubrics.
+// Reference posts can be long; the newest few are enough to show the style.
+const MAX_REFERENCE_POSTS = 6;
+
+// The same brand context goes into every AI call: brain, rules, voice samples, channels, rubrics and the Library.
 export async function loadBrandContext(projectId: string) {
   const supabase = await createClient();
-  const [project, profile, rules, channels, rubrics] = await Promise.all([
+  const [project, profile, rules, channels, rubrics, assets] = await Promise.all([
     supabase.from("projects").select("id, name, type").eq("id", projectId).single(),
     supabase.from("brand_profiles").select("*").eq("project_id", projectId).single(),
     supabase.from("brand_rules").select("kind, text").eq("project_id", projectId).eq("status", "active"),
     supabase.from("channels").select("id, platform, name, handle, language, role").eq("project_id", projectId),
     supabase.from("rubrics").select("id, name, goal, format, per_month, description, channel_id, active").eq("project_id", projectId),
+    supabase
+      .from("assets")
+      .select("kind, name, text_value, channel_id")
+      .eq("project_id", projectId)
+      .in("kind", ["snippet", "glossary", "reference_post"])
+      .not("text_value", "is", null)
+      .order("created_at", { ascending: false }),
   ]);
-  for (const res of [project, profile, rules, channels, rubrics]) {
+  for (const res of [project, profile, rules, channels, rubrics, assets]) {
     if (res.error) throw new Error(res.error.message);
   }
   const p = profile.data!;
@@ -42,6 +52,35 @@ export async function loadBrandContext(projectId: string) {
     .filter((r) => r.active)
     .map((r) => `- ${r.name}: ${GOAL_LABELS[r.goal]}, ${FORMAT_LABELS[r.format]}, ${r.per_month}/month. ${r.description ?? ""}`);
 
+  const channelNames = new Map(channels.data!.map((c) => [c.id, c.name]));
+  const library = assets.data!;
+  const glossaryLines = library
+    .filter((a) => a.kind === "glossary")
+    .map((a) => `- ${a.name}${a.text_value && a.text_value !== a.name ? `: ${a.text_value}` : ""}`);
+  const referencePosts = library.filter((a) => a.kind === "reference_post").slice(0, MAX_REFERENCE_POSTS);
+  const snippetNames = library
+    .filter((a) => a.kind === "snippet")
+    .map((a) => `- ${a.name}${a.channel_id ? ` (${channelNames.get(a.channel_id) ?? "one channel"} only)` : ""}`);
+
+  // Library sections are added only when they have content, so the base context stays unchanged.
+  const librarySections = [
+    glossaryLines.length > 0 &&
+      `<glossary>
+Keep these terms and spellings exactly as written, in every language:
+${glossaryLines.join("\n")}
+</glossary>`,
+    referencePosts.length > 0 &&
+      `<reference_posts>
+Style reference only, never copy: learn rhythm, structure and tone from these posts. Do not reuse their sentences, facts or wording.
+${referencePosts.map((a, i) => `--- reference ${i + 1}: ${a.name}\n${a.text_value}`).join("\n")}
+</reference_posts>`,
+    snippetNames.length > 0 &&
+      `<snippets>
+This brand has fixed snippets that code inserts verbatim. Do not write your own header, footer, sign-off or event block; write only the post body.
+${snippetNames.join("\n")}
+</snippets>`,
+  ].filter(Boolean);
+
   const text = `<brand_brain>
 ${lines.join("\n")}
 </brand_brain>
@@ -60,7 +99,7 @@ ${channelLines.join("\n") || "(none yet)"}
 
 <rubrics>
 ${rubricLines.join("\n") || "(none yet)"}
-</rubrics>`;
+</rubrics>${librarySections.length > 0 ? `\n\n${librarySections.join("\n\n")}` : ""}`;
 
   return {
     text,
