@@ -8,6 +8,7 @@ import { DRAFT_SYSTEM, RULE_FROM_EDIT_SYSTEM, draftSchema, ruleFromEditSchema } 
 import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
 import { Constants } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
+import { TelegramError, sendMessage } from "@/lib/telegram";
 
 type Result = { error?: string };
 
@@ -217,4 +218,55 @@ export async function resolveRule(projectId: string, itemId: string, ruleId: str
   revalidatePath(itemPath(projectId, itemId));
   revalidatePath(`/projects/${projectId}/brain`);
   return {};
+}
+
+// Publish an approved post to its connected Telegram channel, once.
+export async function publishNow(projectId: string, itemId: string): Promise<Result & { url?: string }> {
+  const supabase = await createClient();
+  const { data: item, error } = await supabase
+    .from("content_items")
+    .select("id, body, status, channel_id")
+    .eq("id", itemId)
+    .eq("project_id", projectId)
+    .single();
+  if (error) return { error: "Post not found." };
+  if (item.status !== "approved") return { error: "Approve the post before publishing." };
+  const body = item.body?.trim() ?? "";
+  if (!body) return { error: "The post is empty." };
+  const slots = body.match(/\[[^\]\n]{1,40}\]/g);
+  if (slots) return { error: `Fill these first: ${slots.join(" ")}` };
+
+  const { data: channel } = item.channel_id
+    ? await supabase.from("channels").select("platform, external_id, handle").eq("id", item.channel_id).single()
+    : { data: null };
+  if (!channel || channel.platform !== "telegram" || !channel.external_id) {
+    return { error: "Connect this post's Telegram channel first (Channels page)." };
+  }
+
+  // Claim the post before sending, so a double click can't publish it twice.
+  const { data: claimed, error: claimError } = await supabase
+    .from("content_items")
+    .update({ status: "scheduled" })
+    .eq("id", itemId)
+    .eq("status", "approved")
+    .select("id");
+  if (claimError) return { error: claimError.message };
+  if (!claimed?.length) return { error: "This post is already being published." };
+
+  try {
+    const message = await sendMessage(channel.external_id, body);
+    const { error: doneError } = await supabase
+      .from("content_items")
+      .update({ status: "published", published_at: new Date().toISOString(), external_post_id: String(message.message_id), check_text: true })
+      .eq("id", itemId);
+    if (doneError) return { error: doneError.message };
+    revalidatePath(itemPath(projectId, itemId));
+    revalidatePath(`/projects/${projectId}/plan`);
+    const username = channel.handle?.replace(/^@/, "");
+    return { url: username ? `https://t.me/${username}/${message.message_id}` : undefined };
+  } catch (err) {
+    await supabase.from("content_items").update({ status: "approved" }).eq("id", itemId);
+    if (err instanceof TelegramError) return { error: `Telegram said: ${err.message}` };
+    throw err;
+  }
 }

@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createClient } from "@/lib/supabase/server";
+import { getMe, verificationCode } from "@/lib/telegram";
 import { ChannelsView } from "./channels-view";
 
 async function Channels({ params }: Pick<PageProps<"/projects/[projectId]/channels">, "params">) {
@@ -13,7 +14,9 @@ async function Channels({ params }: Pick<PageProps<"/projects/[projectId]/channe
     .eq("project_id", projectId)
     .order("created_at", { ascending: true });
   if (error) throw new Error(error.message);
-  return <ChannelsView projectId={projectId} channels={data} />;
+  const bot = await getMe();
+  const codes = Object.fromEntries(data.filter((c) => c.platform === "telegram").map((c) => [c.id, verificationCode(c.id)]));
+  return <ChannelsView projectId={projectId} channels={data} botUsername={bot.username} codes={codes} />;
 }
 
 export default function ChannelsPage({ params }: PageProps<"/projects/[projectId]/channels">) {

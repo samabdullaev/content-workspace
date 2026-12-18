@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Constants } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
+import { TelegramError, getChat, getChatMember, getMe, normaliseChannelUsername, verificationCode } from "@/lib/telegram";
 
 export type ActionState = { error?: string; ok?: boolean };
 
@@ -37,4 +38,51 @@ export async function deleteChannel(projectId: string, channelId: string): Promi
   const { error } = await supabase.from("channels").delete().eq("id", channelId).eq("project_id", projectId);
   if (error) throw new Error(error.message);
   revalidatePath(`/projects/${projectId}/channels`);
+}
+
+// Connect a Telegram channel: the bot must be an admin that can post, and the channel description
+// must contain this channel's verification code (proves the user controls the channel).
+export async function connectTelegram(projectId: string, channelId: string, _: ActionState, formData: FormData): Promise<ActionState> {
+  const username = normaliseChannelUsername(String(formData.get("username") ?? ""));
+  if (!username) return { error: "Enter the channel's public @username, for example @UzTechUK." };
+
+  const supabase = await createClient();
+  const { data: channel, error } = await supabase
+    .from("channels")
+    .select("id, platform")
+    .eq("id", channelId)
+    .eq("project_id", projectId)
+    .single();
+  if (error || channel.platform !== "telegram") return { error: "Channel not found." };
+
+  try {
+    const [bot, chat] = await Promise.all([getMe(), getChat(username)]);
+    if (chat.type !== "channel") return { error: "That's not a channel. Use a public Telegram channel." };
+    // Telegram refuses to show channel members to a bot that isn't an admin there.
+    const member = await getChatMember(chat.id, bot.id).catch((err: unknown) => {
+      if (err instanceof TelegramError && err.message.includes("inaccessible")) return null;
+      throw err;
+    });
+    if (!member || member.status !== "administrator" || member.can_post_messages === false) {
+      return { error: `Add @${bot.username} as an admin of the channel with permission to post messages, then try again.` };
+    }
+    const code = verificationCode(channelId);
+    if (!chat.description?.includes(code)) {
+      return { error: `Put ${code} in the channel description, save it in Telegram, then try again. You can remove it after connecting.` };
+    }
+    const { error: updateError } = await supabase
+      .from("channels")
+      .update({ external_id: String(chat.id), handle: `@${chat.username ?? username.slice(1)}` })
+      .eq("id", channelId)
+      .eq("project_id", projectId);
+    if (updateError) return { error: updateError.message };
+  } catch (err) {
+    if (err instanceof TelegramError) {
+      return { error: err.message.includes("not found") ? "Telegram can't find that channel. Check the @username." : `Telegram said: ${err.message}` };
+    }
+    throw err;
+  }
+
+  revalidatePath(`/projects/${projectId}/channels`);
+  return { ok: true };
 }

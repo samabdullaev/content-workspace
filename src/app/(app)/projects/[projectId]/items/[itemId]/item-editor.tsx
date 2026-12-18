@@ -10,7 +10,7 @@ import { findAiPhrases } from "@/lib/ai/style";
 import { LANGUAGE_LABELS, PLATFORMS, RUBRIC_COLOR_STYLES, RULE_KIND_STYLES, STATUS_STYLES } from "@/lib/constants";
 import type { Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
-import { chooseOption, draftOptions, resolveRule, saveAndLearn, updateItem } from "./actions";
+import { chooseOption, draftOptions, publishNow, resolveRule, saveAndLearn, updateItem } from "./actions";
 
 type Tables = Database["public"]["Tables"];
 type Enums = Database["public"]["Enums"];
@@ -21,7 +21,7 @@ export type EditorItem = Pick<
 type Option = Pick<Tables["draft_options"]["Row"], "id" | "label" | "body" | "chosen">;
 type Rule = Pick<Tables["brand_rules"]["Row"], "id" | "kind" | "text">;
 type Rubric = Pick<Tables["rubrics"]["Row"], "name" | "color"> | null;
-type Channel = Pick<Tables["channels"]["Row"], "name" | "handle" | "platform"> | null;
+type Channel = Pick<Tables["channels"]["Row"], "name" | "handle" | "platform" | "external_id"> | null;
 
 const OPTION_LABELS: Record<Enums["option_label"], string> = { typical: "Typical", bold: "Bold", rare: "Rare" };
 
@@ -68,12 +68,17 @@ export function ItemEditor({
   const [title, setTitle] = useState(item.title);
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
+  const [postUrl, setPostUrl] = useState<string>();
   const [action, setAction] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const platform = channel?.platform ?? "telegram";
   const status = STATUS_STYLES[item.status];
 
-  function run(name: string, fn: () => Promise<{ error?: string; proposed?: number }>, onDone?: (r: { proposed?: number }) => void) {
+  function run(
+    name: string,
+    fn: () => Promise<{ error?: string; proposed?: number; url?: string }>,
+    onDone?: (r: { proposed?: number; url?: string }) => void,
+  ) {
     setError(undefined);
     setMessage(undefined);
     setAction(name);
@@ -216,7 +221,22 @@ export function ItemEditor({
               >
                 Approve
               </Button>
+              {item.status === "approved" && channel?.platform === "telegram" ? (
+                <Button
+                  className="ml-auto"
+                  disabled={busy || !channel.external_id}
+                  title={channel.external_id ? undefined : "Connect the Telegram channel on the Channels page first"}
+                  onClick={() => run("publish", () => publishNow(projectId, item.id), (r) => setPostUrl(r.url))}
+                >
+                  {action === "publish" ? "Publishing…" : "Publish to Telegram"}
+                </Button>
+              ) : null}
               {message ? <span className="text-sm text-muted-foreground">{message}</span> : null}
+              {postUrl || item.status === "published" ? (
+                <span className="basis-full text-sm font-medium text-[#18794e]">
+                  ✓ Published{postUrl ? <> · <a href={postUrl} target="_blank" rel="noreferrer" className="underline">View on Telegram</a></> : null}
+                </span>
+              ) : null}
             </div>
           </section>
         ) : null}

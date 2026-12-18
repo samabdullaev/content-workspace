@@ -1,20 +1,47 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
 import type { Database } from "@/lib/supabase/database.types";
-import { addChannel, deleteChannel, type ActionState } from "./actions";
+import { addChannel, connectTelegram, deleteChannel, type ActionState } from "./actions";
 
 type Channel = Pick<Database["public"]["Tables"]["channels"]["Row"], "id" | "platform" | "name" | "handle" | "language" | "role" | "external_id">;
 
 const selectClass = "h-8 rounded-lg border bg-transparent px-2 text-sm";
 
-function ChannelRow({ projectId, channel }: { projectId: string; channel: Channel }) {
+function ConnectTelegram({ projectId, channel, botUsername, code }: { projectId: string; channel: Channel; botUsername: string; code: string }) {
+  const [state, action, pending] = useActionState<ActionState, FormData>(connectTelegram.bind(null, projectId, channel.id), {});
+  return (
+    <form action={action} className="mt-1 flex basis-full flex-col gap-3 rounded-xl bg-background p-4 text-sm">
+      <ol className="flex list-decimal flex-col gap-1.5 pl-5">
+        <li>
+          In Telegram, add <b>@{botUsername}</b> to the channel as an admin with <b>Post messages</b> allowed.
+        </li>
+        <li>
+          Put <code className="rounded bg-card px-1.5 py-0.5 font-mono text-[13px]">{code}</code> in the channel description and save. It proves
+          the channel is yours; remove it after connecting.
+        </li>
+        <li>Enter the channel&apos;s public username and connect.</li>
+      </ol>
+      <div className="flex flex-wrap gap-2">
+        <Input name="username" defaultValue={channel.handle ?? ""} placeholder="@yourchannel" aria-label="Channel username" className="w-56" />
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending ? "Checking…" : "Connect"}
+        </Button>
+      </div>
+      {state.error ? <p role="alert" className="text-destructive">{state.error}</p> : null}
+    </form>
+  );
+}
+
+function ChannelRow({ projectId, channel, botUsername, code }: { projectId: string; channel: Channel; botUsername: string; code?: string }) {
   const [pending, startTransition] = useTransition();
+  const [connecting, setConnecting] = useState(false);
   const platform = PLATFORMS[channel.platform];
+  const canConnect = platform.publishes && !channel.external_id && code;
   return (
     <li className="flex flex-wrap items-center gap-3 py-3.5">
       <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{platform.label}</span>
@@ -27,9 +54,15 @@ function ChannelRow({ projectId, channel }: { projectId: string; channel: Channe
           {channel.role ? ` · ${channel.role}` : ""}
         </div>
       </div>
-      <span className="text-xs text-muted-foreground">
-        {platform.publishes ? (channel.external_id ? "Connected" : "Not connected yet") : "Copy-ready posts"}
-      </span>
+      {canConnect ? (
+        <Button variant="outline" size="sm" onClick={() => setConnecting((v) => !v)}>
+          {connecting ? "Close" : "Connect"}
+        </Button>
+      ) : (
+        <span className={channel.external_id ? "text-xs font-medium text-[#18794e]" : "text-xs text-muted-foreground"}>
+          {platform.publishes ? (channel.external_id ? "✓ Connected" : "Not connected") : "Copy-ready posts"}
+        </span>
+      )}
       <Button
         variant="ghost"
         size="sm"
@@ -39,11 +72,22 @@ function ChannelRow({ projectId, channel }: { projectId: string; channel: Channe
       >
         Remove
       </Button>
+      {canConnect && connecting ? <ConnectTelegram projectId={projectId} channel={channel} botUsername={botUsername} code={code} /> : null}
     </li>
   );
 }
 
-export function ChannelsView({ projectId, channels }: { projectId: string; channels: Channel[] }) {
+export function ChannelsView({
+  projectId,
+  channels,
+  botUsername,
+  codes,
+}: {
+  projectId: string;
+  channels: Channel[];
+  botUsername: string;
+  codes: Record<string, string>;
+}) {
   const [state, action, pending] = useActionState<ActionState, FormData>(addChannel.bind(null, projectId), {});
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => {
@@ -59,7 +103,7 @@ export function ChannelsView({ projectId, channels }: { projectId: string; chann
         ) : (
           <ul className="divide-y">
             {channels.map((channel) => (
-              <ChannelRow key={channel.id} projectId={projectId} channel={channel} />
+              <ChannelRow key={channel.id} projectId={projectId} channel={channel} botUsername={botUsername} code={codes[channel.id]} />
             ))}
           </ul>
         )}
