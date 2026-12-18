@@ -309,6 +309,9 @@ isOneToOne: false
                            },
 "is_project_owner":
 { Args: { "p_project_id": string }; Returns: boolean
+                           },
+"signup_count":
+{ Args: Record<PropertyKey, never>; Returns: number
                            }
           }
           Enums: {

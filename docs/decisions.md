@@ -4,6 +4,10 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Sat 19 Dec 2026 (hackathon day 2)
 
+- **03:30 · Design v2 approved "for now".** Building it: landing page first, then the app screens.
+- **03:30 · Pricing (Claude's recommendation, Sam approved):** Free $0 (1 brand, daily AI limit, Telegram) · Creator $9/mo ≈ 115 000 soʻm (3 brands, unlimited drafts, campaigns, Claude/MCP) · Team $29/mo ≈ 370 000 soʻm (10 brands, teammates, approvals). Anchored to SMMplanner/SmmBox (~$6–7). Free during beta; founding members keep their price. Source of truth: `src/lib/pricing.ts`.
+- **03:30 · Landing claims:** live sign-up count shown only from 10 sign-ups up (`signup_count()` DB function); brands row reads "Built with our first brands" until they are actually onboarded.
+
 - **02:45 · Design v1 "Sticker Studio" rejected as too childish.** Sam wants professional with a playful touch. App reference: Tasklify (neutral, crisp, soft status pills). v2 "Studio Pro" on the canvas: Inter Tight + Inter, warm greys, black buttons, orange accent, gradient AI icon. See `design/design-direction.md`.
 
 - **01:20 · Visual directions A/B/C rejected** (Lapis, Paper & Ink, Graphite). New target: **playful but professional, not too formal**, for people who love SMM and design. Broad research running (landing, app UI, components, brand identity; 15–20 references each, incl. Dribbble/Behance/Pinterest) → `research/design/`.
