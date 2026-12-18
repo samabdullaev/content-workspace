@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Button } from "@/components/ui/button";
 
 export default function Home() {
@@ -12,7 +13,9 @@ export default function Home() {
         Telegram. In English and Uzbek. Every edit you make teaches it.
       </p>
       <div>
-        <Button disabled>Coming this weekend</Button>
+        <Button nativeButton={false} render={<Link href="/login" />}>
+          Get started
+        </Button>
       </div>
     </main>
   );
