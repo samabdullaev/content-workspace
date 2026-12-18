@@ -2,6 +2,12 @@
 
 Newest first. One line per decision, with the reason. Anything not here is still open (see bottom).
 
+## Sat 19 Dec 2026 (hackathon day 2)
+
+- **00:40 · Design before screens:** no more feature UI until the design phase is done (research → IA/flows → visual direction picked by Sam → wireframes of 4 core screens). Infra so far (deploy, DB, auth, RLS) didn't depend on design. IA draft: `design/information-architecture.md`.
+- **00:40 · Sam works through the night** (no sleep block).
+- **00:40 · E2E verified on production:** sign-up (no email confirmation) → /projects → create project, desktop and mobile. Known: font falls back to serif (Shadcn `--font-sans` self-reference), fix in the design pass.
+
 ## Fri 18 Dec 2026 (hackathon day 1, Tashkent)
 
 - **00:15 · Live URL: https://postbrain-app.vercel.app** (Vercel project `postbrain` on the "Sam" team, auto-deploys from `main`). postbrain.vercel.app belongs to someone else.
