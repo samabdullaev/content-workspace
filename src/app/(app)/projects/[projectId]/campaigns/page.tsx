@@ -1,10 +1,32 @@
-import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
+import { Suspense } from "react";
+import { PageBody, PageHeader } from "@/components/app/page-header";
+import { Skeleton } from "@/components/ui/skeleton";
+import { createClient } from "@/lib/supabase/server";
+import { CampaignsView, type CampaignWithItems } from "./campaigns-view";
 
-export default function CampaignsPage() {
+async function Campaigns({ params }: Pick<PageProps<"/projects/[projectId]/campaigns">, "params">) {
+  const { projectId } = await params;
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("campaigns")
+    .select("id, name, type, starts_at, details, items:content_items(id, title, raw_input, planned_for, status, is_suggestion)")
+    .eq("project_id", projectId)
+    .order("starts_at", { ascending: true });
+  if (error) throw new Error(error.message);
+  const campaigns: CampaignWithItems[] = data.map((c) => ({
+    ...c,
+    items: [...c.items].sort((a, b) => (a.planned_for ?? "").localeCompare(b.planned_for ?? "")),
+  }));
+  return <CampaignsView projectId={projectId} campaigns={campaigns} />;
+}
+
+export default function CampaignsPage({ params }: PageProps<"/projects/[projectId]/campaigns">) {
   return (
     <PageBody>
-      <PageHeader title="Campaigns" description="Events and launches, each with its chain of posts." />
-      <EmptyState title="No campaigns yet" text="Add a meetup or a launch date and Postbrain plans the announce, reminders, live post and recap around it." />
+      <PageHeader title="Campaigns" description="Events and launches, each with the chain of posts around its date." />
+      <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
+        <Campaigns params={params} />
+      </Suspense>
     </PageBody>
   );
 }

@@ -34,6 +34,7 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
       .select("id, title, raw_input, planned_for, rubric_id")
       .eq("project_id", projectId)
       .eq("is_suggestion", true)
+      .is("campaign_id", null)
       .order("planned_for", { ascending: true }),
     supabase.from("rubrics").select("id, name, color").eq("project_id", projectId).order("created_at"),
     supabase.from("channels").select("id, name, platform").eq("project_id", projectId),

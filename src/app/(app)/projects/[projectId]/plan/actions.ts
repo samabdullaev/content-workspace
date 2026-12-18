@@ -82,7 +82,8 @@ Plan posts from ${from} to ${monthEnd} (inclusive).`,
     if (rows.length === 0) return { error: "No ideas fit this month. Try again or add rubrics." };
 
     // Replace any earlier unreviewed suggestions with the new batch.
-    const { error: clearError } = await supabase.from("content_items").delete().eq("project_id", projectId).eq("is_suggestion", true);
+    const { error: clearError } = await supabase.from("content_items").delete().eq("project_id", projectId).eq("is_suggestion", true)
+    .is("campaign_id", null);
     if (clearError) return { error: clearError.message };
     const { error: insertError } = await supabase.from("content_items").insert(rows);
     if (insertError) return { error: insertError.message };
@@ -106,6 +107,7 @@ export async function acceptSuggestions(projectId: string, ids: string[]): Promi
     .update({ is_suggestion: false })
     .eq("project_id", projectId)
     .eq("is_suggestion", true)
+    .is("campaign_id", null)
     .in("id", parsed.data);
   if (error) return { error: error.message };
   // Anything not accepted from this batch is discarded.
@@ -113,7 +115,8 @@ export async function acceptSuggestions(projectId: string, ids: string[]): Promi
     .from("content_items")
     .delete()
     .eq("project_id", projectId)
-    .eq("is_suggestion", true);
+    .eq("is_suggestion", true)
+    .is("campaign_id", null);
   if (discardError) return { error: discardError.message };
   revalidatePath(planPath(projectId));
   return {};
@@ -121,7 +124,8 @@ export async function acceptSuggestions(projectId: string, ids: string[]): Promi
 
 export async function discardSuggestions(projectId: string): Promise<{ error?: string }> {
   const supabase = await createClient();
-  const { error } = await supabase.from("content_items").delete().eq("project_id", projectId).eq("is_suggestion", true);
+  const { error } = await supabase.from("content_items").delete().eq("project_id", projectId).eq("is_suggestion", true)
+    .is("campaign_id", null);
   if (error) return { error: error.message };
   revalidatePath(planPath(projectId));
   return {};
