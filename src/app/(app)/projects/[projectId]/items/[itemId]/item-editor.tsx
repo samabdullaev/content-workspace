@@ -1,5 +1,6 @@
 "use client";
 
+import { brandDateTimeToIso, DateTimePicker } from "@/components/app/controls/date-time-picker";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { AiMark } from "@/components/brand/logo";
@@ -96,7 +97,7 @@ export function ItemEditor({
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [postUrl, setPostUrl] = useState<string>();
-  const [when, setWhen] = useState(() => (item.planned_for ? `${item.planned_for}T10:00` : ""));
+  const [when, setWhen] = useState<string | null>(() => (item.planned_for ? brandDateTimeToIso(item.planned_for, "10:00") : null));
   const [action, setAction] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const platform = channel?.platform ?? "telegram";
@@ -262,14 +263,12 @@ export function ItemEditor({
               ) : null}
               {item.status === "approved" && channel?.platform === "telegram" && channel.external_id ? (
                 <span className="flex basis-full flex-wrap items-center gap-2 border-t pt-3">
-                  <label htmlFor="when" className="text-sm text-muted-foreground">
-                    Or schedule for
-                  </label>
-                  <Input id="when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="w-56" />
+                  <span className="text-sm text-muted-foreground">Or schedule for</span>
+                  <DateTimePicker defaultDate={item.planned_for ?? ""} onChange={setWhen} />
                   <Button
                     variant="outline"
                     disabled={busy || !when}
-                    onClick={() => run("schedule", () => schedulePost(projectId, item.id, new Date(when).toISOString()))}
+                    onClick={() => run("schedule", () => schedulePost(projectId, item.id, when!))}
                   >
                     {action === "schedule" ? "Scheduling…" : "Schedule"}
                   </Button>

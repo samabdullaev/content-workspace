@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectField } from "@/components/app/controls/select-field";
 import { useActionState, useEffect, useRef, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -87,13 +88,7 @@ export function RulesList({ projectId, rules: allRules }: { projectId: string; r
         </ul>
       )}
       <form ref={formRef} action={action} className="mt-3 flex flex-wrap gap-2 border-t pt-4">
-        <select name="kind" defaultValue="never" aria-label="Rule type" className="h-10 rounded-lg border bg-card px-3 text-sm">
-          {Object.entries(RULE_KIND_STYLES).map(([value, { label }]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <SelectField name="kind" defaultValue="never" aria-label="Rule type" className="w-36" options={Object.entries(RULE_KIND_STYLES).map(([value, { label }]) => ({ value, label }))} />
         <Input name="text" placeholder="e.g. Never open with a greeting" aria-label="Rule" className="min-w-56 flex-1" maxLength={500} />
         <Button type="submit" variant="outline" disabled={pending}>
           Add rule

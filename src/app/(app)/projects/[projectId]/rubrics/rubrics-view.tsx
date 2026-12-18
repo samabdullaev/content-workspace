@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectField } from "@/components/app/controls/select-field";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { AiMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
@@ -21,8 +22,6 @@ import {
 type Tables = Database["public"]["Tables"];
 type Rubric = Pick<Tables["rubrics"]["Row"], "id" | "name" | "goal" | "format" | "per_month" | "description" | "channel_id" | "color">;
 type Channel = Pick<Tables["channels"]["Row"], "id" | "name" | "platform">;
-
-const selectClass = "h-10 w-full rounded-lg border bg-card px-3 text-sm";
 
 function Meta({ rubric, channels }: { rubric: Pick<Rubric, "goal" | "format" | "per_month" | "channel_id">; channels: Channel[] }) {
   const channel = channels.find((c) => c.id === rubric.channel_id);
@@ -126,22 +125,15 @@ function AddRubricForm({ projectId, channels }: { projectId: string; channels: C
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="r-goal">Goal</Label>
-          <select id="r-goal" name="goal" defaultValue="trust" className={selectClass}>
-            {Object.entries(GOAL_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
+          <SelectField id="r-goal" name="goal" defaultValue="trust" options={Object.entries(GOAL_LABELS).map(([value, label]) => ({ value, label }))} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="r-format">Format</Label>
-          <select id="r-format" name="format" defaultValue="post" className={selectClass}>
-            {Object.entries(FORMAT_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
+          <SelectField id="r-format" name="format" defaultValue="post" options={Object.entries(FORMAT_LABELS).map(([value, label]) => ({ value, label }))} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="r-channel">Channel</Label>
-          <select id="r-channel" name="channel_id" defaultValue="" className={selectClass}>
-            <option value="">Any channel</option>
-            {channels.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-          </select>
+          <SelectField id="r-channel" name="channel_id" defaultValue="" placeholder="Any channel" options={[{ value: "", label: "Any channel" }, ...channels.map((c) => ({ value: c.id, label: c.name }))]} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="r-per">Posts per month</Label>

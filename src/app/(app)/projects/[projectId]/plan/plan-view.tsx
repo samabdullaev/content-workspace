@@ -1,5 +1,7 @@
 "use client";
 
+import { DatePicker } from "@/components/app/controls/date-picker";
+import { SelectField } from "@/components/app/controls/select-field";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { AiMark } from "@/components/brand/logo";
@@ -119,21 +121,26 @@ function IdeaReview({ projectId, ideas, rubrics }: { projectId: string; ideas: S
 function NewItemForm({ projectId, rubrics }: { projectId: string; rubrics: Rubric[] }) {
   const [state, action, pending] = useActionState(createItem.bind(null, projectId), {});
   const formRef = useRef<HTMLFormElement>(null);
+  // Only the title clears after adding, so several ideas can go into the same rubric and day quickly.
   useEffect(() => {
-    if (state.ok) formRef.current?.reset();
+    const title = formRef.current?.elements.namedItem("title");
+    if (state.ok && title instanceof HTMLInputElement) {
+      title.value = "";
+      title.focus();
+    }
   }, [state]);
   return (
     <form ref={formRef} action={action} className="flex flex-wrap items-center gap-2">
       <Input name="title" placeholder="New post idea…" aria-label="New post title" className="min-w-52 flex-1" maxLength={200} />
-      <select name="rubric_id" aria-label="Rubric" defaultValue="" className="h-10 rounded-lg border bg-card px-3 text-sm">
-        <option value="">No rubric</option>
-        {rubrics.map((r) => (
-          <option key={r.id} value={r.id}>
-            {r.name}
-          </option>
-        ))}
-      </select>
-      <Input name="planned_for" type="date" aria-label="Planned date" className="w-40" />
+      <SelectField
+        name="rubric_id"
+        aria-label="Rubric"
+        defaultValue=""
+        placeholder="No rubric"
+        className="w-48"
+        options={[{ value: "", label: "No rubric" }, ...rubrics.map((r) => ({ value: r.id, label: r.name, dotClassName: cn(RUBRIC_COLOR_STYLES[r.color].className, "ring-1 ring-foreground/15") }))]}
+      />
+      <DatePicker name="planned_for" aria-label="Planned date" placeholder="No date" className="w-44" />
       <Button type="submit" variant="outline" disabled={pending}>
         Add
       </Button>

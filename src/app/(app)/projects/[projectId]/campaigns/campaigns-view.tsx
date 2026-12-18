@@ -1,5 +1,7 @@
 "use client";
 
+import { DatePicker } from "@/components/app/controls/date-picker";
+import { SelectField } from "@/components/app/controls/select-field";
 import Link from "next/link";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { AiMark } from "@/components/brand/logo";
@@ -184,20 +186,16 @@ function NewCampaignForm({ projectId }: { projectId: string }) {
       <div className="grid grid-cols-2 gap-3">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="c-type">Type</Label>
-          <select id="c-type" name="type" defaultValue="event" className="h-10 rounded-lg border bg-card px-3 text-sm">
-            <option value="event">Event</option>
-            <option value="launch">Launch</option>
-            <option value="other">Other</option>
-          </select>
+          <SelectField id="c-type" name="type" defaultValue="event" options={[{ value: "event", label: "Event" }, { value: "launch", label: "Launch" }, { value: "other", label: "Other" }]} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="c-time">Time</Label>
-          <Input id="c-time" name="time" type="time" />
+          <SelectField id="c-time" name="time" defaultValue="" placeholder="Any time" options={[{ value: "", label: "Any time" }, ...Array.from({ length: 32 }, (_, i) => { const h = String(Math.floor(i / 2) + 7).padStart(2, "0"); const t = `${h}:${i % 2 ? "30" : "00"}`; return { value: t, label: t }; })]} />
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="c-date">Date</Label>
-        <Input id="c-date" name="date" type="date" required />
+        <DatePicker id="c-date" name="date" required clearable={false} className="w-full" />
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="c-details">Details</Label>

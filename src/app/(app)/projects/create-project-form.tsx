@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectField } from "@/components/app/controls/select-field";
 import { useActionState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -26,18 +27,7 @@ export function CreateProjectForm() {
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="project-type">Type</Label>
-        <select
-          id="project-type"
-          name="type"
-          defaultValue="startup"
-          className="h-10 rounded-lg border bg-card px-3 text-sm"
-        >
-          {Object.entries(PROJECT_TYPE_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
+        <SelectField id="project-type" name="type" defaultValue="startup" className="sm:w-44" options={Object.entries(PROJECT_TYPE_LABELS).map(([value, label]) => ({ value, label }))} />
       </div>
       <Button type="submit" disabled={pending}>
         {pending ? "Creating…" : "Create project"}

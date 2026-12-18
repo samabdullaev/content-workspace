@@ -1,5 +1,6 @@
 "use client";
 
+import { SelectField } from "@/components/app/controls/select-field";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +11,6 @@ import { addChannel, connectTelegram, deleteChannel, type ActionState } from "./
 
 type Channel = Pick<Database["public"]["Tables"]["channels"]["Row"], "id" | "platform" | "name" | "handle" | "language" | "role" | "external_id">;
 
-const selectClass = "h-10 rounded-lg border bg-card px-3 text-sm";
 
 function ConnectTelegram({ projectId, channel, botUsername, code }: { projectId: string; channel: Channel; botUsername: string; code: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(connectTelegram.bind(null, projectId, channel.id), {});
@@ -112,13 +112,7 @@ export function ChannelsView({
         <h2 className="font-heading text-base font-semibold">Add a channel</h2>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="platform">Platform</Label>
-          <select id="platform" name="platform" defaultValue="telegram" className={selectClass}>
-            {Object.entries(PLATFORMS).map(([value, { label }]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <SelectField id="platform" name="platform" defaultValue="telegram" options={Object.entries(PLATFORMS).map(([value, { label, publishes }]) => ({ value, label, description: publishes ? "Publish from Postbrain" : "Plan and draft only" }))} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="name">Name</Label>
@@ -130,13 +124,7 @@ export function ChannelsView({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="language">Language</Label>
-          <select id="language" name="language" defaultValue="uz" className={selectClass}>
-            {Object.entries(LANGUAGE_LABELS).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <SelectField id="language" name="language" defaultValue="uz" options={Object.entries(LANGUAGE_LABELS).map(([value, label]) => ({ value, label }))} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="role">Role</Label>
