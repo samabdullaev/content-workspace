@@ -50,6 +50,9 @@ try {
   const cross = await b.client.from("content_items").insert({ project_id: projectB.data.id, channel_id: channelA.data.id, title: "x" });
   check("B cannot reference A's channel", Boolean(cross.error));
 
+  const crossRubric = await b.client.from("rubrics").insert({ project_id: projectB.data.id, channel_id: channelA.data.id, name: "x", goal: "trust", format: "post" });
+  check("B's rubric cannot point at A's channel", Boolean(crossRubric.error));
+
   const itemB = await b.client.from("content_items").insert({ project_id: projectB.data.id, title: "B item" }).select().single();
   check("B creates an item in its own project", !itemB.error);
 
