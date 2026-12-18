@@ -4,6 +4,11 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Fri 18 Dec 2026 (hackathon day 1, Tashkent)
 
+- **00:15 · Live URL: https://postbrain-app.vercel.app** (Vercel project `postbrain` on the "Sam" team, auto-deploys from `main`). postbrain.vercel.app belongs to someone else.
+- **00:15 · Supabase:** project `postbrain` (ref vdyppvlyezedqwhmlhzc, Frankfurt eu-central-1). Schema in `supabase/migrations/`; types via `npm run db:types`; RLS checks via `npm run test:rls`.
+- **00:15 · Auth:** email + password (no magic links: Supabase's built-in mailer allows only a few emails an hour). Email confirmation must be OFF in the dashboard. Google login later if time allows.
+- **00:15 · Security:** project owner is immutable, reviewers can only approve or send back, rows can't reference another project's rows, login redirect only accepts same-origin paths (from the automated security review).
+
 - **23:40 · Name: Postbrain.** Clear in one second for judges and Uzbek users. postbrain.io was free on 18 Dec; the live URL is a vercel.app subdomain for now. (A similar AI posting tool, Postbase, exists, so watch for confusion.)
 - **23:40 · AI credits:** Sam has Claude Ultra, so the app uses its included $200/month API credits via a linked Console org. Users and judges need no Claude account; a one-click demo account is planned.
 - **23:40 · Hosting:** deploy on Sam's *second* Vercel account. The main `devsamandars-projects` team is blocked (fair-use limit).
