@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Constants } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -24,11 +25,14 @@ export async function createProject(
   const userId = claims?.claims.sub;
   if (!userId) return { error: "Your session expired. Sign in again." };
 
-  const { error } = await supabase
+  const { data: project, error } = await supabase
     .from("projects")
-    .insert({ name: parsed.data.name, type: parsed.data.type, owner_id: userId });
+    .insert({ name: parsed.data.name, type: parsed.data.type, owner_id: userId })
+    .select("id")
+    .single();
   if (error) return { error: error.message };
 
   revalidatePath("/projects");
-  return { ok: true };
+  // First stop for a new brand: teach Postbrain who it is.
+  redirect(`/projects/${project.id}/brain`);
 }
