@@ -7,6 +7,7 @@ import { loadBrandContext } from "@/lib/ai/context";
 import { DRAFT_SYSTEM, RULE_FROM_EDIT_SYSTEM, draftSchema, ruleFromEditSchema } from "@/lib/ai/prompts/draft";
 import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
 import { Constants } from "@/lib/supabase/database.types";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { TelegramError, sendMessage } from "@/lib/telegram";
 
@@ -256,7 +257,8 @@ export async function publishNow(projectId: string, itemId: string): Promise<Res
 
   try {
     const message = await sendMessage(channel.external_id, body);
-    const { error: doneError } = await supabase
+    // Only server code may mark a post published (DB trigger); access was checked above via RLS.
+    const { error: doneError } = await createAdminClient()
       .from("content_items")
       .update({ status: "published", published_at: new Date().toISOString(), external_post_id: String(message.message_id), check_text: true })
       .eq("id", itemId);

@@ -72,6 +72,13 @@ try {
   const rename = await b.client.from("projects").update({ name: "B renamed" }).eq("id", projectB.data.id).select();
   check("owner can rename the project", rename.data?.length === 1);
 
+  const skipApproval = await b.client.from("content_items").update({ status: "scheduled", scheduled_at: new Date().toISOString() }).eq("id", itemB.data.id);
+  check("editor cannot schedule an unapproved post", Boolean(skipApproval.error));
+  const fakePublish = await b.client.from("content_items").update({ status: "published" }).eq("id", itemB.data.id);
+  check("users cannot mark a post published", Boolean(fakePublish.error));
+  const insertPublished = await b.client.from("content_items").insert({ project_id: projectB.data.id, title: "x", status: "published" });
+  check("users cannot create an already-published post", Boolean(insertPublished.error));
+
   await admin.from("project_members").insert({ project_id: projectB.data.id, user_id: a.id, role: "reviewer" });
   await admin.from("content_items").update({ status: "in_review" }).eq("id", itemB.data.id);
 

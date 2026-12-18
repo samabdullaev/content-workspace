@@ -21,7 +21,7 @@ export async function POST(request: NextRequest) {
   const admin = createAdminClient();
   const { data: due, error } = await admin
     .from("content_items")
-    .select("id, body, scheduled_at, channel:channels(platform, external_id)")
+    .select("id, project_id, body, scheduled_at, channel:channels(project_id, platform, external_id)")
     .eq("status", "scheduled")
     .not("scheduled_at", "is", null)
     .lte("scheduled_at", new Date().toISOString())
@@ -42,7 +42,8 @@ export async function POST(request: NextRequest) {
 
     const channel = item.channel;
     const body = item.body?.trim();
-    if (!channel || channel.platform !== "telegram" || !channel.external_id || !body) {
+    // The DB already forbids cross-project channels; checked again here before sending anything.
+    if (!channel || channel.project_id !== item.project_id || channel.platform !== "telegram" || !channel.external_id || !body) {
       await admin.from("content_items").update({ status: "approved" }).eq("id", item.id);
       results.push({ id: item.id, ok: false, error: "channel not connected or empty post" });
       continue;
