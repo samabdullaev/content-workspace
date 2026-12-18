@@ -17,17 +17,32 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { LANGUAGE_LABELS, PROJECT_TYPE_LABELS } from "@/lib/constants";
 import type { Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
-import { deleteProject, removeMember, renameProject, setMemberRole, setProjectType } from "./actions";
+import {
+  deleteProject,
+  removeMember,
+  renameProject,
+  setMemberRole,
+  setProjectType,
+} from "./actions";
 
 type Enums = Database["public"]["Enums"];
 type Project = { id: string; name: string; type: Enums["project_type"] };
-type Member = { userId: string; role: Enums["member_role"]; name: string | null };
+type Member = {
+  userId: string;
+  role: Enums["member_role"];
+  name: string | null;
+};
 
 const TYPE_HINTS: Record<Enums["project_type"], string> = {
   personal: "Your own voice: lessons, opinions, behind the scenes",
@@ -42,23 +57,64 @@ const ROLE_HINTS: Record<Enums["member_role"], string> = {
   reviewer: "Approves or sends back",
 };
 
-const ROLE_LABELS: Record<Enums["member_role"], string> = { owner: "Owner", editor: "Editor", reviewer: "Reviewer" };
+const ROLE_LABELS: Record<Enums["member_role"], string> = {
+  owner: "Owner",
+  editor: "Editor",
+  reviewer: "Reviewer",
+};
 
-function Section({ id, title, description, children, danger }: { id: string; title: string; description?: string; children: React.ReactNode; danger?: boolean }) {
+function Section({
+  id,
+  title,
+  description,
+  children,
+  danger,
+}: {
+  id: string;
+  title: string;
+  description?: string;
+  children: React.ReactNode;
+  danger?: boolean;
+}) {
   return (
-    <section id={id} className={cn("scroll-mt-6 rounded-2xl border bg-card", danger && "border-destructive/40")} aria-labelledby={`${id}-title`}>
+    <section
+      id={id}
+      className={cn(
+        "scroll-mt-6 rounded-2xl border bg-card",
+        danger && "border-destructive/40",
+      )}
+      aria-labelledby={`${id}-title`}
+    >
       <div className="border-b px-5 py-4">
-        <h2 id={`${id}-title`} className={cn("font-heading text-base font-semibold", danger && "text-destructive")}>
+        <h2
+          id={`${id}-title`}
+          className={cn(
+            "font-heading text-base font-semibold",
+            danger && "text-destructive",
+          )}
+        >
           {title}
         </h2>
-        {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+        {description ? (
+          <p className="text-sm text-muted-foreground">{description}</p>
+        ) : null}
       </div>
       <div className="divide-y">{children}</div>
     </section>
   );
 }
 
-function Row({ label, hint, htmlFor, children }: { label: string; hint?: string; htmlFor?: string; children: React.ReactNode }) {
+function Row({
+  label,
+  hint,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  htmlFor?: string;
+  children: React.ReactNode;
+}) {
   return (
     <div className="grid gap-3 px-5 py-4 md:grid-cols-[200px_minmax(0,1fr)] md:gap-6">
       <div>
@@ -82,10 +138,17 @@ function NameRow({ project, canEdit }: { project: Project; canEdit: boolean }) {
       setError(undefined);
       const r = await renameProject(project.id, value);
       if (r.error) setError(r.error);
-      else toast.success("Saved", { description: `The brand is now ${value.trim()}.` });
+      else
+        toast.success("Saved", {
+          description: `The brand is now ${value.trim()}.`,
+        });
     });
   return (
-    <Row label="Brand name" hint="1–80 characters. Shown in the sidebar and to your team." htmlFor="s-name">
+    <Row
+      label="Brand name"
+      hint="1–80 characters. Shown in the sidebar and to your team."
+      htmlFor="s-name"
+    >
       <form
         className="flex flex-wrap gap-2"
         onSubmit={(e) => {
@@ -93,13 +156,24 @@ function NameRow({ project, canEdit }: { project: Project; canEdit: boolean }) {
           if (changed) save();
         }}
       >
-        <Input id="s-name" value={value} onChange={(e) => setValue(e.target.value)} maxLength={80} disabled={!canEdit} className="max-w-sm flex-1" />
+        <Input
+          id="s-name"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          maxLength={80}
+          disabled={!canEdit}
+          className="max-w-sm flex-1"
+        />
         {changed && canEdit ? (
           <>
             <Button type="submit" disabled={pending || !value.trim()}>
               {pending ? "Saving…" : "Save"}
             </Button>
-            <Button type="button" variant="ghost" onClick={() => setValue(project.name)}>
+            <Button
+              type="button"
+              variant="ghost"
+              onClick={() => setValue(project.name)}
+            >
               Reset
             </Button>
           </>
@@ -119,7 +193,10 @@ function TypeRow({ project, canEdit }: { project: Project; canEdit: boolean }) {
   const [pending, startTransition] = useTransition();
   const changed = value !== project.type;
   return (
-    <Row label="Brand type" hint="Shapes suggestions for rubrics and campaigns.">
+    <Row
+      label="Brand type"
+      hint="Shapes suggestions for rubrics and campaigns."
+    >
       <RadioGroup
         value={value}
         onValueChange={(v) => setValue(v as Project["type"])}
@@ -136,8 +213,12 @@ function TypeRow({ project, canEdit }: { project: Project; canEdit: boolean }) {
               "focus-visible:ring-3 focus-visible:ring-ring/50 data-checked:border-foreground data-checked:ring-1 data-checked:ring-foreground data-disabled:cursor-default data-disabled:opacity-70",
             )}
           >
-            <span className="text-sm font-medium">{PROJECT_TYPE_LABELS[t]}</span>
-            <span className="text-xs text-muted-foreground">{TYPE_HINTS[t]}</span>
+            <span className="text-sm font-medium">
+              {PROJECT_TYPE_LABELS[t]}
+            </span>
+            <span className="text-xs text-muted-foreground">
+              {TYPE_HINTS[t]}
+            </span>
           </Radio.Root>
         ))}
       </RadioGroup>
@@ -149,7 +230,10 @@ function TypeRow({ project, canEdit }: { project: Project; canEdit: boolean }) {
               startTransition(async () => {
                 const r = await setProjectType(project.id, value);
                 if (r.error) toast.error(r.error);
-                else toast.success("Saved", { description: `Brand type: ${PROJECT_TYPE_LABELS[value]}.` });
+                else
+                  toast.success("Saved", {
+                    description: `Brand type: ${PROJECT_TYPE_LABELS[value]}.`,
+                  });
               })
             }
           >
@@ -174,21 +258,46 @@ function initials(name: string | null) {
     .join("");
 }
 
-function MemberRow({ projectId, member, isMe, isOwner }: { projectId: string; member: Member; isMe: boolean; isOwner: boolean }) {
+function MemberRow({
+  projectId,
+  member,
+  isMe,
+  isOwner,
+}: {
+  projectId: string;
+  member: Member;
+  isMe: boolean;
+  isOwner: boolean;
+}) {
   const [pending, startTransition] = useTransition();
   const [confirming, setConfirming] = useState(false);
   const name = member.name ?? "Unnamed member";
   const manageable = isOwner && !isMe && member.role !== "owner";
   return (
-    <li className={cn("flex flex-wrap items-center gap-3 px-5 py-3", pending && "opacity-60")}>
-      <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold">
+    <li
+      className={cn(
+        "flex flex-wrap items-center gap-3 px-5 py-3",
+        pending && "opacity-60",
+      )}
+    >
+      <span
+        aria-hidden="true"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-semibold"
+      >
         {initials(member.name)}
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium">
-          {name} {isMe ? <span className="text-xs font-normal text-muted-foreground">(you)</span> : null}
+          {name}{" "}
+          {isMe ? (
+            <span className="text-xs font-normal text-muted-foreground">
+              (you)
+            </span>
+          ) : null}
         </p>
-        <p className="text-xs text-muted-foreground">{ROLE_HINTS[member.role]}</p>
+        <p className="text-xs text-muted-foreground">
+          {ROLE_HINTS[member.role]}
+        </p>
       </div>
       {manageable ? (
         <>
@@ -200,18 +309,37 @@ function MemberRow({ projectId, member, isMe, isOwner }: { projectId: string; me
               startTransition(async () => {
                 const r = await setMemberRole(projectId, member.userId, role);
                 if (r.error) toast.error(r.error);
-                else toast.success("Saved", { description: `${name} is now ${ROLE_LABELS[role as Member["role"]]}.` });
+                else
+                  toast.success("Saved", {
+                    description: `${name} is now ${ROLE_LABELS[role as Member["role"]]}.`,
+                  });
               })
             }
-            options={(["editor", "reviewer"] as const).map((r) => ({ value: r, label: ROLE_LABELS[r], description: ROLE_HINTS[r] }))}
+            options={(["editor", "reviewer"] as const).map((r) => ({
+              value: r,
+              label: ROLE_LABELS[r],
+              description: ROLE_HINTS[r],
+            }))}
             className="w-36"
           />
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" className="text-muted-foreground" aria-label={`More for ${name}`} />}>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  className="text-muted-foreground"
+                  aria-label={`More for ${name}`}
+                />
+              }
+            >
               <MoreHorizontalIcon />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-44">
-              <DropdownMenuItem variant="destructive" onClick={() => setConfirming(true)}>
+              <DropdownMenuItem
+                variant="destructive"
+                onClick={() => setConfirming(true)}
+              >
                 Remove from brand
               </DropdownMenuItem>
             </DropdownMenuContent>
@@ -220,7 +348,9 @@ function MemberRow({ projectId, member, isMe, isOwner }: { projectId: string; me
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>Remove {name}?</AlertDialogTitle>
-                <AlertDialogDescription>They lose access to this brand right away. Their posts stay.</AlertDialogDescription>
+                <AlertDialogDescription>
+                  They lose access to this brand right away. Their posts stay.
+                </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -245,7 +375,9 @@ function MemberRow({ projectId, member, isMe, isOwner }: { projectId: string; me
           </AlertDialog>
         </>
       ) : (
-        <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">{ROLE_LABELS[member.role]}</span>
+        <span className="rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium">
+          {ROLE_LABELS[member.role]}
+        </span>
       )}
     </li>
   );
@@ -260,7 +392,8 @@ function DeleteBrand({ project }: { project: Project }) {
   return (
     <div className="flex flex-wrap items-center gap-4 px-5 py-4">
       <p className="min-w-0 flex-1 text-sm text-muted-foreground">
-        Delete this brand. Removes its brain, rubrics, channels, campaigns and posts. Scheduled posts won&apos;t go out. This can&apos;t be undone.
+        Delete this brand. Removes its brain, rubrics, channels, campaigns and
+        posts. Scheduled posts won&apos;t go out. This can&apos;t be undone.
       </p>
       <Button variant="destructive" onClick={() => setOpen(true)}>
         Delete brand
@@ -278,7 +411,10 @@ function DeleteBrand({ project }: { project: Project }) {
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>Delete {project.name}?</AlertDialogTitle>
-            <AlertDialogDescription>Everything in this brand is deleted for the whole team. Type the brand name to confirm.</AlertDialogDescription>
+            <AlertDialogDescription>
+              Everything in this brand is deleted for the whole team. Type the
+              brand name to confirm.
+            </AlertDialogDescription>
           </AlertDialogHeader>
           <form
             className="flex flex-col gap-2"
@@ -293,7 +429,14 @@ function DeleteBrand({ project }: { project: Project }) {
               });
             }}
           >
-            <Input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={project.name} aria-label="Brand name" autoComplete="off" autoFocus />
+            <Input
+              value={typed}
+              onChange={(e) => setTyped(e.target.value)}
+              placeholder={project.name}
+              aria-label="Brand name"
+              autoComplete="off"
+              autoFocus
+            />
             {error ? (
               <p role="alert" className="text-sm text-destructive">
                 {error}
@@ -301,7 +444,11 @@ function DeleteBrand({ project }: { project: Project }) {
             ) : null}
             <AlertDialogFooter className="mt-2">
               <AlertDialogCancel type="button">Cancel</AlertDialogCancel>
-              <AlertDialogAction type="submit" variant="destructive" disabled={!matches || pending}>
+              <AlertDialogAction
+                type="submit"
+                variant="destructive"
+                disabled={!matches || pending}
+              >
                 {pending ? "Deleting…" : "Delete forever"}
               </AlertDialogAction>
             </AlertDialogFooter>
@@ -333,50 +480,84 @@ export function SettingsView({
     ...(isOwner ? [{ id: "danger", label: "Danger zone" }] : []),
   ];
   return (
-    <div className="flex max-w-3xl flex-col gap-5">
-      <nav aria-label="Settings sections" className="flex flex-wrap gap-1.5">
+    <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
+      <nav
+        aria-label="Settings sections"
+        className="flex flex-wrap gap-1.5 lg:sticky lg:top-6 lg:flex-col lg:gap-0.5"
+      >
         {nav.map((n) => (
-          <a key={n.id} href={`#${n.id}`} className="rounded-full border bg-card px-3 py-1 text-sm text-muted-foreground hover:border-foreground/25 hover:text-foreground">
+          <a
+            key={n.id}
+            href={`#${n.id}`}
+            className="rounded-full border bg-card px-3 py-1 text-sm text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground lg:rounded-lg lg:border-transparent lg:bg-transparent lg:px-3 lg:py-2"
+          >
             {n.label}
           </a>
         ))}
       </nav>
-
-      <Section id="general" title="General" description={canEdit ? undefined : "Only owners and editors can change these."}>
-        <NameRow project={project} canEdit={canEdit} />
-        <TypeRow project={project} canEdit={canEdit} />
-        <Row label="Languages" hint="What posts are written in.">
-          <div className="flex flex-wrap items-center gap-2">
-            {languages.length ? (
-              languages.map((l) => (
-                <span key={l} className="rounded-full bg-muted px-2.5 py-0.5 text-xs">
-                  {LANGUAGE_LABELS[l]}
+      <div className="flex min-w-0 flex-col gap-5">
+        <Section
+          id="general"
+          title="General"
+          description={
+            canEdit ? undefined : "Only owners and editors can change these."
+          }
+        >
+          <NameRow project={project} canEdit={canEdit} />
+          <TypeRow project={project} canEdit={canEdit} />
+          <Row label="Languages" hint="What posts are written in.">
+            <div className="flex flex-wrap items-center gap-2">
+              {languages.length ? (
+                languages.map((l) => (
+                  <span
+                    key={l}
+                    className="rounded-full bg-muted px-2.5 py-0.5 text-xs"
+                  >
+                    {LANGUAGE_LABELS[l]}
+                  </span>
+                ))
+              ) : (
+                <span className="text-sm text-muted-foreground">
+                  Not set yet
                 </span>
-              ))
-            ) : (
-              <span className="text-sm text-muted-foreground">Not set yet</span>
-            )}
-            <Link href={`/projects/${project.id}/brain`} className="text-sm font-medium underline-offset-2 hover:underline">
-              Edit in Brand brain →
-            </Link>
-          </div>
-        </Row>
-      </Section>
-
-      <Section id="team" title="Team" description={`${members.length} ${members.length === 1 ? "person has" : "people have"} access to this brand.`}>
-        <ul className="divide-y">
-          {members.map((m) => (
-            <MemberRow key={m.userId} projectId={project.id} member={m} isMe={m.userId === userId} isOwner={isOwner} />
-          ))}
-        </ul>
-        <p className="px-5 py-3 text-xs text-muted-foreground">Invites are coming soon.</p>
-      </Section>
-
-      {isOwner ? (
-        <Section id="danger" title="Danger zone" danger>
-          <DeleteBrand project={project} />
+              )}
+              <Link
+                href={`/projects/${project.id}/brain`}
+                className="text-sm font-medium underline-offset-2 hover:underline"
+              >
+                Edit in Brand brain →
+              </Link>
+            </div>
+          </Row>
         </Section>
-      ) : null}
+
+        <Section
+          id="team"
+          title="Team"
+          description={`${members.length} ${members.length === 1 ? "person has" : "people have"} access to this brand.`}
+        >
+          <ul className="divide-y">
+            {members.map((m) => (
+              <MemberRow
+                key={m.userId}
+                projectId={project.id}
+                member={m}
+                isMe={m.userId === userId}
+                isOwner={isOwner}
+              />
+            ))}
+          </ul>
+          <p className="px-5 py-3 text-xs text-muted-foreground">
+            Invites are coming soon.
+          </p>
+        </Section>
+
+        {isOwner ? (
+          <Section id="danger" title="Danger zone" danger>
+            <DeleteBrand project={project} />
+          </Section>
+        ) : null}
+      </div>
     </div>
   );
 }

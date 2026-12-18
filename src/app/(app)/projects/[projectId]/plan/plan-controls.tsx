@@ -289,8 +289,8 @@ function ScheduleForm({
 
 const SHORTCUTS: [string, string][] = [
   ["N", "New idea"],
-  ["C", "Calendar view"],
-  ["B", "Board view"],
+  ["B", "Switch board / calendar"],
+  ["C", "New post from anywhere"],
   ["[  ]", "Previous / next month"],
   ["Tab", "Move between cards and days"],
   ["Enter", "Open a post, or add a focused AI idea"],

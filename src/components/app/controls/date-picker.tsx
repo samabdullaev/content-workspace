@@ -109,7 +109,7 @@ export function DatePicker({
               {current ? formatDay(current) : placeholder}
             </span>
           </PopoverTrigger>
-          <PopoverContent align="start" className="w-auto p-0">
+          <PopoverContent align="start" className="w-[19.5rem] max-w-[calc(100vw-1.5rem)] p-0">
             <DatePresets
               presets={presets}
               onPick={(iso) => {
@@ -126,7 +126,8 @@ export function DatePicker({
                 if (d) set(toIso(d));
                 setOpen(false);
               }}
-              className="bg-transparent"
+              className="w-full bg-transparent p-3 [--cell-size:--spacing(9)]"
+            classNames={{ root: "w-full" }}
             />
           </PopoverContent>
         </Popover>
@@ -155,7 +156,7 @@ function DatePresets({
   // Presets are computed on click so render stays pure.
   const labels = ["Today", "Tomorrow", "Next Monday", "In a week"];
   return (
-    <div className="flex flex-wrap gap-1 border-b p-2">
+    <div className="grid grid-cols-2 gap-1.5 border-b p-2.5">
       {labels.map((label) => (
         <button
           key={label}

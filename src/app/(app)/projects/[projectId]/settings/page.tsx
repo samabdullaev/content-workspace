@@ -39,7 +39,7 @@ export default function SettingsPage({ params }: PageProps<"/projects/[projectId
   return (
     <PageBody>
       <PageHeader title="Settings" description="The brand's name and type, who has access, and the danger zone." />
-      <Suspense fallback={<Skeleton className="h-96 max-w-3xl rounded-2xl" />}>
+      <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
         <Settings params={params} />
       </Suspense>
     </PageBody>

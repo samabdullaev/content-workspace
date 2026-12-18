@@ -1,15 +1,13 @@
 import { Suspense } from "react";
+import { SidebarToggle } from "@/components/app/sidebar-toggle";
 import { AppSidebar } from "@/components/app/app-sidebar";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { brandNow } from "@/lib/dates";
-import { canCreatePosts, loadBrandPulse, loadWorkspace, summaryLine } from "@/lib/data/brand-pulse";
+import { loadBrandPulse, loadWorkspace, summaryLine } from "@/lib/data/brand-pulse";
 import { BrandCard } from "./brand-card";
 import { BrandShortcuts } from "./brand-shortcuts";
-import { CaptureBar } from "./capture-bar";
-import { Kbd } from "./brand-bits";
 import { CreateBrandForm } from "./create-project-form";
-import { NeedsYou } from "./needs-you";
 import { AddBrandCard, NewBrandButton, NewBrandDialogProvider } from "./new-brand-dialog";
 
 export default function AllBrandsPage() {
@@ -22,14 +20,14 @@ export default function AllBrandsPage() {
 
 async function AllBrands() {
   const workspace = await loadWorkspace();
-  const { brands, rubrics, user } = workspace;
+  const { brands, user } = workspace;
   const now = brandNow();
-  const capturable = brands.filter((b) => canCreatePosts(b.role));
 
   return (
     <SidebarProvider className="bg-frame">
       <AppSidebar project={null} projects={brands} user={user} />
-      <SidebarInset className="min-w-0 border bg-panel md:peer-data-[variant=inset]:shadow-none">
+      <SidebarInset className="relative min-w-0 border bg-panel md:peer-data-[variant=inset]:shadow-none">
+        <SidebarToggle />
         <div className="flex items-center gap-2 px-4 pt-4 md:hidden">
           <SidebarTrigger />
           <span className="font-semibold">All brands</span>
@@ -53,30 +51,8 @@ async function AllBrands() {
                 <NewBrandButton />
               </header>
 
-              {capturable.length > 0 ? (
-                <div className="flex flex-col gap-1.5">
-                  <CaptureBar
-                    brands={capturable.map((b) => ({ id: b.id, name: b.name, type: b.type }))}
-                    rubrics={rubrics
-                      .filter((r) => r.active && capturable.some((b) => b.id === r.project_id))
-                      .map((r) => ({ id: r.id, projectId: r.project_id, name: r.name, color: r.color }))}
-                  />
-                  <p className="hidden px-1 text-xs text-muted-foreground md:block">
-                    <Kbd>C</Kbd> capture · <Kbd>1</Kbd>–<Kbd>{Math.min(brands.length, 9)}</Kbd> open a brand
-                  </p>
-                </div>
-              ) : (
-                <p className="rounded-2xl border border-dashed bg-card/60 px-4 py-3 text-sm text-muted-foreground">
-                  You review posts in these brands. Owners and editors can add ideas here.
-                </p>
-              )}
-
-              <Suspense fallback={<NeedsYouSkeleton />}>
-                <NeedsYouSection />
-              </Suspense>
-
               <section aria-labelledby="brands-heading" className="flex flex-col gap-3">
-                <h2 id="brands-heading" className="font-heading text-base font-semibold">
+                <h2 id="brands-heading" className="sr-only">
                   Your brands
                 </h2>
                 <Suspense fallback={<CardsSkeleton count={brands.length} />}>
@@ -96,10 +72,6 @@ async function Summary() {
   return <p className="mt-1 text-muted-foreground">{summaryLine(pulses, today)}</p>;
 }
 
-async function NeedsYouSection() {
-  const { pulses } = await loadBrandPulse();
-  return <NeedsYou pulses={pulses} />;
-}
 
 const CARD_GRID = "grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))]";
 
@@ -137,18 +109,7 @@ function ShellSkeleton() {
         <Skeleton className="h-4 w-40" />
         <Skeleton className="h-9 w-56" />
         <Skeleton className="h-24 rounded-2xl" />
-        <NeedsYouSkeleton />
       </div>
-    </div>
-  );
-}
-
-function NeedsYouSkeleton() {
-  return (
-    <div className="flex flex-col gap-3 rounded-2xl border bg-card p-5">
-      <Skeleton className="h-5 w-28" />
-      <Skeleton className="h-14 rounded-xl" />
-      <Skeleton className="h-14 rounded-xl" />
     </div>
   );
 }

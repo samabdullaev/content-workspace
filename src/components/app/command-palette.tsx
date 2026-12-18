@@ -137,21 +137,30 @@ export function CommandPalette({
         const page = PAGES.find((p) => p.keys.endsWith(e.key.toUpperCase()));
         gPressed.current = 0;
         if (page) {
+          // The second key of a G-chord belongs to the palette only (pages also use single letters like R or S).
           e.preventDefault();
+          e.stopImmediatePropagation();
           router.push(`${base}/${page.segment}`);
         }
         return;
       }
-      if (e.key === "g") gPressed.current = Date.now();
-      else if (e.key === "c") {
+      if (e.key === "g") {
+        gPressed.current = Date.now();
+        e.stopImmediatePropagation();
+      } else if (e.key === "c") {
         e.preventDefault();
+        e.stopImmediatePropagation();
         setMode("new");
         setQuery("");
         setOpen(true);
-      } else if (e.key === "?") setHelpOpen(true);
+      } else if (e.key === "?") {
+        e.stopImmediatePropagation();
+        setHelpOpen(true);
+      }
     }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Capture phase so palette shortcuts run before (and can stop) page-level single-letter shortcuts.
+    window.addEventListener("keydown", onKey, { capture: true });
+    return () => window.removeEventListener("keydown", onKey, { capture: true });
   }, [base, brands, router, segment]);
 
   // Live post search, debounced.

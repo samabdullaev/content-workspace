@@ -345,8 +345,7 @@ export function PlanView({
       if (document.querySelector("[data-slot=popover-content],[data-slot=dialog-content]")) return;
       const key = e.key.toLowerCase();
       if (key === "n" && canEdit) setNewOpen(true);
-      else if (key === "c") updateUrl({ view: null }, "push");
-      else if (key === "b") updateUrl({ view: "board" }, "push");
+      else if (key === "b") updateUrl({ view: url.view === "board" ? null : "board" }, "push");
       else if (key === "[") router.push(prevHref);
       else if (key === "]") router.push(nextHref);
       else if (e.key === "?") setShortcutsOpen(true);
@@ -355,7 +354,7 @@ export function PlanView({
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [canEdit, updateUrl, router, prevHref, nextHref]);
+  }, [canEdit, updateUrl, router, prevHref, nextHref, url.view]);
 
   const defaultRubric = url.rubricFilter.length === 1 ? url.rubricFilter[0] : undefined;
 
