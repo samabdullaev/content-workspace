@@ -4,6 +4,11 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Fri 18 Dec 2026 (hackathon day 1, Tashkent)
 
+- **23:40 · Name: Postbrain.** Clear in one second for judges and Uzbek users. postbrain.io was free on 18 Dec; the live URL is a vercel.app subdomain for now. (A similar AI posting tool, Postbase, exists, so watch for confusion.)
+- **23:40 · AI credits:** Sam has Claude Ultra, so the app uses its included $200/month API credits via a linked Console org. Users and judges need no Claude account; a one-click demo account is planned.
+- **23:40 · Hosting:** deploy on Sam's *second* Vercel account. The main `devsamandars-projects` team is blocked (fair-use limit).
+- **23:40 · Stack:** Next.js 16.5 (App Router, src/, TS strict), Shadcn base-nova (Base UI, `render` prop not `asChild`), Supabase (`@supabase/ssr`), `@anthropic-ai/sdk`, zod. npm.
+
 - **23:00 · AI cost:** use the Claude API with our own key, server-side only, with a Console workspace spend limit and a per-user daily cap. Claude chat subscriptions can't power an app for other users. If Sam's Claude plan is Max/Ultra/Team, its included monthly API credits pay for it. Why: founders won't bring their own keys; cost is about $0.02–0.03 per draft on Sonnet 5.5.
 - **23:00 · Uzbek quality:** no separate test. Sam tested Uzbek posts in ChatGPT and they were good.
 - **23:00 · Languages:** English and Uzbek are the two priorities (Uzbek Latin first, Cyrillic by code conversion). Russian is optional.
@@ -22,7 +27,5 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Open
 
-- Product name (shortlist in chat: Postbrain, Tastemark, Tonebook).
-- Which Claude plan Sam has (decides whether included API credits cover the AI).
 - Accounts: Supabase, Telegram bot, Anthropic Console, Vercel; LinkedIn developer app later.
 - Confirm the UzTech sheet observation (plan has only 3 rows) before using it in the pitch.
