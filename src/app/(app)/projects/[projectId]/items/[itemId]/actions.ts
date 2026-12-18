@@ -56,6 +56,7 @@ export async function updateItem(projectId: string, itemId: string, fields: z.in
   if (error) return { error: error.message };
   revalidatePath(itemPath(projectId, itemId));
   revalidatePath(`/projects/${projectId}/plan`);
+  revalidatePath(`/projects/${projectId}/home`);
   return {};
 }
 

@@ -163,3 +163,8 @@
     transform: scaleX(1);
   }
 }
+
+/* Hatched fill for gaps and not-yet-done things (empty plan days, ideas in progress bars). */
+@utility hatch {
+  background-image: repeating-linear-gradient(135deg, #e2dfd9 0 1px, transparent 1px 6px);
+}
