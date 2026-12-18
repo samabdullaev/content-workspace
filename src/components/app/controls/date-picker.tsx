@@ -49,6 +49,8 @@ type Props = {
   className?: string;
   required?: boolean;
   clearable?: boolean;
+  /** "sm" renders a compact pill that matches chips in a header row. */
+  size?: "default" | "sm";
   "aria-label"?: string;
 };
 
@@ -62,6 +64,7 @@ export function DatePicker({
   className,
   required,
   clearable = true,
+  size = "default",
   ...rest
 }: Props) {
   const [inner, setInner] = useState(defaultValue);
@@ -97,14 +100,15 @@ export function DatePicker({
                 variant="outline"
                 aria-label={rest["aria-label"]}
                 className={cn(
-                  "h-10 w-full justify-start gap-2 bg-card px-3 font-normal",
-                  clearable && current && "pr-9",
+                  "w-full justify-start gap-2 bg-card font-normal",
+                  size === "sm" ? "h-7 rounded-full px-2.5 text-xs [&_svg]:size-3.5" : "h-10 px-3",
+                  clearable && current && (size === "sm" ? "pr-7" : "pr-9"),
                   !current && "text-muted-foreground",
                 )}
               />
             }
           >
-            <CalendarIcon className="size-4 text-muted-foreground" />
+            <CalendarIcon className={cn("text-muted-foreground", size === "sm" ? "size-3.5" : "size-4")} />
             <span className="truncate">
               {current ? formatDay(current) : placeholder}
             </span>
@@ -135,7 +139,7 @@ export function DatePicker({
           <button
             type="button"
             aria-label="Clear date"
-            className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded p-1 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+            className={cn("absolute top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground", size === "sm" ? "right-1" : "right-2")}
             onClick={() => set("")}
           >
             <XIcon className="size-3.5" />

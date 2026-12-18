@@ -10,6 +10,7 @@ import {
   KeyboardIcon,
   ListTreeIcon,
   PlusIcon,
+  SearchIcon,
   SendIcon,
   SettingsIcon,
   SparklesIcon,
@@ -193,10 +194,12 @@ export function CommandPalette({
         <button
           type="button"
           onClick={() => openPalette()}
-          className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border bg-white/60 px-2.5 text-sm text-muted-foreground transition-colors hover:bg-white hover:text-foreground"
+          aria-label="Search or jump to (⌘K)"
+          className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border bg-white/60 px-2.5 text-sm text-muted-foreground transition-colors hover:bg-white hover:text-foreground group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
-          <span className="flex-1 text-left">Search or jump to…</span>
-          <kbd className="rounded border bg-card px-1.5 font-sans text-[11px]">
+          <SearchIcon className="hidden size-4 group-data-[collapsible=icon]:block" />
+          <span className="flex-1 text-left group-data-[collapsible=icon]:hidden">Search or jump to…</span>
+          <kbd className="rounded border bg-card px-1.5 font-sans text-[11px] group-data-[collapsible=icon]:hidden">
             ⌘K
           </kbd>
         </button>

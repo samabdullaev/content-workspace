@@ -703,7 +703,7 @@ export function ItemEditor({
                 updateItem(projectId, item.id, { planned_for: iso || null }),
               )
             }
-            className="h-7 w-auto rounded-full px-2.5 text-xs [&_svg]:size-3.5"
+            size="sm"
           />
           {errors.planned ? (
             <span className="text-xs text-destructive">{errors.planned}</span>

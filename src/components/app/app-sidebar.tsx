@@ -83,7 +83,7 @@ function BrandSquare({ name, size = "md" }: { name: string; size?: "sm" | "md" }
     <span
       className={
         size === "md"
-          ? "flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-linear-to-br from-[#ffb547] to-brand font-heading font-bold text-white"
+          ? "flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-linear-to-br from-[#ffb547] to-brand font-heading font-bold text-white group-data-[collapsible=icon]:size-8"
           : "flex size-6 shrink-0 items-center justify-center rounded-md bg-linear-to-br from-[#ffb547] to-brand text-xs font-semibold text-white"
       }
     >
@@ -97,7 +97,7 @@ export function AppSidebar({ project, projects, user }: AppSidebarProps) {
   const base = project ? `/projects/${project.id}` : null;
 
   return (
-    <Sidebar variant="inset" collapsible="offcanvas">
+    <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader>
         <DropdownMenu>
           <DropdownMenuTrigger
@@ -106,7 +106,7 @@ export function AppSidebar({ project, projects, user }: AppSidebarProps) {
                 {project ? (
                   <BrandSquare name={project.name} />
                 ) : (
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-foreground text-white">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-foreground text-white group-data-[collapsible=icon]:size-8">
                     <LayoutGridIcon className="size-4" />
                   </span>
                 )}
@@ -158,7 +158,7 @@ export function AppSidebar({ project, projects, user }: AppSidebarProps) {
             <SidebarMenu>
               {projects.map((p, i) => (
                 <SidebarMenuItem key={p.id}>
-                  <SidebarMenuButton render={<Link href={`/projects/${p.id}/home`} />}>
+                  <SidebarMenuButton tooltip={p.name} render={<Link href={`/projects/${p.id}/home`} />}>
                     <BrandSquare name={p.name} size="sm" />
                     <span className="truncate">{p.name}</span>
                     {i < 9 ? (
@@ -170,7 +170,7 @@ export function AppSidebar({ project, projects, user }: AppSidebarProps) {
                 </SidebarMenuItem>
               ))}
               <SidebarMenuItem>
-                <SidebarMenuButton className="text-muted-foreground" render={<Link href="/projects?new=1" />}>
+                <SidebarMenuButton tooltip="New brand" className="text-muted-foreground" render={<Link href="/projects?new=1" />}>
                   <PlusIcon />
                   <span>New brand</span>
                 </SidebarMenuButton>
@@ -188,6 +188,7 @@ export function AppSidebar({ project, projects, user }: AppSidebarProps) {
                 return (
                   <SidebarMenuItem key={item.segment}>
                     <SidebarMenuButton
+                      tooltip={item.label}
                       isActive={active}
                       className="data-active:bg-white data-active:shadow-[0_1px_2px_rgba(17,17,17,0.06)]"
                       render={<Link href={href} />}
@@ -206,7 +207,7 @@ export function AppSidebar({ project, projects, user }: AppSidebarProps) {
         {base ? (
           <SidebarMenu>
             <SidebarMenuItem>
-              <SidebarMenuButton isActive={pathname === `${base}/settings`} render={<Link href={`${base}/settings`} />}>
+              <SidebarMenuButton tooltip="Settings" isActive={pathname === `${base}/settings`} render={<Link href={`${base}/settings`} />}>
                 <Icon name="settings" />
                 <span>Settings</span>
               </SidebarMenuButton>
@@ -216,8 +217,8 @@ export function AppSidebar({ project, projects, user }: AppSidebarProps) {
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <SidebarMenuButton size="lg" className="bg-white shadow-[0_1px_2px_rgba(17,17,17,0.06)]">
-                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-sm font-semibold text-white">
+              <SidebarMenuButton size="lg" className="bg-white shadow-[0_1px_2px_rgba(17,17,17,0.06)] group-data-[collapsible=icon]:bg-transparent group-data-[collapsible=icon]:shadow-none">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-foreground text-sm font-semibold text-white group-data-[collapsible=icon]:size-8">
                   {initial(user.name)}
                 </span>
                 <span className="grid flex-1 text-left leading-tight">
