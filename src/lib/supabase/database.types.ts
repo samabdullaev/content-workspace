@@ -152,17 +152,17 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "content_items_campaign_id_fkey"
-      columns: ["campaign_id"]
+      foreignKeyName: "content_items_campaign_same_project_fkey"
+      columns: ["campaign_id","project_id"]
 isOneToOne: false
       referencedRelation: "campaigns"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","project_id"]
     },{
-      foreignKeyName: "content_items_channel_id_fkey"
-      columns: ["channel_id"]
+      foreignKeyName: "content_items_channel_same_project_fkey"
+      columns: ["channel_id","project_id"]
 isOneToOne: false
       referencedRelation: "channels"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "content_items_created_by_fkey"
       columns: ["created_by"]
@@ -170,11 +170,11 @@ isOneToOne: false
       referencedRelation: "profiles"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "content_items_parent_id_fkey"
-      columns: ["parent_id"]
+      foreignKeyName: "content_items_parent_same_project_fkey"
+      columns: ["parent_id","project_id"]
 isOneToOne: false
       referencedRelation: "content_items"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "content_items_project_id_fkey"
       columns: ["project_id"]
@@ -182,11 +182,11 @@ isOneToOne: false
       referencedRelation: "projects"
       referencedColumns: ["id"]
     },{
-      foreignKeyName: "content_items_rubric_id_fkey"
-      columns: ["rubric_id"]
+      foreignKeyName: "content_items_rubric_same_project_fkey"
+      columns: ["rubric_id","project_id"]
 isOneToOne: false
       referencedRelation: "rubrics"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","project_id"]
     }
                   ]
                 },"draft_options": {
@@ -282,11 +282,11 @@ isOneToOne: false
                   }
                   Relationships: [
                     {
-      foreignKeyName: "rubrics_channel_id_fkey"
-      columns: ["channel_id"]
+      foreignKeyName: "rubrics_channel_same_project_fkey"
+      columns: ["channel_id","project_id"]
 isOneToOne: false
       referencedRelation: "channels"
-      referencedColumns: ["id"]
+      referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "rubrics_project_id_fkey"
       columns: ["project_id"]

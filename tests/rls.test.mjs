@@ -1,0 +1,85 @@
+// Integration test for row-level security against the linked Supabase project.
+// Creates two throwaway users, checks isolation and role limits, then deletes everything it made.
+// Run: npm run test:rls  (needs .env.local with the Supabase URL, publishable and secret keys)
+import { createClient } from "@supabase/supabase-js";
+
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const admin = createClient(url, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
+const anon = () =>
+  createClient(url, process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, { auth: { persistSession: false } });
+
+const stamp = Date.now();
+const password = "TestPass12345!";
+const createdUserIds = [];
+let failures = 0;
+
+function check(name, condition) {
+  console.log(condition ? "PASS" : "FAIL", name);
+  if (!condition) failures += 1;
+}
+
+async function signedInUser(label) {
+  const email = `rls.${label}.${stamp}@postbrain.test`;
+  const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error) throw error;
+  createdUserIds.push(data.user.id);
+  const client = anon();
+  const signIn = await client.auth.signInWithPassword({ email, password });
+  if (signIn.error) throw signIn.error;
+  return { client, id: data.user.id };
+}
+
+try {
+  const a = await signedInUser("a");
+  const b = await signedInUser("b");
+
+  const projectA = await a.client.from("projects").insert({ name: "A", type: "startup", owner_id: a.id }).select().single();
+  check("A creates a project", !projectA.error);
+  const projectB = await b.client.from("projects").insert({ name: "B", type: "community", owner_id: b.id }).select().single();
+  check("B creates a project", !projectB.error);
+
+  const brand = await a.client.from("brand_profiles").select("project_id").eq("project_id", projectA.data.id);
+  check("brand profile is created with the project", brand.data?.length === 1);
+
+  const peek = await a.client.from("projects").select("id").eq("id", projectB.data.id);
+  check("A cannot see B's project", peek.data?.length === 0);
+
+  const channelA = await a.client.from("channels").insert({ project_id: projectA.data.id, platform: "telegram", name: "A tg" }).select().single();
+  check("A creates a channel", !channelA.error);
+
+  const cross = await b.client.from("content_items").insert({ project_id: projectB.data.id, channel_id: channelA.data.id, title: "x" });
+  check("B cannot reference A's channel", Boolean(cross.error));
+
+  const itemB = await b.client.from("content_items").insert({ project_id: projectB.data.id, title: "B item" }).select().single();
+  check("B creates an item in its own project", !itemB.error);
+
+  const tamper = await a.client.from("content_items").update({ title: "hacked" }).eq("id", itemB.data.id).select();
+  check("A cannot edit B's item", tamper.data?.length === 0);
+
+  const takeover = await b.client.from("projects").update({ owner_id: a.id }).eq("id", projectB.data.id);
+  check("project owner cannot be changed", Boolean(takeover.error));
+
+  const rename = await b.client.from("projects").update({ name: "B renamed" }).eq("id", projectB.data.id).select();
+  check("owner can rename the project", rename.data?.length === 1);
+
+  await admin.from("project_members").insert({ project_id: projectB.data.id, user_id: a.id, role: "reviewer" });
+  await admin.from("content_items").update({ status: "in_review" }).eq("id", itemB.data.id);
+
+  const reviewerEdit = await a.client.from("content_items").update({ title: "reviewer edit" }).eq("id", itemB.data.id);
+  check("reviewer cannot edit content", Boolean(reviewerEdit.error));
+  const approve = await a.client.from("content_items").update({ status: "approved" }).eq("id", itemB.data.id).select();
+  check("reviewer can approve", !approve.error && approve.data?.length === 1);
+  const publish = await a.client.from("content_items").update({ status: "published" }).eq("id", itemB.data.id);
+  check("reviewer cannot publish", Boolean(publish.error));
+} catch (error) {
+  failures += 1;
+  console.error("ERROR", error.message);
+} finally {
+  for (const id of createdUserIds) {
+    await admin.from("projects").delete().eq("owner_id", id);
+    await admin.auth.admin.deleteUser(id);
+  }
+}
+
+console.log(failures === 0 ? "\nAll RLS checks passed." : `\n${failures} check(s) failed.`);
+process.exit(failures === 0 ? 0 : 1);

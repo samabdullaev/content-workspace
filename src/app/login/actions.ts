@@ -15,9 +15,14 @@ const signUpFields = credentials.extend({
   fullName: z.string().trim().min(1, "Enter your name.").max(80),
 });
 
+// Only same-origin paths. Parsing against a dummy origin rejects "//evil", "/\evil" and absolute URLs.
 function safeNext(value: FormDataEntryValue | null): string {
-  const next = typeof value === "string" ? value : "";
-  return next.startsWith("/") && !next.startsWith("//") ? next : "/projects";
+  const fallback = "/projects";
+  if (typeof value !== "string" || !value.startsWith("/")) return fallback;
+  if (/[\\\u0000-\u001f]/.test(value)) return fallback;
+  const base = "http://postbrain.local";
+  const url = new URL(value, base);
+  return url.origin === base ? url.pathname + url.search : fallback;
 }
 
 export async function signIn(_: AuthState, formData: FormData): Promise<AuthState> {
