@@ -103,7 +103,7 @@ Grid `minmax(0,1fr) 320px`, gap 24, inside `PageBody`. The main column has a max
   | Status / condition | Primary action (in place) | Result |
   |---|---|---|
   | idea, no `raw_input` | **Add notes** (`Popover` with `Textarea`, ⌘↵ to save) | `updateItem({raw_input})`; the row becomes "Notes ready" and the button turns into Write drafts |
-  | idea or drafting with notes, 0 options | **Write drafts** | `draftOptions` runs in the row with a shimmer, "Writing 3 options…" (about 10–20 s); then the reason is "3 drafts ready · pick one" and the button is **Pick** → editor |
+  | idea or drafting with notes, 0 options | **Write drafts** | `draftOptions` runs in the row with a shimmer, "Writing 3 options…"; then the reason is "3 drafts ready · pick one" and the button is **Pick** → editor |
   | drafting with chosen option | **Open** → editor | |
   | in_review | **Approve** · Peek | Peek is an inline expand or `Sheet` showing `body` (first 600 chars), with Approve / Send back (`status: drafting`). A toast says "Approved · Undo (Z)" and Undo sets `in_review` again, which the reviewer guard allows |
   | approved | split button **Publish ▾**: Publish now / Schedule… | `publishNow`; Schedule opens a Popover with Calendar and a time `Select` (15-minute slots, brand time), then `schedulePost` |
