@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Constants } from "@/lib/supabase/database.types";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { TelegramError, getChat, getChatMember, getMe, normaliseChannelUsername, verificationCode } from "@/lib/telegram";
 
@@ -54,6 +55,14 @@ export async function connectTelegram(projectId: string, channelId: string, _: A
     .eq("project_id", projectId)
     .single();
   if (error || channel.platform !== "telegram") return { error: "Channel not found." };
+  const { data: claims } = await supabase.auth.getClaims();
+  const { data: membership } = await supabase
+    .from("project_members")
+    .select("role")
+    .eq("project_id", projectId)
+    .eq("user_id", claims?.claims.sub ?? "")
+    .maybeSingle();
+  if (!membership || membership.role === "reviewer") return { error: "Only owners and editors can connect channels." };
 
   try {
     const [bot, chat] = await Promise.all([getMe(), getChat(username)]);
@@ -70,7 +79,9 @@ export async function connectTelegram(projectId: string, channelId: string, _: A
     if (!chat.description?.includes(code)) {
       return { error: `Put ${code} in the channel description, save it in Telegram, then try again. You can remove it after connecting.` };
     }
-    const { error: updateError } = await supabase
+    // Access was checked above with the user's own client (RLS); the binding itself is written by
+    // the server, because signed-in users can't set external_id directly (DB trigger).
+    const { error: updateError } = await createAdminClient()
       .from("channels")
       .update({ external_id: String(chat.id), handle: `@${chat.username ?? username.slice(1)}` })
       .eq("id", channelId)

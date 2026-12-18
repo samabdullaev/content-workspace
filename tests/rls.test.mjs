@@ -53,6 +53,13 @@ try {
   const crossRubric = await b.client.from("rubrics").insert({ project_id: projectB.data.id, channel_id: channelA.data.id, name: "x", goal: "trust", format: "post" });
   check("B's rubric cannot point at A's channel", Boolean(crossRubric.error));
 
+  const sneakInsert = await a.client.from("channels").insert({ project_id: projectA.data.id, platform: "telegram", name: "x", external_id: "-100123" });
+  check("user cannot bind a channel to a chat on insert", Boolean(sneakInsert.error));
+  const sneakUpdate = await a.client.from("channels").update({ external_id: "-100123" }).eq("id", channelA.data.id);
+  check("user cannot bind a channel to a chat on update", Boolean(sneakUpdate.error));
+  const channelRename = await a.client.from("channels").update({ name: "A tg renamed" }).eq("id", channelA.data.id).select();
+  check("user can still edit other channel fields", channelRename.data?.length === 1);
+
   const itemB = await b.client.from("content_items").insert({ project_id: projectB.data.id, title: "B item" }).select().single();
   check("B creates an item in its own project", !itemB.error);
 
