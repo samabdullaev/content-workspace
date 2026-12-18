@@ -35,6 +35,8 @@ const ICONS = {
   brain: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-4 9h8m-4-4v8" />,
   rubrics: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
   channels: <path d="m22 2-7 20-4-9-9-4Z" />,
+  results: <path d="M3 3v18h18M7 15l4-4 3 3 6-6" />,
+  library: <path d="M4 19.5V4.5A1.5 1.5 0 0 1 5.5 3H20v15H5.5A1.5 1.5 0 0 0 4 19.5Zm0 0A1.5 1.5 0 0 0 5.5 21H20M9 7h7" />,
   settings: <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6a7 7 0 0 0 0 2.4l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2Z" />,
 };
 
@@ -53,12 +55,14 @@ const GROUPS: { label: string; items: { segment: string; label: string; icon: ke
       { segment: "home", label: "Home", icon: "home" },
       { segment: "plan", label: "Plan", icon: "plan" },
       { segment: "campaigns", label: "Campaigns", icon: "campaigns" },
+      { segment: "results", label: "Results", icon: "results" },
     ],
   },
   {
     label: "Setup",
     items: [
       { segment: "brain", label: "Brand brain", icon: "brain" },
+      { segment: "library", label: "Library", icon: "library" },
       { segment: "rubrics", label: "Rubrics", icon: "rubrics" },
       { segment: "channels", label: "Channels", icon: "channels" },
     ],

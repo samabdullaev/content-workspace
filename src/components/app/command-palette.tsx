@@ -1,7 +1,9 @@
 "use client";
 
 import {
+  BookMarkedIcon,
   CalendarDaysIcon,
+  ChartLineIcon,
   CheckIcon,
   FlagIcon,
   HouseIcon,
@@ -47,7 +49,9 @@ const PAGES = [
   { segment: "home", label: "Home", keys: "G H", icon: HouseIcon },
   { segment: "plan", label: "Plan", keys: "G P", icon: CalendarDaysIcon },
   { segment: "campaigns", label: "Campaigns", keys: "G C", icon: FlagIcon },
+  { segment: "results", label: "Results", keys: "G E", icon: ChartLineIcon },
   { segment: "brain", label: "Brand brain", keys: "G B", icon: SparklesIcon },
+  { segment: "library", label: "Library", keys: "G L", icon: BookMarkedIcon },
   { segment: "rubrics", label: "Rubrics", keys: "G R", icon: ListTreeIcon },
   { segment: "channels", label: "Channels", keys: "G T", icon: SendIcon },
   { segment: "settings", label: "Settings", keys: "G S", icon: SettingsIcon },
@@ -57,9 +61,9 @@ const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: "⌘ K", label: "Search and commands" },
   { keys: "C", label: "New post" },
   {
-    keys: "G then H / P / C / B / R / T / S",
+    keys: "G then H / P / C / E / B / R / T / S",
     label:
-      "Go to Home, Plan, Campaigns, Brand brain, Rubrics, Channels, Settings",
+      "Go to Home, Plan, Campaigns, Results, Brand brain, Rubrics, Channels, Settings",
   },
   { keys: "⌘ 1–9", label: "Switch brand" },
   { keys: "⌘ B", label: "Show or hide the sidebar" },

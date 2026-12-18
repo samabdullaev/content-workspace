@@ -47,7 +47,7 @@ export function ProposedRules({ projectId, rules }: { projectId: string; rules: 
   return (
     <section aria-label="Proposed rules" className="rounded-2xl border border-dashed border-[#ffb497] bg-[#fffbf8] p-4 sm:p-5">
       <h2 className="font-heading text-base font-semibold">
-        Proposed from your edits <span className="text-brand-ink">· {rules.length}</span>
+        Proposed for you <span className="text-brand-ink">· {rules.length}</span>
       </h2>
       <p className="mt-0.5 text-sm text-muted-foreground">Postbrain noticed a pattern in how you change drafts. Add the ones you mean.</p>
       <ul className="mt-3 grid gap-2 lg:grid-cols-2">
@@ -76,7 +76,8 @@ function ProposedRule({ projectId, rule }: { projectId: string; rule: Rule }) {
       </div>
       {rule.evidence ? (
         <p className="text-xs leading-relaxed text-muted-foreground">
-          Because you changed: <span className="text-foreground/80">{rule.evidence}</span>
+          {rule.source === "results" ? "From your results: " : "Because you changed: "}
+          <span className="text-foreground/80">{rule.evidence}</span>
         </p>
       ) : null}
       <div className="flex gap-2">
@@ -333,7 +334,7 @@ function RuleTextEditor({ initial, onSave, onCancel }: { initial: string; onSave
 
 function SourceChip({ projectId, rule }: { projectId: string; rule: Rule }) {
   const label = RULE_SOURCE_LABELS[rule.source];
-  if (rule.source !== "edit") return <span>{label}</span>;
+  if (rule.source !== "edit" && rule.source !== "results") return <span>{label}</span>;
   const text = `${label} · ${formatDay(rule.created_at)}`;
   if (!rule.evidence && !rule.item_id) return <span>{text}</span>;
   return (
@@ -351,7 +352,10 @@ function SourceChip({ projectId, rule }: { projectId: string; rule: Rule }) {
       <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)]">
         <p className="text-xs font-medium text-muted-foreground">Why Postbrain suggested this</p>
         {rule.evidence ? (
-          <p className="text-sm leading-relaxed break-words">Because you changed: {rule.evidence}</p>
+          <p className="text-sm leading-relaxed break-words">
+            {rule.source === "results" ? "From your results: " : "Because you changed: "}
+            {rule.evidence}
+          </p>
         ) : (
           <p className="text-sm text-muted-foreground">No change was recorded for this rule.</p>
         )}

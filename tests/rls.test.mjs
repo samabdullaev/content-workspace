@@ -102,6 +102,61 @@ try {
   const peekRules = await a.client.from("brand_rules").select("id").eq("item_id", itemB.data.id);
   check("A cannot see rules from B's item", peekRules.data?.length === 0);
 
+  // Library (assets): tenant isolation, same-project channel, one value, reviewer read-only.
+  const assetA = await a.client
+    .from("assets")
+    .insert({ project_id: projectA.data.id, kind: "snippet", name: "Footer", text_value: "📱 @a", channel_id: channelA.data.id })
+    .select()
+    .single();
+  check("A creates a channel snippet", !assetA.error);
+  const peekAsset = await b.client.from("assets").select("id").eq("id", assetA.data.id);
+  check("B cannot see A's library", peekAsset.data?.length === 0);
+  const plantAsset = await b.client.from("assets").insert({ project_id: projectA.data.id, kind: "glossary", name: "x", text_value: "" });
+  check("B cannot add to A's library", Boolean(plantAsset.error));
+  const tamperAsset = await b.client.from("assets").update({ text_value: "hacked" }).eq("id", assetA.data.id).select();
+  check("B cannot edit A's snippet", tamperAsset.data?.length === 0);
+  const crossAsset = await b.client
+    .from("assets")
+    .insert({ project_id: projectB.data.id, kind: "snippet", name: "x", text_value: "x", channel_id: channelA.data.id });
+  check("B's snippet cannot point at A's channel", Boolean(crossAsset.error));
+  const noValue = await b.client.from("assets").insert({ project_id: projectB.data.id, kind: "snippet", name: "x" });
+  check("an asset needs text or a file", Boolean(noValue.error));
+  const assetB = await b.client
+    .from("assets")
+    .insert({ project_id: projectB.data.id, kind: "reference_post", name: "Ref", text_value: "A post we love" })
+    .select()
+    .single();
+  check("B adds a reference post", !assetB.error);
+
+  // Results: post_metrics and channel_snapshots are tenant-isolated and same-project.
+  const metricB = await b.client
+    .from("post_metrics")
+    .insert({ project_id: projectB.data.id, item_id: itemB.data.id, views: 120, felt_right: true })
+    .select("id")
+    .single();
+  check("B logs results for its own post", !metricB.error);
+  const crossMetric = await b.client.from("post_metrics").insert({ project_id: projectB.data.id, item_id: itemA.data.id, views: 1 });
+  check("B's results cannot point at A's post", Boolean(crossMetric.error));
+  const plantMetric = await b.client.from("post_metrics").insert({ project_id: projectA.data.id, item_id: itemA.data.id, views: 1 });
+  check("B cannot log results in A's project", Boolean(plantMetric.error));
+  const negativeMetric = await b.client.from("post_metrics").insert({ project_id: projectB.data.id, item_id: itemB.data.id, views: -1 });
+  check("results cannot be negative", Boolean(negativeMetric.error));
+  const peekMetrics = await a.client.from("post_metrics").select("id").eq("item_id", itemB.data.id);
+  check("A cannot see B's results", peekMetrics.data?.length === 0);
+  const today = new Date().toISOString().slice(0, 10);
+  const snapA = await a.client.from("channel_snapshots").insert({ project_id: projectA.data.id, channel_id: channelA.data.id, captured_on: today, subscribers: 500 });
+  check("A logs its channel size", !snapA.error);
+  const crossSnap = await b.client.from("channel_snapshots").insert({ project_id: projectB.data.id, channel_id: channelA.data.id, captured_on: today, subscribers: 1 });
+  check("B cannot log a size for A's channel", Boolean(crossSnap.error));
+  const peekSnap = await b.client.from("channel_snapshots").select("channel_id").eq("channel_id", channelA.data.id);
+  check("B cannot see A's channel size", peekSnap.data?.length === 0);
+  const resultsRule = await b.client
+    .from("brand_rules")
+    .insert({ project_id: projectB.data.id, item_id: itemB.data.id, kind: "style", text: "Open with the number", source: "results", status: "proposed", evidence: "n=3" })
+    .select("source")
+    .single();
+  check("B files a rule proposed from results", !resultsRule.error && resultsRule.data?.source === "results");
+
   await admin.from("project_members").insert({ project_id: projectB.data.id, user_id: a.id, role: "reviewer" });
   await admin.from("content_items").update({ status: "in_review" }).eq("id", itemB.data.id);
 
@@ -111,6 +166,18 @@ try {
   check("reviewer can approve", !approve.error && approve.data?.length === 1);
   const publish = await a.client.from("content_items").update({ status: "published" }).eq("id", itemB.data.id);
   check("reviewer cannot publish", Boolean(publish.error));
+  const reviewerReadsLibrary = await a.client.from("assets").select("id").eq("id", assetB.data.id);
+  check("reviewer can read the Library", reviewerReadsLibrary.data?.length === 1);
+  const reviewerAddsAsset = await a.client.from("assets").insert({ project_id: projectB.data.id, kind: "glossary", name: "x", text_value: "" });
+  check("reviewer cannot add to the Library", Boolean(reviewerAddsAsset.error));
+  const reviewerDeletesAsset = await a.client.from("assets").delete().eq("id", assetB.data.id).select();
+  check("reviewer cannot delete from the Library", reviewerDeletesAsset.data?.length === 0);
+  const reviewerReadsResults = await a.client.from("post_metrics").select("id").eq("item_id", itemB.data.id);
+  check("reviewer can read results", reviewerReadsResults.data?.length === 1);
+  const reviewerLogs = await a.client.from("post_metrics").insert({ project_id: projectB.data.id, item_id: itemB.data.id, views: 999 });
+  check("reviewer cannot log results", Boolean(reviewerLogs.error));
+  const reviewerEditsResults = await a.client.from("post_metrics").update({ views: 999 }).eq("id", metricB.data.id).select();
+  check("reviewer cannot change results", reviewerEditsResults.data?.length === 0);
 } catch (error) {
   failures += 1;
   console.error("ERROR", error.message);
