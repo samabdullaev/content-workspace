@@ -1,40 +1,96 @@
 "use client";
 
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, SlidersHorizontalIcon } from "lucide-react";
 import { useState } from "react";
 import { brandDateTimeToIso, DateTimePicker } from "@/components/app/controls/date-time-picker";
+import { PlatformMark } from "@/components/app/platform-mark";
 import { AiMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { PLATFORMS, RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { dayOf, type Item, type Rubric, type Status } from "./plan-rules";
+import { NO_CHANNEL, dayOf, type Channel, type Item, type Rubric, type Status } from "./plan-rules";
 
 export const FILTER_STATUSES: Status[] = ["idea", "drafting", "in_review", "approved", "scheduled", "published"];
 
-/** Rubric chips with month progress (posts with a day ÷ per_month), a Status menu, and Clear. */
-export function PlanFilters({
-  rubrics,
-  monthItems,
-  rubricFilter,
-  statusFilter,
-  onRubrics,
-  onStatuses,
-}: {
+type FilterProps = {
   rubrics: Rubric[];
+  channels: Channel[];
   monthItems: Item[];
   rubricFilter: string[];
   statusFilter: Status[];
+  channelFilter: string[];
+  /** Posts shown with the current filters, for the mobile sheet's "Show n posts". */
+  shownCount: number;
   onRubrics: (ids: string[]) => void;
   onStatuses: (statuses: Status[]) => void;
-}) {
-  const active = rubrics.filter((r) => r.active || rubricFilter.includes(r.id));
-  const filtering = rubricFilter.length > 0 || statusFilter.length > 0;
-  const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+  onChannels: (ids: string[]) => void;
+  onClear: () => void;
+};
+
+const toggle = <T,>(list: T[], value: T) => (list.includes(value) ? list.filter((v) => v !== value) : [...list, value]);
+
+const chipClass = (on: boolean) =>
+  cn(
+    "inline-flex h-8 max-w-full cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition",
+    on ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/30",
+  );
+
+type ChannelOption = { id: string; channel?: Channel; count: number };
+
+/** Channel options: every channel, plus "No channel" when some posts have none. Sorted by platform, then name. */
+function channelOptions(channels: Channel[], monthItems: Item[]): ChannelOption[] {
+  const sorted = [...channels].sort((a, b) => PLATFORMS[a.platform].label.localeCompare(PLATFORMS[b.platform].label) || a.name.localeCompare(b.name));
+  const options: ChannelOption[] = sorted.map((c) => ({ id: c.id, channel: c, count: monthItems.filter((i) => i.channel_id === c.id).length }));
+  const none = monthItems.filter((i) => i.channel_id === null).length;
+  if (none > 0) options.push({ id: NO_CHANNEL, count: none });
+  return options;
+}
+
+function ChannelChips({ channels, monthItems, channelFilter, onChannels }: Pick<FilterProps, "channels" | "monthItems" | "channelFilter" | "onChannels">) {
+  const options = channelOptions(channels, monthItems);
+  if (options.length === 0) return null;
+  if (options.length === 1) {
+    // One place to post: nothing to filter, but still say where the posts go.
+    const only = options[0].channel;
+    return (
+      <span className="inline-flex h-8 items-center gap-1.5 px-1 text-xs text-muted-foreground">
+        All posts →
+        <PlatformMark platform={only?.platform} channelName={only?.name} size={14} />
+        <span className="font-medium text-foreground">{only?.name ?? "No channel"}</span>
+      </span>
+    );
+  }
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="toolbar" aria-label="Filters">
-      {active.map((r) => {
+    <>
+      {options.map(({ id, channel, count }) => {
+        const on = channelFilter.includes(id);
+        return (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={on}
+            onClick={() => onChannels(toggle(channelFilter, id))}
+            aria-label={`${channel ? `${PLATFORMS[channel.platform].label} · ${channel.name}` : "No channel"}: ${count} ${count === 1 ? "post" : "posts"} this month`}
+            className={chipClass(on)}
+          >
+            <PlatformMark platform={channel?.platform} channelName={channel?.name} size={14} className={cn(!channel && on && "border-background/70")} />
+            <span className="max-w-40 truncate">{channel?.name ?? "No channel"}</span>
+            <span className={cn("tabular-nums", on ? "text-background/70" : "text-muted-foreground")}>{count}</span>
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+function RubricChips({ rubrics, monthItems, rubricFilter, onRubrics }: Pick<FilterProps, "rubrics" | "monthItems" | "rubricFilter" | "onRubrics">) {
+  const shown = rubrics.filter((r) => r.active || rubricFilter.includes(r.id));
+  return (
+    <>
+      {shown.map((r) => {
         const planned = monthItems.filter((i) => i.rubric_id === r.id && dayOf(i) !== null).length;
         const on = rubricFilter.includes(r.id);
         return (
@@ -44,12 +100,9 @@ export function PlanFilters({
             aria-pressed={on}
             onClick={() => onRubrics(toggle(rubricFilter, r.id))}
             aria-label={`${r.name}: ${planned} of ${r.per_month} planned this month`}
-            className={cn(
-              "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition",
-              on ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/30",
-            )}
+            className={chipClass(on)}
           >
-            <span aria-hidden="true" className={cn("size-2.5 rounded-full ring-1 ring-foreground/15", RUBRIC_COLOR_STYLES[r.color].className)} />
+            <span aria-hidden="true" className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: RUBRIC_COLOR_STYLES[r.color].bar }} />
             <span className="max-w-40 truncate">{r.name}</span>
             <span className={cn("tabular-nums", on ? "text-background/70" : planned >= r.per_month ? "text-[#18794e]" : "text-muted-foreground")}>
               {planned}/{r.per_month}
@@ -57,45 +110,119 @@ export function PlanFilters({
           </button>
         );
       })}
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={
-            <button
-              type="button"
-              className={cn(
-                "inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-xs font-medium transition",
-                statusFilter.length ? "border-foreground bg-foreground text-background" : "bg-card hover:border-foreground/30",
-              )}
-            />
-          }
-        >
-          Status{statusFilter.length ? ` · ${statusFilter.length}` : ""}
-          <ChevronDownIcon className="size-3.5" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent className="w-48">
-          {FILTER_STATUSES.map((s) => (
-            <DropdownMenuCheckboxItem key={s} checked={statusFilter.includes(s)} onCheckedChange={() => onStatuses(toggle(statusFilter, s))} closeOnClick={false}>
-              <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", STATUS_STYLES[s].className)}>
-                <span aria-hidden="true">{STATUS_STYLES[s].symbol}</span>
-                {STATUS_STYLES[s].label}
-              </span>
-            </DropdownMenuCheckboxItem>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {filtering ? (
-        <Button
-          variant="ghost"
-          size="sm"
-          className="h-8 rounded-full text-xs"
-          onClick={() => {
-            onRubrics([]);
-            onStatuses([]);
-          }}
-        >
+    </>
+  );
+}
+
+function StatusLabel({ status }: { status: Status }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", STATUS_STYLES[status].className)}>
+      <span aria-hidden="true">{STATUS_STYLES[status].symbol}</span>
+      {STATUS_STYLES[status].label}
+    </span>
+  );
+}
+
+function Divider() {
+  return <span aria-hidden="true" className="mx-1 h-5 w-px bg-border" />;
+}
+
+/**
+ * The legend is the filter: channel chips (platform + name + count), rubric chips (bar + name + progress), a Status menu.
+ * Groups combine with AND, choices inside a group with OR. On phones it all moves into a "Filters (n)" sheet.
+ */
+export function PlanFilters(props: FilterProps) {
+  const { rubricFilter, statusFilter, channelFilter, onStatuses, onClear } = props;
+  const count = rubricFilter.length + statusFilter.length + channelFilter.length;
+  return (
+    <>
+      <div className="hidden flex-wrap items-center gap-1.5 md:flex" role="toolbar" aria-label="Filters">
+        <ChannelChips {...props} />
+        {props.channels.length > 0 || props.monthItems.some((i) => i.channel_id === null) ? <Divider /> : null}
+        <RubricChips {...props} />
+        <Divider />
+        <DropdownMenu>
+          <DropdownMenuTrigger render={<button type="button" className={chipClass(statusFilter.length > 0)} />}>
+            Status{statusFilter.length ? ` · ${statusFilter.length}` : ""}
+            <ChevronDownIcon className="size-3.5" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent className="w-48">
+            {FILTER_STATUSES.map((s) => (
+              <DropdownMenuCheckboxItem key={s} checked={statusFilter.includes(s)} onCheckedChange={() => onStatuses(toggle(statusFilter, s))} closeOnClick={false}>
+                <StatusLabel status={s} />
+              </DropdownMenuCheckboxItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {count > 0 ? (
+          <Button variant="ghost" size="sm" className="h-8 rounded-full text-xs" onClick={onClear}>
+            Clear
+          </Button>
+        ) : null}
+      </div>
+      <MobileFilters {...props} count={count} />
+    </>
+  );
+}
+
+function MobileFilters(props: FilterProps & { count: number }) {
+  const { statusFilter, onStatuses, onClear, count, shownCount } = props;
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="flex items-center gap-2 md:hidden">
+      <Sheet open={open} onOpenChange={setOpen}>
+        <SheetTrigger render={<Button variant="outline" size="sm" className="h-9 gap-2" />}>
+          <SlidersHorizontalIcon />
+          Filters{count ? ` (${count})` : ""}
+        </SheetTrigger>
+        <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-2xl">
+          <SheetHeader>
+            <SheetTitle>Filters</SheetTitle>
+            <SheetDescription>Posts must match every group you pick.</SheetDescription>
+          </SheetHeader>
+          <div className="flex flex-col gap-4 px-4 pb-2">
+            <FilterGroup label="Channel">
+              <ChannelChips {...props} />
+            </FilterGroup>
+            <FilterGroup label="Rubric">
+              <RubricChips {...props} />
+            </FilterGroup>
+            <FilterGroup label="Status">
+              {FILTER_STATUSES.map((s) => {
+                const on = statusFilter.includes(s);
+                return (
+                  <button key={s} type="button" aria-pressed={on} onClick={() => onStatuses(toggle(statusFilter, s))} className={chipClass(on)}>
+                    <span aria-hidden="true">{STATUS_STYLES[s].symbol}</span>
+                    {STATUS_STYLES[s].label}
+                  </button>
+                );
+              })}
+            </FilterGroup>
+          </div>
+          <SheetFooter className="flex-row">
+            <Button variant="outline" className="flex-1" disabled={count === 0} onClick={onClear}>
+              Clear
+            </Button>
+            <Button className="flex-1" onClick={() => setOpen(false)}>
+              Show {shownCount} {shownCount === 1 ? "post" : "posts"}
+            </Button>
+          </SheetFooter>
+        </SheetContent>
+      </Sheet>
+      {count > 0 ? (
+        <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={onClear}>
           Clear
         </Button>
       ) : null}
+    </div>
+  );
+}
+
+function FilterGroup({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={label} className="flex flex-col gap-2">
+      <span className="text-xs font-semibold text-muted-foreground">{label}</span>
+      <div className="flex flex-wrap gap-1.5">{children}</div>
     </div>
   );
 }

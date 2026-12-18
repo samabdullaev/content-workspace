@@ -46,6 +46,7 @@ import {
   dayOf,
   formatDay,
   isMovable,
+  NO_CHANNEL,
   shiftMonth,
   type Channel,
   type DropCheck,
@@ -62,12 +63,13 @@ import { QuickAdd } from "./quick-add";
 type ItemPatch = { id: string } & Partial<Pick<Item, "planned_for" | "status" | "scheduled_at">>;
 type MoveChanges = Parameters<typeof moveItem>[2];
 
-/** View and filters live in the URL (?view=calendar|board&status=a,b&rubric=id,id) so they survive reloads and can be linked to. */
-function useUrlState(rubrics: Map<string, Rubric>) {
+/** View and filters live in the URL (?view=calendar|board&status=a,b&rubric=id,id&channel=id,none) so they survive reloads and can be linked to. */
+function useUrlState(rubrics: Map<string, Rubric>, channels: Map<string, Channel>) {
   const params = useSearchParams();
   const view: View = params.get("view") === "board" ? "board" : "calendar";
   const statusFilter = (params.get("status")?.split(",") ?? []).filter((s): s is Status => (FILTER_STATUSES as string[]).includes(s));
   const rubricFilter = (params.get("rubric")?.split(",") ?? []).filter((id) => rubrics.has(id));
+  const channelFilter = (params.get("channel")?.split(",") ?? []).filter((id) => id === NO_CHANNEL || channels.has(id));
   const update = useCallback((changes: Record<string, string | null>, mode: "push" | "replace") => {
     const next = new URLSearchParams(window.location.search);
     for (const [key, value] of Object.entries(changes)) {
@@ -79,7 +81,7 @@ function useUrlState(rubrics: Map<string, Rubric>) {
     if (mode === "push") window.history.pushState(null, "", url);
     else window.history.replaceState(null, "", url);
   }, []);
-  return { view, statusFilter, rubricFilter, update };
+  return { view, statusFilter, rubricFilter, channelFilter, update };
 }
 
 function isTyping(target: EventTarget | null) {
@@ -136,7 +138,7 @@ export function PlanView({
   const router = useRouter();
   const rubricMap = new Map(rubrics.map((r) => [r.id, r]));
   const channelMap = new Map(channels.map((c) => [c.id, c]));
-  const url = useUrlState(rubricMap);
+  const url = useUrlState(rubricMap, channelMap);
   const updateUrl = url.update;
   const monthHref = useMonthHref(`/projects/${projectId}/plan`, currentMonth);
   const prevHref = monthHref(shiftMonth(month, -1));
@@ -161,11 +163,17 @@ export function PlanView({
   const [active, setActive] = useState<DragSource | null>(null);
   const justDragged = useRef(false);
 
-  // ---- filters ----
+  // ---- filters: AND across groups, OR within a group ----
   const matchesRubric = (rubricId: string | null) => url.rubricFilter.length === 0 || (rubricId !== null && url.rubricFilter.includes(rubricId));
-  const shownItems = liveItems.filter((i) => matchesRubric(i.rubric_id) && (url.statusFilter.length === 0 || url.statusFilter.includes(i.status)));
-  const shownIdeas = liveIdeas.filter((s) => matchesRubric(s.rubric_id) && (url.statusFilter.length === 0 || url.statusFilter.includes("idea")));
-  const filtering = url.rubricFilter.length > 0 || url.statusFilter.length > 0;
+  const matchesChannel = (channelId: string | null) => url.channelFilter.length === 0 || url.channelFilter.includes(channelId ?? NO_CHANNEL);
+  const matchesStatus = (status: Status) => url.statusFilter.length === 0 || url.statusFilter.includes(status);
+  const shownItems = liveItems.filter((i) => matchesRubric(i.rubric_id) && matchesChannel(i.channel_id) && matchesStatus(i.status));
+  // An idea goes to its rubric's channel once added, so it filters by that.
+  const shownIdeas = liveIdeas.filter(
+    (s) => matchesRubric(s.rubric_id) && matchesChannel((s.rubric_id && rubricMap.get(s.rubric_id)?.channel_id) || null) && matchesStatus("idea"),
+  );
+  const filtering = url.rubricFilter.length > 0 || url.statusFilter.length > 0 || url.channelFilter.length > 0;
+  const clearFilters = () => url.update({ rubric: null, status: null, channel: null }, "replace");
   const activeRubrics = rubrics.filter((r) => r.active && r.per_month > 0);
 
   // ---- moves ----
@@ -423,11 +431,16 @@ export function PlanView({
         ) : (
           <PlanFilters
             rubrics={rubrics}
+            channels={channels}
             monthItems={liveItems}
             rubricFilter={url.rubricFilter}
             statusFilter={url.statusFilter}
+            channelFilter={url.channelFilter}
+            shownCount={shownItems.length + shownIdeas.length}
             onRubrics={(ids) => url.update({ rubric: ids.join(",") || null }, "replace")}
             onStatuses={(s) => url.update({ status: s.join(",") || null }, "replace")}
+            onChannels={(ids) => url.update({ channel: ids.join(",") || null }, "replace")}
+            onClear={clearFilters}
           />
         )}
 
@@ -446,7 +459,7 @@ export function PlanView({
         {filtering && shownItems.length === 0 && shownIdeas.length === 0 ? (
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
             No posts match these filters.
-            <Button variant="link" size="sm" className="h-auto p-0" onClick={() => url.update({ rubric: null, status: null }, "replace")}>
+            <Button variant="link" size="sm" className="h-auto p-0" onClick={clearFilters}>
               Clear filters
             </Button>
           </p>
@@ -470,7 +483,7 @@ export function PlanView({
           }}
         >
           {url.view === "board" ? (
-            <PlanBoard items={shownItems} ideas={shownIdeas} statusFilter={url.statusFilter} />
+            <PlanBoard items={shownItems} ideas={shownIdeas} statusFilter={url.statusFilter} rubrics={rubrics} defaultRubric={defaultRubric} />
           ) : (
             <PlanCalendar month={month} items={shownItems} allItems={liveItems} ideas={shownIdeas} rubrics={rubrics} defaultRubric={defaultRubric} />
           )}

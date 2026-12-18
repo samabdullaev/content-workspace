@@ -58,7 +58,6 @@ export function PlatformMark({
   const label = channelName ? `${PLATFORMS[platform].label} · ${channelName}` : PLATFORMS[platform].label;
   return (
     <svg role="img" aria-label={label} viewBox="0 0 24 24" width={size} height={size} className={cn("shrink-0", className)}>
-      <title>{label}</title>
       <rect width="24" height="24" rx={platform === "instagram" ? 7 : 12} fill={PLATFORMS[platform].color} />
       <Glyph platform={platform} />
     </svg>

@@ -4,7 +4,9 @@ import { useDraggable, useDroppable } from "@dnd-kit/core";
 import { CheckIcon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext } from "react";
+import { PlatformMark } from "@/components/app/platform-mark";
 import { AiMark } from "@/components/brand/logo";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PLATFORMS, RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
 import { itemReason } from "@/lib/item-reason";
 import { cn } from "@/lib/utils";
@@ -50,13 +52,36 @@ export function usePlan() {
   return ctx;
 }
 
-export function RubricPill({ rubric, className }: { rubric?: Rubric; className?: string }) {
-  if (!rubric) return null;
+/** Rubric colour as a 3px bar on the left edge. The parent needs `relative overflow-hidden`. No rubric = grey. */
+export function RubricBar({ rubric, className }: { rubric?: Rubric; className?: string }) {
   return (
-    <span className={cn("max-w-full truncate self-start rounded-full px-2 py-0.5 text-[11px] font-semibold", RUBRIC_COLOR_STYLES[rubric.color].className, className)}>
-      {rubric.name}
-    </span>
+    <span
+      aria-hidden="true"
+      className={cn("absolute inset-y-0 left-0 w-[3px]", !rubric && "bg-muted-foreground/35", className)}
+      style={rubric ? { backgroundColor: RUBRIC_COLOR_STYLES[rubric.color].bar } : undefined}
+    />
   );
+}
+
+/** "Telegram · UzTech", or "No channel" for posts that can't publish yet. */
+export function channelLabel(channel?: Channel) {
+  return channel ? `${PLATFORMS[channel.platform].label} · ${channel.name}` : "No channel";
+}
+
+/** Everything a chip or card shows, as words: for aria-labels and tooltips, so nothing relies on colour or icon alone. */
+function describe(item: Item, rubric: Rubric | undefined, channel: Channel | undefined, late: boolean) {
+  const parts = [channelLabel(channel), rubric?.name ?? "No rubric", STATUS_STYLES[item.status].label];
+  if (item.status === "scheduled" && item.scheduled_at) parts.push(brandTimeOf(item.scheduled_at));
+  if (late) parts.push("late");
+  return parts.join(", ");
+}
+
+function useItemMeta(item: Item) {
+  const plan = usePlan();
+  const rubric = item.rubric_id ? plan.rubrics.get(item.rubric_id) : undefined;
+  const channel = item.channel_id ? plan.channels.get(item.channel_id) : undefined;
+  const late = isLate(item, plan.today);
+  return { plan, rubric, channel, late };
 }
 
 /** Status symbol + word, so status never relies on a glyph or colour alone. */
@@ -70,11 +95,11 @@ export function StatusTag({ item, compact }: { item: Item; compact?: boolean }) 
   );
 }
 
-export function LateTag({ item }: { item: Item }) {
+export function LateTag({ item, short }: { item: Item; short?: boolean }) {
   return (
     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-ink">
-      <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
-      Late{item.planned_for ? ` · planned ${formatDay(item.planned_for)}` : ""}
+      <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-brand" />
+      Late{!short && item.planned_for ? ` · planned ${formatDay(item.planned_for)}` : ""}
     </span>
   );
 }
@@ -85,14 +110,10 @@ function useCardDrag(id: string, source: DragSource, enabled: boolean) {
   return [drag.setNodeRef, state] as const;
 }
 
-/** Board card: rubric, title, what's next, day. Drag it to another column. */
+/** Board card: white, rubric bar, platform + channel · rubric, title, what's next · day (or Late). */
 export function BoardCard({ item }: { item: Item }) {
-  const plan = usePlan();
-  const rubric = item.rubric_id ? plan.rubrics.get(item.rubric_id) : undefined;
-  const channel = item.channel_id ? plan.channels.get(item.channel_id) : undefined;
+  const { plan, rubric, channel, late } = useItemMeta(item);
   const [attachDrag, drag] = useCardDrag(`item:${item.id}`, { kind: "item", item }, canDragOnBoard(item, plan.role));
-  const day = dayOf(item);
-  const late = isLate(item, plan.today);
   return (
     <Link
       ref={attachDrag}
@@ -102,35 +123,43 @@ export function BoardCard({ item }: { item: Item }) {
       onClick={(e) => {
         if (plan.consumeClick()) e.preventDefault();
       }}
-      aria-label={`${item.title}${late ? ", late" : ""}${rubric ? `, ${rubric.name}` : ""}`}
+      aria-label={`${item.title}, ${describe(item, rubric, channel, late)}`}
       className={cn(
-        "flex touch-manipulation flex-col gap-2 rounded-xl border bg-card p-3 shadow-[0_1px_2px_rgba(17,17,17,0.05)] transition outline-none hover:border-foreground/20 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
+        "relative flex touch-manipulation flex-col gap-1.5 overflow-hidden rounded-xl border bg-card py-2.5 pr-2.5 pl-3.5 text-card-foreground shadow-[0_1px_2px_rgba(17,17,17,0.05)] transition outline-none hover:border-foreground/20 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
         drag.isDragging && "opacity-40",
       )}
     >
-      <BoardCardBody item={item} rubric={rubric} channel={channel} day={day} late={late} />
+      <RubricBar rubric={rubric} />
+      <BoardCardBody item={item} rubric={rubric} channel={channel} late={late} />
     </Link>
   );
 }
 
-function BoardCardBody({ item, rubric, channel, day, late }: { item: Item; rubric?: Rubric; channel?: Channel; day: string | null; late: boolean }) {
+function BoardCardBody({ item, rubric, channel, late }: { item: Item; rubric?: Rubric; channel?: Channel; late: boolean }) {
+  const day = dayOf(item);
   return (
     <>
-      <RubricPill rubric={rubric} />
-      <span className="text-[13.5px] leading-snug font-semibold">{item.title}</span>
-      <span className="text-xs text-muted-foreground">{itemReason(item)}</span>
-      <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+        <PlatformMark platform={channel?.platform} channelName={channel?.name} size={14} />
+        <span className="truncate">
+          <span className="font-medium text-foreground/80">{channel?.name ?? "No channel"}</span>
+          {rubric ? ` · ${rubric.name}` : ""}
+        </span>
+      </span>
+      <span className="line-clamp-3 text-[13px] leading-snug font-semibold">{item.title}</span>
+      <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
+        <span>{itemReason(item)}</span>
+        <span aria-hidden="true">·</span>
         {late ? (
-          <LateTag item={item} />
+          <LateTag item={item} short />
         ) : day ? (
-          <span className="rounded-md border px-1.5 py-0.5">
+          <span className="tabular-nums">
             {formatDay(day)}
             {item.status === "scheduled" && item.scheduled_at ? ` · ${brandTimeOf(item.scheduled_at)}` : ""}
           </span>
         ) : (
           <span>No date</span>
         )}
-        {channel ? <span>{PLATFORMS[channel.platform].label}</span> : null}
       </span>
     </>
   );
@@ -142,55 +171,83 @@ export function DragPreview({ source }: { source: DragSource }) {
   const title = source.kind === "item" ? source.item.title : source.idea.title;
   const rubricId = source.kind === "item" ? source.item.rubric_id : source.idea.rubric_id;
   const rubric = rubricId ? plan.rubrics.get(rubricId) : undefined;
+  const channelId = source.kind === "item" ? source.item.channel_id : (rubric?.channel_id ?? null);
+  const channel = channelId ? plan.channels.get(channelId) : undefined;
   return (
     <div
       className={cn(
-        "flex w-56 rotate-2 cursor-grabbing flex-col gap-1.5 rounded-xl border p-2.5 shadow-[0_12px_28px_rgba(17,17,17,0.18)]",
+        "relative flex w-56 rotate-2 cursor-grabbing flex-col gap-1.5 overflow-hidden rounded-xl border py-2.5 pr-2.5 pl-3.5 shadow-[0_12px_28px_rgba(17,17,17,0.18)]",
         source.kind === "idea" ? "border-[1.5px] border-dashed border-[#ffb497] bg-[#fffbf8]" : "bg-card",
       )}
     >
-      <RubricPill rubric={rubric} />
+      {source.kind === "item" ? <RubricBar rubric={rubric} /> : null}
+      <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
+        <PlatformMark platform={channel?.platform} channelName={channel?.name} size={14} />
+        <span className="truncate">{[channel?.name ?? "No channel", rubric?.name].filter(Boolean).join(" · ")}</span>
+      </span>
       <span className="line-clamp-2 text-[13px] leading-snug font-semibold">{title}</span>
       {source.kind === "item" ? <StatusTag item={source.item} compact /> : <span className="text-[11px] text-muted-foreground">AI idea</span>}
     </div>
   );
 }
 
-/** Calendar chip: rubric colour, status word, time or Late, and the title on up to 2 lines. */
+/**
+ * Calendar chip. One visual channel per attribute: platform = icon, rubric = bar + light tint,
+ * status = glyph (word in the tooltip and aria-label), time when scheduled, Late as a word.
+ */
 export function CalendarChip({ item, draggable = true }: { item: Item; draggable?: boolean }) {
-  const plan = usePlan();
-  const rubric = item.rubric_id ? plan.rubrics.get(item.rubric_id) : undefined;
+  const { plan, rubric, channel, late } = useItemMeta(item);
   const [attachDrag, drag] = useCardDrag(`item:${item.id}`, { kind: "item", item }, draggable && canDragOnCalendar(item, plan.role));
-  const late = isLate(item, plan.today);
+  const status = STATUS_STYLES[item.status];
+  const published = item.status === "published";
+  const time = item.status === "scheduled" && item.scheduled_at ? brandTimeOf(item.scheduled_at) : null;
+  const description = describe(item, rubric, channel, late);
   return (
-    <Link
-      ref={draggable ? attachDrag : undefined}
-      {...(draggable ? drag.props : {})}
-      href={`/projects/${plan.projectId}/items/${item.id}`}
-      draggable={false}
-      onClick={(e) => {
-        if (plan.consumeClick()) e.preventDefault();
-      }}
-      aria-label={`${item.title}, ${STATUS_STYLES[item.status].label}${late ? ", late" : ""}`}
-      className={cn(
-        "flex touch-manipulation flex-col gap-0.5 rounded-md px-1.5 py-1 text-[11.5px] leading-tight outline-none transition hover:brightness-[0.97] focus-visible:ring-2 focus-visible:ring-ring",
-        rubric ? RUBRIC_COLOR_STYLES[rubric.color].className : "bg-muted",
-        drag.isDragging && "opacity-40",
-      )}
-    >
-      <span className="flex items-center gap-1 text-[10.5px] font-medium opacity-90">
-        <span aria-hidden="true">{STATUS_STYLES[item.status].symbol}</span>
-        <span>{STATUS_STYLES[item.status].label}</span>
-        {item.status === "scheduled" && item.scheduled_at ? <span className="ml-auto tabular-nums">{brandTimeOf(item.scheduled_at)}</span> : null}
-        {late ? (
-          <span className="ml-auto inline-flex items-center gap-1 font-semibold text-brand-ink">
-            <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
-            Late
-          </span>
-        ) : null}
-      </span>
-      <span className="line-clamp-2 font-medium text-foreground/90">{item.title}</span>
-    </Link>
+    <Tooltip disabled={plan.active !== null}>
+      <TooltipTrigger
+        ref={draggable ? attachDrag : undefined}
+        render={
+          <Link
+            {...(draggable ? drag.props : {})}
+            href={`/projects/${plan.projectId}/items/${item.id}`}
+            draggable={false}
+            onClick={(e) => {
+              if (plan.consumeClick()) e.preventDefault();
+            }}
+            aria-label={`${item.title}, ${description}`}
+            className={cn(
+              "relative flex touch-manipulation flex-col gap-0.5 overflow-hidden rounded-md border py-1 pr-1.5 pl-2.5 leading-tight outline-none transition hover:border-foreground/25 focus-visible:ring-2 focus-visible:ring-ring",
+              (published || !rubric) && "bg-card",
+              drag.isDragging && "opacity-40",
+            )}
+            style={rubric && !published ? { backgroundColor: `color-mix(in oklab, ${RUBRIC_COLOR_STYLES[rubric.color].swatch} 60%, white)` } : undefined}
+          />
+        }
+      >
+        <RubricBar rubric={rubric} />
+        <span className="flex min-w-0 items-center gap-1 text-[11px] text-foreground/75">
+          <PlatformMark platform={channel?.platform} channelName={channel?.name} size={12} />
+          {time ? <span className="font-medium tabular-nums">{time}</span> : null}
+          {late ? (
+            <span className="ml-auto inline-flex items-center gap-1 font-semibold text-brand-ink">
+              <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
+              Late
+            </span>
+          ) : (
+            <span aria-hidden="true" className="ml-auto text-[12px] leading-none">
+              {status.symbol}
+            </span>
+          )}
+        </span>
+        <span className={cn("line-clamp-2 text-[12px] font-medium", published ? "text-foreground/70" : "text-foreground")}>{item.title}</span>
+      </TooltipTrigger>
+      <TooltipContent side="top" className="flex-col items-start gap-0.5">
+        <span className="font-medium">{item.title}</span>
+        <span className="opacity-75">
+          {status.symbol} {description}
+        </span>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -235,6 +292,8 @@ function IdeaButtons({ idea, size }: { idea: Suggestion; size: "sm" | "xs" }) {
 export function GhostCard({ idea, variant }: { idea: Suggestion; variant: "board" | "chip" }) {
   const plan = usePlan();
   const rubric = idea.rubric_id ? plan.rubrics.get(idea.rubric_id) : undefined;
+  // Ideas have no channel of their own yet: they get the rubric's channel when added.
+  const channel = rubric?.channel_id ? plan.channels.get(rubric.channel_id) : undefined;
   const [attachDrag, drag] = useCardDrag(`idea:${variant}:${idea.id}`, { kind: "idea", idea }, variant === "chip" && plan.role !== "reviewer");
   const dragKeyDown = (drag.props as { onKeyDown?: (e: React.KeyboardEvent) => void }).onKeyDown;
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -244,7 +303,7 @@ export function GhostCard({ idea, variant }: { idea: Suggestion; variant: "board
     }
     dragKeyDown?.(e);
   };
-  const label = `AI idea: ${idea.title}${idea.planned_for ? `, proposed for ${formatDay(idea.planned_for, true)}` : ""}. Enter adds it, Backspace skips it.`;
+  const label = `AI idea: ${idea.title}, ${channelLabel(channel)}${rubric ? `, ${rubric.name}` : ""}${idea.planned_for ? `, proposed for ${formatDay(idea.planned_for, true)}` : ""}. Enter adds it, Backspace skips it.`;
 
   if (variant === "chip") {
     return (
@@ -260,6 +319,7 @@ export function GhostCard({ idea, variant }: { idea: Suggestion; variant: "board
           drag.isDragging && "opacity-40",
         )}
       >
+        <PlatformMark platform={channel?.platform} channelName={channel?.name} size={12} className="mt-px" />
         <span className="line-clamp-2 flex-1 font-medium">{idea.title}</span>
         <IdeaButtons idea={idea} size="xs" />
       </div>
@@ -271,11 +331,15 @@ export function GhostCard({ idea, variant }: { idea: Suggestion; variant: "board
       role="group"
       aria-label={label}
       onKeyDown={onKeyDown}
-      className="flex flex-col gap-2 rounded-xl border-[1.5px] border-dashed border-[#ffb497] bg-[#fffbf8] p-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="flex flex-col gap-2 rounded-xl border-[1.5px] border-dashed border-[#ffb497] bg-[#fffbf8] p-3 text-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <span className="flex items-center gap-1.5">
-        <AiMark className="size-4 rounded-[5px] [&_svg]:size-2.5" />
-        <RubricPill rubric={rubric} />
+      <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
+        <AiMark className="size-4 shrink-0 rounded-[5px] [&_svg]:size-2.5" />
+        <PlatformMark platform={channel?.platform} channelName={channel?.name} size={14} />
+        <span className="truncate">
+          <span className="font-medium text-foreground/80">{channel?.name ?? "No channel"}</span>
+          {rubric ? ` · ${rubric.name}` : ""}
+        </span>
       </span>
       <span className="text-[13.5px] leading-snug font-semibold">{idea.title}</span>
       {idea.raw_input ? <span className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">{idea.raw_input}</span> : null}

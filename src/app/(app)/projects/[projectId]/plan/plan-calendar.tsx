@@ -3,10 +3,11 @@
 import { PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { RUBRIC_COLOR_STYLES } from "@/lib/constants";
+import { PlatformMark } from "@/components/app/platform-mark";
+import { PLATFORMS, STATUS_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { CalendarChip, DropReason, GhostCard, LateTag, StatusTag, dropClasses, useDropTarget, usePlan } from "./plan-cards";
-import { brandTimeOf, dayOf, formatDay, gapDays, isLate, monthBounds, type Item, type Rubric, type Suggestion } from "./plan-rules";
+import { CalendarChip, DropReason, GhostCard, LateTag, RubricBar, StatusTag, channelLabel, dropClasses, useDropTarget, usePlan } from "./plan-cards";
+import { brandTimeOf, dayOf, formatDay, gapDays, isLate, monthBounds, type Channel, type Item, type Rubric, type Suggestion } from "./plan-rules";
 import { QuickAdd } from "./quick-add";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -14,7 +15,22 @@ const MAX_CHIPS = 3;
 
 type DayEntries = { items: Item[]; ideas: Suggestion[] };
 
-function groupByDay(items: Item[], ideas: Suggestion[]) {
+/** Order within a day: scheduled posts by send time first, then by platform, then by title. */
+function sortDay(items: Item[], channels: Map<string, Channel>) {
+  const time = (i: Item) => (i.status === "scheduled" && i.scheduled_at ? brandTimeOf(i.scheduled_at) : null);
+  const platform = (i: Item) => {
+    const c = i.channel_id ? channels.get(i.channel_id) : undefined;
+    return c ? `${PLATFORMS[c.platform].label} ${c.name}` : "\uffff"; // no channel last
+  };
+  return items.sort((a, b) => {
+    const ta = time(a);
+    const tb = time(b);
+    if (ta !== tb) return ta === null ? 1 : tb === null ? -1 : ta.localeCompare(tb);
+    return platform(a).localeCompare(platform(b)) || a.title.localeCompare(b.title);
+  });
+}
+
+function groupByDay(items: Item[], ideas: Suggestion[], channels: Map<string, Channel>) {
   const byDay = new Map<string, DayEntries>();
   const entry = (iso: string) => {
     let e = byDay.get(iso);
@@ -26,6 +42,7 @@ function groupByDay(items: Item[], ideas: Suggestion[]) {
     if (day) entry(day).items.push(item);
   }
   for (const idea of ideas) if (idea.planned_for) entry(idea.planned_for).ideas.push(idea);
+  for (const e of byDay.values()) sortDay(e.items, channels);
   return byDay;
 }
 
@@ -174,10 +191,10 @@ export function PlanCalendar({
   const { days } = monthBounds(month);
   const [y, m] = month.split("-").map(Number);
   const offset = (new Date(Date.UTC(y, m - 1, 1)).getUTCDay() + 6) % 7; // Monday first
-  const byDay = groupByDay(items, ideas);
+  const byDay = groupByDay(items, ideas, plan.channels);
   const occupied = new Set(allItems.map(dayOf).filter((d): d is string => d !== null));
   const gaps = gapDays(month, plan.today, occupied, rubrics);
-  const undated = items.filter((i) => dayOf(i) === null);
+  const undated = sortDay(items.filter((i) => dayOf(i) === null), plan.channels);
 
   return (
     <>
@@ -249,16 +266,23 @@ function Agenda({ month, byDay, undated }: { month: string; byDay: Map<string, D
 function AgendaRow({ item }: { item: Item }) {
   const plan = usePlan();
   const rubric = item.rubric_id ? plan.rubrics.get(item.rubric_id) : undefined;
+  const channel = item.channel_id ? plan.channels.get(item.channel_id) : undefined;
+  const late = isLate(item, plan.today);
   return (
-    <Link href={`/projects/${plan.projectId}/items/${item.id}`} className="flex items-start gap-3 rounded-xl border bg-card p-3">
-      <span aria-hidden="true" className={cn("mt-0.5 h-9 w-1 shrink-0 rounded-full", rubric ? RUBRIC_COLOR_STYLES[rubric.color].className : "bg-muted")} />
+    <Link
+      href={`/projects/${plan.projectId}/items/${item.id}`}
+      aria-label={`${item.title}, ${channelLabel(channel)}, ${rubric?.name ?? "No rubric"}, ${STATUS_STYLES[item.status].label}${late ? ", late" : ""}`}
+      className="relative flex items-start gap-2.5 overflow-hidden rounded-xl border bg-card py-3 pr-3 pl-4"
+    >
+      <RubricBar rubric={rubric} />
+      <PlatformMark platform={channel?.platform} channelName={channel?.name} size={16} className="mt-0.5" />
       <span className="flex min-w-0 flex-1 flex-col gap-1">
         <span className="text-sm leading-snug font-semibold">{item.title}</span>
-        <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <StatusTag item={item} compact />
           {item.status === "scheduled" && item.scheduled_at ? <span className="tabular-nums">{brandTimeOf(item.scheduled_at)}</span> : null}
-          {isLate(item, plan.today) ? <LateTag item={item} /> : null}
-          {rubric ? <span className="truncate">{rubric.name}</span> : null}
+          {late ? <LateTag item={item} /> : null}
+          <span className="min-w-0 truncate">{[channel?.name ?? "No channel", rubric?.name].filter(Boolean).join(" · ")}</span>
         </span>
       </span>
     </Link>

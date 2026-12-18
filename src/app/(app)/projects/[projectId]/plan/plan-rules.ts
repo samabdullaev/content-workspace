@@ -11,7 +11,7 @@ export type Item = Pick<
   "id" | "title" | "status" | "planned_for" | "rubric_id" | "channel_id" | "raw_input" | "scheduled_at"
 > & { draft_options: { chosen: boolean }[] };
 export type Suggestion = Pick<Tables["content_items"]["Row"], "id" | "title" | "raw_input" | "planned_for" | "rubric_id">;
-export type Rubric = Pick<Tables["rubrics"]["Row"], "id" | "name" | "color" | "per_month" | "active">;
+export type Rubric = Pick<Tables["rubrics"]["Row"], "id" | "name" | "color" | "per_month" | "active" | "channel_id">;
 export type Channel = Pick<Tables["channels"]["Row"], "id" | "name" | "platform">;
 
 /** Statuses a person can move a post between freely. Scheduled and Published have their own flows. */
@@ -28,6 +28,9 @@ export const BOARD_COLUMNS: { status: Status; hint: string; empty: string }[] = 
 ];
 
 export type View = "calendar" | "board";
+
+/** Channel filter value for posts that have no channel yet (channel_id null). */
+export const NO_CHANNEL = "none";
 
 export function isMovable(status: Status): status is (typeof MOVABLE_STATUSES)[number] {
   return (MOVABLE_STATUSES as readonly Status[]).includes(status);

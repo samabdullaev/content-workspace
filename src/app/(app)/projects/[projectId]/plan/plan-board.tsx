@@ -1,58 +1,114 @@
 "use client";
 
-import { ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { STATUS_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { BoardCard, DropReason, GhostCard, dropClasses, useDropTarget } from "./plan-cards";
-import { BOARD_COLUMNS, type Item, type Status, type Suggestion } from "./plan-rules";
+import { BoardCard, DropReason, GhostCard, dropClasses, useDropTarget, usePlan } from "./plan-cards";
+import { BOARD_COLUMNS, type Item, type Rubric, type Status, type Suggestion } from "./plan-rules";
+import { QuickAdd } from "./quick-add";
 
-function Column({ status, hint, empty, items, ideas }: { status: Status; hint: string; empty: string; items: Item[]; ideas: Suggestion[] }) {
+/** One tinted lane per status: the header, count and cards live inside the same panel. */
+function Column({
+  status,
+  hint,
+  empty,
+  items,
+  ideas,
+  rubrics,
+  defaultRubric,
+}: {
+  status: Status;
+  hint: string;
+  empty: string;
+  items: Item[];
+  ideas: Suggestion[];
+  rubrics: Rubric[];
+  defaultRubric?: string;
+}) {
+  const plan = usePlan();
   const style = STATUS_STYLES[status];
   const [attachDrop, target] = useDropTarget(`col:${status}`);
   return (
     <section
-      aria-label={`${style.label}, ${items.length} posts`}
-      className="flex w-[78vw] max-w-72 shrink-0 snap-start flex-col gap-2.5 sm:w-64 lg:w-auto lg:max-w-none lg:shrink"
+      ref={attachDrop}
+      aria-label={`${style.label}: ${hint}. ${items.length} ${items.length === 1 ? "post" : "posts"}${ideas.length ? `, ${ideas.length} AI ideas` : ""}`}
+      className={cn(
+        // The status tint mixed ~55/45 with the page panel: the section's own bg is the status colour, a panel layer sits on top of it.
+        "relative isolate flex min-h-[320px] w-[78vw] max-w-72 shrink-0 snap-start flex-col gap-2 rounded-2xl p-2 transition sm:w-64 lg:w-auto lg:max-w-none lg:shrink",
+        "before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-panel/45",
+        style.className,
+        dropClasses(target),
+      )}
     >
-      <header className="flex flex-col gap-0.5 px-0.5">
-        <span className={cn("inline-flex items-center gap-1.5 self-start rounded-full px-2.5 py-1 text-xs font-medium", style.className)}>
-          <span aria-hidden="true">{style.symbol}</span> {style.label}
-          <span className="rounded-full bg-white px-1.5 text-[11px] text-foreground">{items.length}</span>
+      <header className="flex h-10 shrink-0 items-center gap-1.5 px-1.5">
+        <Tooltip>
+          <TooltipTrigger render={<h2 className="inline-flex items-center gap-1.5 text-[13px] font-semibold" />}>
+            <span aria-hidden="true">{style.symbol}</span>
+            {style.label}
+          </TooltipTrigger>
+          <TooltipContent>{hint}</TooltipContent>
+        </Tooltip>
+        <span aria-hidden="true" className="ml-auto text-xs text-muted-foreground tabular-nums">
+          {items.length}
         </span>
-        <span className="text-xs text-muted-foreground">{hint}</span>
+        {status === "idea" && plan.role !== "reviewer" ? (
+          <QuickAdd
+            projectId={plan.projectId}
+            rubrics={rubrics}
+            defaultRubric={defaultRubric}
+            align="start"
+            trigger={
+              <button
+                type="button"
+                aria-label="New idea"
+                className="flex size-7 cursor-pointer items-center justify-center rounded-md text-foreground/70 transition hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+              >
+                <PlusIcon className="size-4" />
+              </button>
+            }
+          />
+        ) : null}
       </header>
-      <div
-        ref={attachDrop}
-        className={cn("flex min-h-40 flex-1 flex-col gap-2.5 rounded-xl p-1 transition", dropClasses(target))}
-      >
-        {target.dragging && target.reason ? (
-          <span className="self-center">
-            <DropReason target={target} />
-          </span>
-        ) : null}
-        {ideas.length > 0 ? (
-          <div className="flex flex-col gap-2">
-            <span className="px-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Proposed · {ideas.length}</span>
-            {ideas.map((idea) => (
-              <GhostCard key={idea.id} idea={idea} variant="board" />
-            ))}
-          </div>
-        ) : null}
-        {items.map((item) => (
-          <BoardCard key={item.id} item={item} />
-        ))}
-        {items.length === 0 && ideas.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-xl border-[1.5px] border-dashed p-4 text-center text-xs text-muted-foreground">
-            {empty}
-          </div>
-        ) : null}
-      </div>
+      {target.dragging && target.reason ? (
+        <span className="self-center">
+          <DropReason target={target} />
+        </span>
+      ) : null}
+      {ideas.length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <span className="px-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Proposed · {ideas.length}</span>
+          {ideas.map((idea) => (
+            <GhostCard key={idea.id} idea={idea} variant="board" />
+          ))}
+        </div>
+      ) : null}
+      {items.map((item) => (
+        <BoardCard key={item.id} item={item} />
+      ))}
+      {items.length === 0 && ideas.length === 0 ? (
+        <div className="flex h-[72px] shrink-0 items-center justify-center rounded-xl border-[1.5px] border-dashed border-current/20 px-3 text-center text-xs text-muted-foreground">
+          {empty}
+        </div>
+      ) : null}
     </section>
   );
 }
 
-export function PlanBoard({ items, ideas, statusFilter }: { items: Item[]; ideas: Suggestion[]; statusFilter: Status[] }) {
+export function PlanBoard({
+  items,
+  ideas,
+  statusFilter,
+  rubrics,
+  defaultRubric,
+}: {
+  items: Item[];
+  ideas: Suggestion[];
+  statusFilter: Status[];
+  rubrics: Rubric[];
+  defaultRubric?: string;
+}) {
   const [showPublished, setShowPublished] = useState(false);
   const columns = statusFilter.length ? BOARD_COLUMNS.filter((c) => statusFilter.includes(c.status)) : BOARD_COLUMNS;
   const published = items.filter((i) => i.status === "published");
@@ -62,7 +118,7 @@ export function PlanBoard({ items, ideas, statusFilter }: { items: Item[]; ideas
       {columns.length > 0 ? (
         <div
           className={cn(
-            "-mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-2 lg:grid lg:overflow-visible",
+            "-mx-1 flex snap-x gap-2.5 overflow-x-auto px-1 pb-2 lg:grid lg:overflow-visible",
             columns.length === 5 ? "lg:grid-cols-5" : columns.length === 4 ? "lg:grid-cols-4" : columns.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-2",
           )}
         >
@@ -74,6 +130,8 @@ export function PlanBoard({ items, ideas, statusFilter }: { items: Item[]; ideas
               empty={c.empty}
               items={items.filter((i) => i.status === c.status)}
               ideas={c.status === "idea" ? ideas : []}
+              rubrics={rubrics}
+              defaultRubric={defaultRubric}
             />
           ))}
         </div>
