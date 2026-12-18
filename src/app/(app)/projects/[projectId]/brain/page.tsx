@@ -13,9 +13,9 @@ async function Brain({ params }: Pick<PageProps<"/projects/[projectId]/brain">, 
     supabase.from("brand_profiles").select("*").eq("project_id", projectId).single(),
     supabase
       .from("brand_rules")
-      .select("id, kind, text, source")
+      .select("id, kind, text, source, status, evidence")
       .eq("project_id", projectId)
-      .eq("status", "active")
+      .in("status", ["active", "proposed"])
       .order("created_at", { ascending: true }),
   ]);
   if (profileRes.error) throw new Error(profileRes.error.message);

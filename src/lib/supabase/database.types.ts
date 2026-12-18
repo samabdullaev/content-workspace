@@ -75,14 +75,14 @@ isOneToOne: true
                   ]
                 },"brand_rules": {
                   Row: {
-                    "created_at": string,"id": string,"kind": Database["public"]['Enums']["rule_kind"],"project_id": string,"source": Database["public"]['Enums']["rule_source"],"status": Database["public"]['Enums']["rule_status"],"text": string
+                    "created_at": string,"evidence": string | null,"id": string,"kind": Database["public"]['Enums']["rule_kind"],"project_id": string,"source": Database["public"]['Enums']["rule_source"],"status": Database["public"]['Enums']["rule_status"],"text": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["rule_kind"],"project_id": string,"source"?: Database["public"]['Enums']["rule_source"],"status"?: Database["public"]['Enums']["rule_status"],"text": string
+                    "created_at"?: string,"evidence"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["rule_kind"],"project_id": string,"source"?: Database["public"]['Enums']["rule_source"],"status"?: Database["public"]['Enums']["rule_status"],"text": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"kind"?: Database["public"]['Enums']["rule_kind"],"project_id"?: string,"source"?: Database["public"]['Enums']["rule_source"],"status"?: Database["public"]['Enums']["rule_status"],"text"?: string
+                    "created_at"?: string,"evidence"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["rule_kind"],"project_id"?: string,"source"?: Database["public"]['Enums']["rule_source"],"status"?: Database["public"]['Enums']["rule_status"],"text"?: string
                   }
                   Relationships: [
                     {
@@ -315,6 +315,9 @@ isOneToOne: false
                            },
 "signup_count":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"trigger_publish_cron":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            }
           }
           Enums: {

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/server";
+import { itemReason } from "@/lib/item-reason";
 import { cn } from "@/lib/utils";
 
 function greeting(hour: number) {
@@ -44,7 +45,7 @@ async function Home({ params }: Pick<PageProps<"/projects/[projectId]/home">, "p
     supabase.from("channels").select("id, external_id, platform").eq("project_id", projectId),
     supabase
       .from("content_items")
-      .select("id, title, status, planned_for, rubric_id, published_at")
+      .select("id, title, status, planned_for, rubric_id, published_at, raw_input, scheduled_at, draft_options(chosen)")
       .eq("project_id", projectId)
       .eq("is_suggestion", false)
       .is("parent_id", null)
@@ -82,6 +83,17 @@ async function Home({ params }: Pick<PageProps<"/projects/[projectId]/home">, "p
   const doneCount = steps.filter((s) => s.done).length;
   const nextStep = steps.find((s) => !s.done);
   const firstName = profile.data!.full_name?.split(" ")[0] ?? "there";
+  const weekEnd = new Date(Date.parse(`${today}T00:00:00Z`) + 6 * 86_400_000).toISOString().slice(0, 10);
+  const thisWeek = all.filter((i) => i.planned_for && i.planned_for >= today && i.planned_for <= weekEnd && i.status !== "published").length;
+  const nextEvent = campaigns.data![0];
+  const daysToEvent = nextEvent ? Math.round((Date.parse(nextEvent.starts_at.slice(0, 10)) - Date.parse(today)) / 86_400_000) : null;
+  const glance = [
+    `${thisWeek} post${thisWeek === 1 ? "" : "s"} due this week`,
+    waiting.length ? `${waiting.length} waiting for you` : "nothing waiting for you",
+    nextEvent && daysToEvent !== null ? (daysToEvent === 0 ? `${nextEvent.name} is today` : `next event in ${daysToEvent} day${daysToEvent === 1 ? "" : "s"}`) : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
   return (
     <>
@@ -89,7 +101,7 @@ async function Home({ params }: Pick<PageProps<"/projects/[projectId]/home">, "p
         <h1 className="font-heading text-2xl font-semibold tracking-tight">
           {greeting((new Date().getUTCHours() + 5) % 24)}, {firstName}
         </h1>
-        <p className="mt-1 text-muted-foreground">Here&apos;s where your content stands today.</p>
+        <p className="mt-1 text-muted-foreground">{glance}</p>
       </div>
 
       {nextStep ? (
@@ -145,7 +157,10 @@ async function Home({ params }: Pick<PageProps<"/projects/[projectId]/home">, "p
                           {rubric.name}
                         </span>
                       ) : null}
-                      <span className="min-w-0 flex-1 truncate text-sm font-medium">{item.title}</span>
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="truncate text-sm font-medium">{item.title}</span>
+                        <span className="text-xs text-muted-foreground">{itemReason(item)}</span>
+                      </span>
                       <span className={cn("rounded-full px-2 py-0.5 text-xs", status.className)}>
                         {status.symbol} {status.label}
                       </span>

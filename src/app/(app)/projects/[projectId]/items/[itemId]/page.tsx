@@ -19,7 +19,7 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
 
   const [options, rules, rubric, channel] = await Promise.all([
     supabase.from("draft_options").select("id, label, body, chosen").eq("item_id", itemId).order("created_at"),
-    supabase.from("brand_rules").select("id, kind, text").eq("project_id", projectId).eq("status", "proposed").order("created_at"),
+    supabase.from("brand_rules").select("id, kind, text, evidence").eq("project_id", projectId).eq("status", "proposed").order("created_at"),
     item.rubric_id ? supabase.from("rubrics").select("name, color").eq("id", item.rubric_id).single() : Promise.resolve({ data: null, error: null }),
     item.channel_id ? supabase.from("channels").select("name, handle, platform, external_id").eq("id", item.channel_id).single() : Promise.resolve({ data: null, error: null }),
   ]);

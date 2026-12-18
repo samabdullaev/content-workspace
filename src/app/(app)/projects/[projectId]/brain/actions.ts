@@ -165,3 +165,15 @@ export async function deleteRule(projectId: string, ruleId: string): Promise<voi
   if (error) throw new Error(error.message);
   revalidatePath(brainPath(projectId));
 }
+
+export async function resolveRule(projectId: string, ruleId: string, accept: boolean): Promise<void> {
+  const { supabase } = await requireUser();
+  const { error } = await supabase
+    .from("brand_rules")
+    .update({ status: accept ? "active" : "dismissed" })
+    .eq("id", ruleId)
+    .eq("project_id", projectId)
+    .eq("status", "proposed");
+  if (error) throw new Error(error.message);
+  revalidatePath(brainPath(projectId));
+}

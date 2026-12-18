@@ -19,7 +19,7 @@ export type EditorItem = Pick<
   "id" | "title" | "raw_input" | "body" | "language" | "status" | "planned_for" | "scheduled_at" | "check_text" | "check_media" | "check_design"
 >;
 type Option = Pick<Tables["draft_options"]["Row"], "id" | "label" | "body" | "chosen">;
-type Rule = Pick<Tables["brand_rules"]["Row"], "id" | "kind" | "text">;
+type Rule = Pick<Tables["brand_rules"]["Row"], "id" | "kind" | "text" | "evidence">;
 type Rubric = Pick<Tables["rubrics"]["Row"], "name" | "color"> | null;
 type Channel = Pick<Tables["channels"]["Row"], "name" | "handle" | "platform" | "external_id"> | null;
 
@@ -178,6 +178,7 @@ export function ItemEditor({
                     </span>
                     <b>{rule.text}</b>
                   </div>
+                  {rule.evidence ? <div className="mt-1 text-xs text-muted-foreground">Because you changed: {rule.evidence}</div> : null}
                 </div>
                 <Button variant="outline" size="sm" disabled={busy} onClick={() => run("rule", () => resolveRule(projectId, item.id, rule.id, false))}>
                   Dismiss

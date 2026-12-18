@@ -8,11 +8,14 @@ import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { PLATFORMS, RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
 import type { Database } from "@/lib/supabase/database.types";
+import { itemReason } from "@/lib/item-reason";
 import { cn } from "@/lib/utils";
 import { acceptSuggestions, createItem, discardSuggestions, proposeMonth } from "./actions";
 
 type Tables = Database["public"]["Tables"];
-type Item = Pick<Tables["content_items"]["Row"], "id" | "title" | "status" | "planned_for" | "rubric_id" | "channel_id">;
+type Item = Pick<Tables["content_items"]["Row"], "id" | "title" | "status" | "planned_for" | "rubric_id" | "channel_id" | "raw_input" | "scheduled_at"> & {
+  draft_options: { chosen: boolean }[];
+};
 type Suggestion = Pick<Tables["content_items"]["Row"], "id" | "title" | "raw_input" | "planned_for" | "rubric_id">;
 type Rubric = Pick<Tables["rubrics"]["Row"], "id" | "name" | "color">;
 type Channel = Pick<Tables["channels"]["Row"], "id" | "name" | "platform">;
@@ -41,6 +44,7 @@ function ItemCard({ projectId, item, rubric, channel }: { projectId: string; ite
     >
       <RubricPill rubric={rubric} />
       <span className="text-[13.5px] leading-snug font-semibold">{item.title}</span>
+      <span className="text-xs text-muted-foreground">{itemReason(item)}</span>
       <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         {item.planned_for ? <span className="rounded-md border px-1.5 py-0.5">{formatDay(item.planned_for)}</span> : <span>No date</span>}
         {channel ? <span>{PLATFORMS[channel.platform].label}</span> : null}

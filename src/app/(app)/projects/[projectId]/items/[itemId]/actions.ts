@@ -191,7 +191,8 @@ ${text}
         result.rules.slice(0, 3).map((r) => ({
           project_id: projectId,
           kind: r.kind,
-          text: `${r.text}`.slice(0, 500),
+          text: r.text.slice(0, 500),
+          evidence: r.evidence.slice(0, 600),
           source: "edit" as const,
           status: "proposed" as const,
         })),
