@@ -55,7 +55,7 @@ async function ProjectList() {
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       {projects.map((project) => (
-        <Link key={project.id} href={`/projects/${project.id}/plan`}>
+        <Link key={project.id} href={`/projects/${project.id}/home`}>
           <Card className="transition-colors hover:bg-muted/50">
             <CardHeader>
               <CardTitle>{project.name}</CardTitle>

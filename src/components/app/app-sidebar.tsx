@@ -27,6 +27,7 @@ import { PROJECT_TYPE_LABELS } from "@/lib/constants";
 import type { ProjectShell } from "@/lib/data/projects";
 
 const ICONS = {
+  home: <path d="M3 11 12 3l9 8M5 9.5V20h5v-6h4v6h5V9.5" />,
   plan: <path d="M3 10h18M8 2v4M16 2v4M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />,
   campaigns: <path d="M4 22V4a1 1 0 0 1 1-1h12l-2 4 2 4H5" />,
   brain: <path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm-4 9h8m-4-4v8" />,
@@ -47,6 +48,7 @@ const GROUPS: { label: string; items: { segment: string; label: string; icon: ke
   {
     label: "Workspace",
     items: [
+      { segment: "home", label: "Home", icon: "home" },
       { segment: "plan", label: "Plan", icon: "plan" },
       { segment: "campaigns", label: "Campaigns", icon: "campaigns" },
     ],
@@ -91,7 +93,7 @@ export function AppSidebar({ project, projects, user }: ProjectShell) {
             <DropdownMenuGroup>
               <DropdownMenuLabel>Your brands</DropdownMenuLabel>
               {projects.map((p) => (
-                <DropdownMenuItem key={p.id} render={<Link href={`/projects/${p.id}/plan`} />}>
+                <DropdownMenuItem key={p.id} render={<Link href={`/projects/${p.id}/home`} />}>
                   <span className="flex size-6 items-center justify-center rounded-md bg-muted text-xs font-semibold">{initial(p.name)}</span>
                   <span className="truncate">{p.name}</span>
                   {p.id === project.id ? <span className="ml-auto text-xs text-muted-foreground">Current</span> : null}

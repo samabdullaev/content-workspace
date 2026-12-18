@@ -4,8 +4,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   async redirects() {
-    // A project's home is its plan.
-    return [{ source: "/projects/:projectId", destination: "/projects/:projectId/plan", permanent: false }];
+    // A project opens on its home dashboard.
+    return [{ source: "/projects/:projectId", destination: "/projects/:projectId/home", permanent: false }];
   },
   partialPrefetching: true,
   turbopack: {
