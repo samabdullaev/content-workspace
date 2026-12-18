@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import { PlanView } from "./plan-view";
 
@@ -16,7 +17,8 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
   const [{ projectId }, search] = await Promise.all([params, searchParams]);
   const supabase = await createClient();
   const requested = typeof search.month === "string" && /^\d{4}-\d{2}$/.test(search.month) ? search.month : null;
-  const month = requested ?? new Date().toISOString().slice(0, 7);
+  const today = brandToday();
+  const month = requested ?? today.slice(0, 7);
   const [y, m] = month.split("-").map(Number);
   const end = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
 
@@ -60,7 +62,7 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
           </>
         }
       />
-      <PlanView projectId={projectId} month={month} items={items.data!} suggestions={suggestions.data!} rubrics={rubrics.data!} channels={channels.data!} />
+      <PlanView projectId={projectId} month={month} today={today} items={items.data!} suggestions={suggestions.data!} rubrics={rubrics.data!} channels={channels.data!} />
     </>
   );
 }

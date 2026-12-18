@@ -4,6 +4,7 @@ import { PageBody } from "@/components/app/page-header";
 import { AiMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { brandNow } from "@/lib/dates";
 import { itemReason } from "@/lib/item-reason";
 import { RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
 import { createClient } from "@/lib/supabase/server";
@@ -11,11 +12,6 @@ import { cn } from "@/lib/utils";
 import { ApproveButton } from "./approve-button";
 
 const DAY_MS = 86_400_000;
-
-// Tashkent time for now; a per-brand timezone setting comes later.
-function localNow() {
-  return new Date(Date.now() + 5 * 3_600_000);
-}
 
 function uzGreeting(hour: number) {
   if (hour < 5) return "Xayrli tun";
@@ -66,7 +62,7 @@ async function Home({ params }: Pick<PageProps<"/projects/[projectId]/home">, "p
   const { projectId } = await params;
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
-  const now = localNow();
+  const now = brandNow();
   const today = now.toISOString().slice(0, 10);
   const monthPrefix = today.slice(0, 7);
 

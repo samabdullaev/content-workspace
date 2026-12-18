@@ -25,6 +25,33 @@ type Channel = Pick<Tables["channels"]["Row"], "name" | "handle" | "platform" | 
 
 const OPTION_LABELS: Record<Enums["option_label"], string> = { typical: "Typical", bold: "Bold", rare: "Rare" };
 
+function CharRing({ used, max }: { used: number; max: number }) {
+  const ratio = Math.min(used / max, 1);
+  const r = 8;
+  const c = 2 * Math.PI * r;
+  const color = ratio >= 0.95 ? "#c2362b" : ratio >= 0.8 ? "#d98a00" : "#a3a09a";
+  return (
+    <span className="flex items-center gap-1.5 text-xs text-muted-foreground" title={`${used} of ${max} characters`}>
+      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+        <circle cx="10" cy="10" r={r} fill="none" stroke="#e7e5e0" strokeWidth="2.5" />
+        <circle
+          cx="10"
+          cy="10"
+          r={r}
+          fill="none"
+          stroke={color}
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={c * (1 - ratio)}
+          transform="rotate(-90 10 10)"
+        />
+      </svg>
+      {max - used}
+    </span>
+  );
+}
+
 function Checks({ body, platform }: { body: string; platform: Enums["platform"] }) {
   const max = PLATFORMS[platform].maxChars;
   const phrases = findAiPhrases(body);
@@ -306,7 +333,10 @@ export function ItemEditor({
           ))}
         </section>
         <section className="rounded-2xl border bg-card p-4">
-          <h2 className="mb-3 text-sm font-semibold">{PLATFORMS[platform].label} preview</h2>
+          <h2 className="mb-3 flex items-center justify-between text-sm font-semibold">
+            {PLATFORMS[platform].label} preview
+            <CharRing used={body.length} max={PLATFORMS[platform].maxChars} />
+          </h2>
           <div className="rounded-2xl bg-[#dce8f2] p-3">
             <div className="rounded-2xl rounded-bl-md bg-white px-3.5 py-3">
               <div className="text-[13px] font-semibold text-[#2481cc]">{channel?.name ?? "Your channel"}</div>

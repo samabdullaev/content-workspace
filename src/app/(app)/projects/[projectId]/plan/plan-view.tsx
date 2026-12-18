@@ -145,11 +145,13 @@ function NewItemForm({ projectId, rubrics }: { projectId: string; rubrics: Rubri
 function CalendarView({
   projectId,
   month,
+  today,
   items,
   rubrics,
 }: {
   projectId: string;
   month: string;
+  today: string;
   items: Item[];
   rubrics: Map<string, Rubric>;
 }) {
@@ -174,10 +176,26 @@ function CalendarView({
         ))}
         {Array.from({ length: days }, (_, i) => {
           const iso = `${month}-${String(i + 1).padStart(2, "0")}`;
+          const dayItems = byDay.get(iso) ?? [];
+          const isToday = iso === today;
           return (
-            <div key={iso} className="flex min-h-24 flex-col gap-1 rounded-xl border bg-card p-1.5">
-              <span className="px-1 text-xs text-muted-foreground">{i + 1}</span>
-              {(byDay.get(iso) ?? []).map((item) => {
+            <div
+              key={iso}
+              className={cn(
+                "flex min-h-24 flex-col gap-1 rounded-xl border p-1.5",
+                dayItems.length === 0 && iso > today ? "hatch border-dashed" : "bg-card",
+                isToday && "border-brand",
+              )}
+            >
+              <span
+                className={cn(
+                  "flex size-6 items-center justify-center rounded-full text-xs",
+                  isToday ? "bg-brand font-semibold text-white" : "text-muted-foreground",
+                )}
+              >
+                {i + 1}
+              </span>
+              {dayItems.map((item) => {
                 const rubric = item.rubric_id ? rubrics.get(item.rubric_id) : undefined;
                 return (
                   <Link
@@ -204,6 +222,7 @@ function CalendarView({
 export function PlanView({
   projectId,
   month,
+  today,
   items,
   suggestions,
   rubrics,
@@ -211,6 +230,7 @@ export function PlanView({
 }: {
   projectId: string;
   month: string;
+  today: string;
   items: Item[];
   suggestions: Suggestion[];
   rubrics: Rubric[];
@@ -288,7 +308,7 @@ export function PlanView({
           </div>
         </TabsContent>
         <TabsContent value="calendar" className="mt-4">
-          <CalendarView projectId={projectId} month={month} items={items} rubrics={rubricMap} />
+          <CalendarView projectId={projectId} month={month} today={today} items={items} rubrics={rubricMap} />
         </TabsContent>
       </Tabs>
     </div>

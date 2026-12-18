@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { PLAN_SYSTEM, planSchema } from "@/lib/ai/prompts/plan";
+import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 
 
@@ -31,7 +32,7 @@ export async function proposeMonth(projectId: string, month: string): Promise<{ 
     const [y, m] = month.split("-").map(Number);
     const monthStart = `${month}-01`;
     const monthEnd = new Date(Date.UTC(y, m, 0)).toISOString().slice(0, 10);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = brandToday();
     const from = today > monthStart ? today : monthStart;
     if (from > monthEnd) return { error: "This month is already over." };
 
