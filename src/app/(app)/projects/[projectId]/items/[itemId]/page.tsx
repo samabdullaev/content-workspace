@@ -11,7 +11,7 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
   const { data: item, error } = await supabase
     .from("content_items")
     .select(
-      "id, title, raw_input, body, language, status, planned_for, scheduled_at, published_at, external_post_id, publish_error, check_text, check_media, check_design, rubric_id, channel_id, created_at, updated_at",
+      "id, title, raw_input, body, language, status, planned_for, scheduled_at, published_at, external_post_id, publish_error, check_text, check_media, check_design, rubric_id, channel_id, parent_id, platform_fields, created_at, updated_at",
     )
     .eq("id", itemId)
     .eq("project_id", projectId)
@@ -19,7 +19,10 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
   if (error) throw new Error(error.message);
   if (!item) notFound();
 
-  const [options, rules, rubric, channel] = await Promise.all([
+  const { data: claims } = await supabase.auth.getClaims();
+  // Versions: an original and its per-channel children. A child's family is its parent's.
+  const familyRoot = item.parent_id ?? item.id;
+  const [options, rules, rubric, channel, family, parent, brandChannels, membership] = await Promise.all([
     supabase.from("draft_options").select("id, label, body, chosen").eq("item_id", itemId).order("created_at"),
     // Only the rules learned from this post's edit, waiting for an answer.
     supabase
@@ -31,8 +34,19 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
       .order("created_at"),
     item.rubric_id ? supabase.from("rubrics").select("name, color").eq("id", item.rubric_id).single() : Promise.resolve({ data: null, error: null }),
     item.channel_id ? supabase.from("channels").select("name, handle, platform, external_id").eq("id", item.channel_id).single() : Promise.resolve({ data: null, error: null }),
+    supabase
+      .from("content_items")
+      .select("id, channel_id, status")
+      .eq("project_id", projectId)
+      .eq("parent_id", familyRoot)
+      .order("created_at"),
+    item.parent_id
+      ? supabase.from("content_items").select("id, title, channel_id, status").eq("id", item.parent_id).eq("project_id", projectId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    supabase.from("channels").select("id, platform, name, language").eq("project_id", projectId).order("created_at"),
+    supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", claims?.claims.sub ?? "").maybeSingle(),
   ]);
-  for (const res of [options, rules, rubric, channel]) if (res.error) throw new Error(res.error.message);
+  for (const res of [options, rules, rubric, channel, family, parent, brandChannels, membership]) if (res.error) throw new Error(res.error.message);
 
   const order = { typical: 0, bold: 1, rare: 2 };
   return (
@@ -44,6 +58,13 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
       proposedRules={rules.data!}
       rubric={rubric.data}
       channel={channel.data}
+      versions={{
+        parent: parent.data ? { id: parent.data.id, title: parent.data.title } : null,
+        original: parent.data ?? { id: item.id, channel_id: item.channel_id, status: item.status },
+        children: family.data!,
+      }}
+      brandChannels={brandChannels.data!}
+      canEdit={membership.data?.role === "owner" || membership.data?.role === "editor"}
     />
   );
 }

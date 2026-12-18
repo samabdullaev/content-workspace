@@ -28,6 +28,7 @@ const channelSchema = z.object({
   handle: z.string().trim().max(120),
   language: z.enum(E.content_language),
   role: z.string().trim().max(200),
+  instructions: z.string().trim().max(1000, "Keep “How to write here” under 1000 characters.").optional(),
 });
 
 const editSchema = channelSchema.omit({ platform: true });
@@ -72,6 +73,7 @@ export async function addChannel(projectId: string, _: AddChannelState, formData
       ...parsed.data,
       handle: parsed.data.handle || null,
       role: parsed.data.role || null,
+      instructions: parsed.data.instructions || null,
     })
     .select("id, platform")
     .single();
@@ -96,10 +98,15 @@ export async function updateChannel(projectId: string, channelId: string, _: Act
     .single();
   if (readError) return { error: "Channel not found." };
 
-  const { name, language, role, handle } = parsed.data;
+  const { name, language, role, handle, instructions } = parsed.data;
   const { data, error } = await supabase
     .from("channels")
-    .update({ name, language, role: role || null, ...(channel.external_id ? {} : { handle: handle || null }) })
+    .update({
+      name,
+      language,
+      role: role || null,
+      ...(instructions === undefined ? {} : { instructions: instructions || null }),
+      ...(channel.external_id ? {} : { handle: handle || null }) })
     .eq("id", channelId)
     .eq("project_id", projectId)
     .select("id");

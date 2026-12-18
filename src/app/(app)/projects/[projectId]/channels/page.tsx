@@ -12,7 +12,7 @@ async function Channels({ params }: Pick<PageProps<"/projects/[projectId]/channe
   const [channels, brand, scheduled, membership] = await Promise.all([
     supabase
       .from("channels")
-      .select("id, platform, name, handle, language, role, external_id")
+      .select("id, platform, name, handle, language, role, instructions, external_id")
       .eq("project_id", projectId)
       .order("created_at", { ascending: true }),
     supabase.from("brand_profiles").select("languages").eq("project_id", projectId).maybeSingle(),

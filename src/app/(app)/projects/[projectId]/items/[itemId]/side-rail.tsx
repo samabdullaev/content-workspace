@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import { findSlots, locateAiPhrases, type Slot } from "@/lib/ai/style";
 import { LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
+import { checkPlatform, type CheckRow, type Platform } from "@/lib/platform-specs";
 import { cn } from "@/lib/utils";
 import { updateItem } from "./actions";
 import { formatBrandDateTime, type Channel, type EditorItem } from "./editor-utils";
@@ -25,44 +26,69 @@ function Chip({ slot, tone, onClick }: { slot: Slot; tone: "warn" | "ai"; onClic
   );
 }
 
-function Row({ label, ok, value, children }: { label: string; ok: boolean; value?: string; children?: React.ReactNode }) {
+const ROW_TONE = {
+  ok: { className: "text-[#18794e]", mark: "✓" },
+  warn: { className: "text-[#b23d0c]", mark: "!" },
+  info: { className: "text-[#1f57b8]", mark: "i" },
+} as const;
+
+function Row({
+  label,
+  ok,
+  status,
+  value,
+  hint,
+  children,
+}: {
+  label: string;
+  ok?: boolean;
+  status?: CheckRow["status"];
+  value?: string;
+  hint?: string;
+  children?: React.ReactNode;
+}) {
+  const tone = ROW_TONE[status ?? (ok ? "ok" : "warn")];
   return (
     <li className="flex flex-col gap-1.5 py-2">
       <div className="flex items-center justify-between gap-3">
         <span className="text-muted-foreground">{label}</span>
-        <span className={cn("text-right font-medium", ok ? "text-[#18794e]" : "text-[#b23d0c]")}>
-          {value} {ok ? "✓" : "!"}
+        <span className={cn("text-right font-medium", tone.className)}>
+          {value} {tone.mark}
         </span>
       </div>
+      {hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
       {children ? <div className="flex flex-wrap gap-1">{children}</div> : null}
     </li>
   );
 }
 
-/** Deterministic checks. Every problem is a button that selects it in the editor. */
+/** Deterministic checks. Every problem is a button that selects it in the editor. Platform rows come from the spec. */
 export function Checks({
   title,
   body,
   platform,
+  platformFields,
   onSelect,
 }: {
   title: string;
   body: string;
-  platform: keyof typeof PLATFORMS;
+  platform: Platform;
+  platformFields?: unknown;
   onSelect: (field: Field, slot: Slot) => void;
 }) {
-  const max = PLATFORMS[platform].maxChars;
+  const platformRows = checkPlatform(platform, body, platformFields);
   const empty = !body.trim();
   const slots = findSlots(body);
   const titleSlots = findSlots(title);
   const phrases = locateAiPhrases(body);
   return (
     <ul className="flex flex-col divide-y text-sm">
-      {empty ? (
-        <Row label="Post" ok={false} value="Empty" />
-      ) : (
-        <Row label="Length" ok={body.length <= max} value={`${body.length} / ${max}`} />
-      )}
+      {empty ? <Row label="Post" ok={false} value="Empty" /> : null}
+      {platformRows
+        .filter((row) => !(empty && row.id === "length"))
+        .map((row) => (
+          <Row key={row.id} label={row.label} status={row.status} value={row.value} hint={row.hint} />
+        ))}
       <Row label="Slots to fill" ok={slots.length === 0 && !empty} value={empty ? "—" : slots.length ? String(slots.length) : "None"}>
         {slots.map((slot) => (
           <Chip key={`b${slot.index}`} slot={slot} tone="warn" onClick={() => onSelect("body", slot)} />

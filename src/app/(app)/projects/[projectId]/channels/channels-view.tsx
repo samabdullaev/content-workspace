@@ -24,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
 import type { Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
@@ -33,7 +34,7 @@ import { RoleField } from "./role-field";
 import { TelegramWizard, type WizardTarget } from "./telegram-wizard";
 
 type Enums = Database["public"]["Enums"];
-type Channel = Pick<Database["public"]["Tables"]["channels"]["Row"], "id" | "platform" | "name" | "handle" | "language" | "role" | "external_id">;
+type Channel = Pick<Database["public"]["Tables"]["channels"]["Row"], "id" | "platform" | "name" | "handle" | "language" | "role" | "instructions" | "external_id">;
 type SheetState = { mode: "closed" } | { mode: "add"; platform: Enums["platform"] } | { mode: "edit"; channel: Channel };
 
 const LANGUAGE_CHIPS: Record<Enums["content_language"], string> = { en: "EN", uz: "UZ", uz_cyrl: "ЎЗ", ru: "RU" };
@@ -97,6 +98,15 @@ function ChannelCard({
             <p className="truncate text-sm" title={channel.role}>
               {channel.role}
             </p>
+          ) : null}
+          {channel.instructions ? (
+            <p className="truncate text-xs text-muted-foreground" title={channel.instructions}>
+              <span className="font-medium text-foreground/80">How to write here:</span> {channel.instructions.replace(/\s+/g, " ")}
+            </p>
+          ) : canEdit ? (
+            <button type="button" onClick={onEdit} className="w-fit cursor-pointer text-left text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+              + Add “How to write here”
+            </button>
           ) : null}
         </div>
       </div>
@@ -182,6 +192,7 @@ function ChannelForm({
     : addChannel.bind(null, projectId);
   const [state, formAction, pending] = useActionState<AddChannelState, FormData>(action, {});
   const [role, setRole] = useState(editing?.role ?? "");
+  const [instructions, setInstructions] = useState(editing?.instructions ?? "");
   useEffect(() => {
     if (state.ok) {
       toast.success(editing ? "Channel saved" : "Channel added");
@@ -214,6 +225,24 @@ function ChannelForm({
           />
         </Field>
         <RoleField id="ch-role" name="role" value={role} onChange={setRole} />
+        <Field
+          label="How to write here"
+          htmlFor="ch-instructions"
+          hint="Used every time Postbrain writes or adapts a post for this channel."
+        >
+          <Textarea
+            id="ch-instructions"
+            name="instructions"
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+            maxLength={1000}
+            placeholder={platform === "linkedin" ? "e.g. English, lessons learned, tag the speakers, end with a question" : "e.g. Uzbek, warm, photo + 3 takeaways, link to the community chat"}
+            className="min-h-24"
+          />
+          <span className={cn("self-end font-mono text-xs", instructions.length > 900 ? "text-[#b23d0c]" : "text-muted-foreground")}>
+            {instructions.length} / 1000
+          </span>
+        </Field>
         <FormError message={state.error} />
       </SheetBody>
       <SheetActions>

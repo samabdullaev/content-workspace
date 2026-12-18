@@ -10,6 +10,7 @@ export type EditorItem = Pick<
   | "title"
   | "raw_input"
   | "body"
+  | "channel_id"
   | "language"
   | "status"
   | "planned_for"
@@ -20,6 +21,8 @@ export type EditorItem = Pick<
   | "check_text"
   | "check_media"
   | "check_design"
+  | "parent_id"
+  | "platform_fields"
   | "created_at"
   | "updated_at"
 >;
@@ -28,6 +31,14 @@ export type Rule = Pick<Tables["brand_rules"]["Row"], "id" | "kind" | "text" | "
 export type Rubric = Pick<Tables["rubrics"]["Row"], "name" | "color"> | null;
 export type Channel = Pick<Tables["channels"]["Row"], "name" | "handle" | "platform" | "external_id"> | null;
 export type Status = Enums["item_status"];
+export type BrandChannel = Pick<Tables["channels"]["Row"], "id" | "platform" | "name" | "language">;
+type VersionRef = Pick<Tables["content_items"]["Row"], "id" | "channel_id" | "status">;
+/** The original post and its per-channel versions (children). `parent` is set when this item is a version. */
+export type Versions = {
+  parent: Pick<Tables["content_items"]["Row"], "id" | "title"> | null;
+  original: VersionRef;
+  children: VersionRef[];
+};
 
 export const OPTION_STYLES: Record<Enums["option_label"], { label: string; className: string }> = {
   typical: { label: "Typical", className: "bg-[#f1f0ed] text-[#4a4945]" },

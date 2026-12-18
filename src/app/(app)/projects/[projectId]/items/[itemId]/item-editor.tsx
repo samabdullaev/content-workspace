@@ -1,17 +1,34 @@
 "use client";
 
+import { SnippetPicker } from "../../library/snippet-picker";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/app/controls/date-picker";
+import { PlatformMark } from "@/components/app/platform-mark";
 import { AiMark, TelegramMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { findAiPhrases, findSlots, type Slot } from "@/lib/ai/style";
 import { itemReason } from "@/lib/item-reason";
-import { LANGUAGE_LABELS, PLATFORMS, RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
+import {
+  LANGUAGE_LABELS,
+  PLATFORMS,
+  RUBRIC_COLOR_STYLES,
+  STATUS_STYLES,
+} from "@/lib/constants";
+import { readYoutubeFields } from "@/lib/platform-specs";
 import { cn } from "@/lib/utils";
-import { cancelSchedule, chooseOption, draftOptions, learnFromEdit, moveStatus, publishNow, schedulePost, updateItem } from "./actions";
+import {
+  cancelSchedule,
+  chooseOption,
+  draftOptions,
+  learnFromEdit,
+  moveStatus,
+  publishNow,
+  schedulePost,
+  updateItem,
+} from "./actions";
 import { DraftCards, DraftSkeletons, PickedStrip } from "./draft-compare";
 import {
   currentStep,
@@ -20,12 +37,14 @@ import {
   OPTION_STYLES,
   selectInField,
   telegramPostUrl,
+  type BrandChannel,
   type Channel,
   type EditorItem,
   type Option,
   type Rubric,
   type Rule,
   type Status,
+  type Versions,
 } from "./editor-utils";
 import { RuleSuggestions } from "./rule-suggestions";
 import { SchedulePanel } from "./schedule-panel";
@@ -33,6 +52,8 @@ import { Checks, Details, Production } from "./side-rail";
 import { StepBar } from "./step-bar";
 import { CharRing, Kbd, TelegramBubble } from "./telegram-bubble";
 import { useAutosave, type SaveState } from "./use-autosave";
+import { AdaptPanel, VersionsStrip } from "./versions";
+import { YoutubeFields } from "./youtube-fields";
 
 export type { EditorItem } from "./editor-utils";
 
@@ -49,39 +70,64 @@ type Action = {
 type Confirm = { kind: "pick"; option: Option } | { kind: "regenerate" } | null;
 
 const LOCKED: Status[] = ["scheduled", "published", "archived"];
-const field = (id: string) => document.getElementById(id) as HTMLTextAreaElement | null;
-const UNSAVED = "Your text isn't saved yet, so nothing changed. Press Retry next to the save status.";
+const field = (id: string) =>
+  document.getElementById(id) as HTMLTextAreaElement | null;
+const UNSAVED =
+  "Your text isn't saved yet, so nothing changed. Press Retry next to the save status.";
 
 /** Per-action pending and error state, so one slow action never freezes the others. */
 function useActions() {
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
-  const run = useCallback(async <T extends Result>(name: string, fn: () => Promise<T>): Promise<T | null> => {
-    setPending((p) => ({ ...p, [name]: true }));
-    setErrors((e) => ({ ...e, [name]: undefined }));
-    try {
-      const result = await fn();
-      if (result.error) {
-        setErrors((e) => ({ ...e, [name]: result.error }));
+  const run = useCallback(
+    async <T extends Result>(
+      name: string,
+      fn: () => Promise<T>,
+    ): Promise<T | null> => {
+      setPending((p) => ({ ...p, [name]: true }));
+      setErrors((e) => ({ ...e, [name]: undefined }));
+      try {
+        const result = await fn();
+        if (result.error) {
+          setErrors((e) => ({ ...e, [name]: result.error }));
+          return null;
+        }
+        return result;
+      } catch (err) {
+        console.error(`${name} failed:`, err);
+        setErrors((e) => ({
+          ...e,
+          [name]: "Something went wrong. Try again.",
+        }));
         return null;
+      } finally {
+        setPending((p) => ({ ...p, [name]: false }));
       }
-      return result;
-    } catch (err) {
-      console.error(`${name} failed:`, err);
-      setErrors((e) => ({ ...e, [name]: "Something went wrong. Try again." }));
-      return null;
-    } finally {
-      setPending((p) => ({ ...p, [name]: false }));
-    }
-  }, []);
-  const clear = useCallback((name: string) => setErrors((e) => ({ ...e, [name]: undefined })), []);
+    },
+    [],
+  );
+  const clear = useCallback(
+    (name: string) => setErrors((e) => ({ ...e, [name]: undefined })),
+    [],
+  );
   return { pending, errors, run, clear };
 }
 
-function SaveIndicator({ state, savedAt, onRetry }: { state: SaveState; savedAt: string; onRetry: () => void }) {
+function SaveIndicator({
+  state,
+  savedAt,
+  onRetry,
+}: {
+  state: SaveState;
+  savedAt: string;
+  onRetry: () => void;
+}) {
   if (state.kind === "error") {
     return (
-      <span className="flex items-center gap-1 text-xs text-destructive" role="alert">
+      <span
+        className="flex items-center gap-1 text-xs text-destructive"
+        role="alert"
+      >
         Not saved
         <Button size="xs" variant="ghost" onClick={onRetry}>
           Retry
@@ -90,32 +136,90 @@ function SaveIndicator({ state, savedAt, onRetry }: { state: SaveState; savedAt:
     );
   }
   const text =
-    state.kind === "saving" ? "Saving…" : state.kind === "dirty" ? "Editing…" : `Saved · ${formatBrandTime(state.at ?? savedAt)}`;
+    state.kind === "saving"
+      ? "Saving…"
+      : state.kind === "dirty"
+        ? "Editing…"
+        : `Saved · ${formatBrandTime(state.at ?? savedAt)}`;
   return (
-    <span className="text-xs whitespace-nowrap text-muted-foreground" aria-live="polite">
+    <span
+      className="text-xs whitespace-nowrap text-muted-foreground"
+      aria-live="polite"
+    >
       {text}
     </span>
   );
 }
 
-function ActionButton({ action, primary }: { action: Action; primary?: boolean }) {
+function ActionButton({
+  action,
+  primary,
+}: {
+  action: Action;
+  primary?: boolean;
+}) {
   const variant = primary ? "default" : "ghost";
   if (action.href) {
     return (
       <Button
         variant={variant}
         nativeButton={false}
-        render={action.href.startsWith("http") ? <a href={action.href} target="_blank" rel="noreferrer" /> : <Link href={action.href} />}
+        render={
+          action.href.startsWith("http") ? (
+            <a href={action.href} target="_blank" rel="noreferrer" />
+          ) : (
+            <Link href={action.href} />
+          )
+        }
       >
         {action.label}
       </Button>
     );
   }
   return (
-    <Button variant={variant} disabled={action.disabled || action.pending} onClick={action.onClick}>
-      {action.pending ? (action.pendingLabel ?? `${action.label}…`) : action.label}
+    <Button
+      variant={variant}
+      disabled={action.disabled || action.pending}
+      onClick={action.onClick}
+    >
+      {action.pending
+        ? (action.pendingLabel ?? `${action.label}…`)
+        : action.label}
       {action.kbd && !action.pending ? <Kbd>{action.kbd}</Kbd> : null}
     </Button>
+  );
+}
+
+/** Telegram posts preview as a Telegram bubble; other platforms get a plain card with their mark. */
+function PostFrame({
+  platform,
+  channelName,
+  time,
+  children,
+}: {
+  platform: keyof typeof PLATFORMS;
+  channelName: string;
+  time?: string;
+  children: React.ReactNode;
+}) {
+  if (platform === "telegram") {
+    return (
+      <TelegramBubble channelName={channelName} time={time}>
+        {children}
+      </TelegramBubble>
+    );
+  }
+  return (
+    <div className="rounded-2xl border bg-card px-3.5 pt-2.5 pb-3">
+      <div className="mb-1 flex items-center gap-1.5 text-[13px] font-semibold">
+        <PlatformMark platform={platform} size={16} />
+        <span className="truncate">{channelName}</span>
+        <span className="font-normal text-muted-foreground">
+          · {platform === "youtube" ? "Description" : PLATFORMS[platform].label}
+        </span>
+      </div>
+      {children}
+    </div>
   );
 }
 
@@ -126,6 +230,9 @@ export function ItemEditor({
   proposedRules,
   rubric,
   channel,
+  versions,
+  brandChannels,
+  canEdit,
 }: {
   projectId: string;
   item: EditorItem;
@@ -133,6 +240,9 @@ export function ItemEditor({
   proposedRules: Rule[];
   rubric: Rubric;
   channel: Channel;
+  versions: Versions;
+  brandChannels: BrandChannel[];
+  canEdit: boolean;
 }) {
   const [title, setTitle] = useState(item.title);
   const [notes, setNotes] = useState(item.raw_input ?? "");
@@ -144,15 +254,25 @@ export function ItemEditor({
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [learnNote, setLearnNote] = useState<string>();
   const [postUrl, setPostUrl] = useState<string | null>(null);
+  const [youtubeFields, setYoutubeFields] = useState(() =>
+    readYoutubeFields(item.platform_fields),
+  );
   const { pending, errors, run, clear } = useActions();
 
-  const save = useCallback((fields: Parameters<typeof updateItem>[2]) => updateItem(projectId, item.id, fields), [projectId, item.id]);
+  const save = useCallback(
+    (fields: Parameters<typeof updateItem>[2]) =>
+      updateItem(projectId, item.id, fields),
+    [projectId, item.id],
+  );
   const autosave = useAutosave(save);
   const { flush } = autosave;
 
   useEffect(() => {
     if (autosave.state.kind !== "error") return;
-    toast.error(`Couldn't save: ${autosave.state.error}`, { id: "autosave", action: { label: "Retry", onClick: () => void flush() } });
+    toast.error(`Couldn't save: ${autosave.state.error}`, {
+      id: "autosave",
+      action: { label: "Retry", onClick: () => void flush() },
+    });
   }, [autosave.state, flush]);
 
   const platform = channel?.platform ?? "telegram";
@@ -166,8 +286,10 @@ export function ItemEditor({
   const slots = findSlots(body);
   const phrases = findAiPhrases(body);
   const url = postUrl ?? telegramPostUrl(channel, item.external_post_id);
-  const telegramReady = channel?.platform === "telegram" && Boolean(channel.external_id);
-  const showCompare = !pending.draft && options.length > 0 && (step === 1 || compareOpen);
+  const telegramReady =
+    channel?.platform === "telegram" && Boolean(channel.external_id);
+  const showCompare =
+    !pending.draft && options.length > 0 && (step === 1 || compareOpen);
 
   // ---------- actions ----------
   function writeDrafts() {
@@ -203,7 +325,8 @@ export function ItemEditor({
   }
 
   function pick(option: Option) {
-    if (body.trim() && body !== option.body && (!chosen || edited)) setConfirm({ kind: "pick", option });
+    if (body.trim() && body !== option.body && (!chosen || edited))
+      setConfirm({ kind: "pick", option });
     else applyPick(option);
   }
 
@@ -215,7 +338,11 @@ export function ItemEditor({
     }).then((r) => {
       if (!r) return;
       const n = r.proposed ?? 0;
-      setLearnNote(n ? `${n} new rule${n > 1 ? "s" : ""} from your edit, below.` : (r.skipped ?? "Nothing general to learn from this edit."));
+      setLearnNote(
+        n
+          ? `${n} new rule${n > 1 ? "s" : ""} from your edit, below.`
+          : (r.skipped ?? "Nothing general to learn from this edit."),
+      );
     });
   }
 
@@ -226,12 +353,19 @@ export function ItemEditor({
       return moveStatus(projectId, item.id, from, to);
     }).then((r) => {
       // Learning runs once, when the post leaves editing, and only if the text was changed.
-      if (r && (from === "drafting" || from === "idea") && (to === "in_review" || to === "approved") && edited) learn();
+      if (
+        r &&
+        (from === "drafting" || from === "idea") &&
+        (to === "in_review" || to === "approved") &&
+        edited
+      )
+        learn();
     });
   }
 
   function approveOrFill() {
-    if (slots.length) selectInField(field("body"), slots[0].index, slots[0].text.length);
+    if (slots.length)
+      selectInField(field("body"), slots[0].index, slots[0].text.length);
     else move("approved");
   }
 
@@ -264,7 +398,13 @@ export function ItemEditor({
       toast("Schedule cancelled", {
         duration: 10_000,
         action: previous
-          ? { label: "Undo", onClick: () => void run("schedule", () => schedulePost(projectId, item.id, previous)) }
+          ? {
+              label: "Undo",
+              onClick: () =>
+                void run("schedule", () =>
+                  schedulePost(projectId, item.id, previous),
+                ),
+            }
           : undefined,
       });
     });
@@ -272,20 +412,30 @@ export function ItemEditor({
 
   function copyText() {
     navigator.clipboard.writeText(body).then(
-      () => toast.success(`Copied. Paste it into ${PLATFORMS[platform].label}.`),
+      () =>
+        toast.success(`Copied. Paste it into ${PLATFORMS[platform].label}.`),
       () => toast.error("Couldn't copy. Select the text and copy it by hand."),
     );
   }
 
   function selectProblem(target: "body" | "title", slot: Slot) {
-    selectInField(field(target === "body" ? "body" : "post-title"), slot.index, slot.text.length);
+    selectInField(
+      field(target === "body" ? "body" : "post-title"),
+      slot.index,
+      slot.text.length,
+    );
   }
 
   function openStep(index: number) {
     if (index === 0) setNotesOpen(true);
     if (index === 1) setCompareOpen(true);
     const target = ["notes", "drafts", "edit"][index];
-    if (target) requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    if (target)
+      requestAnimationFrame(() =>
+        document
+          .getElementById(target)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+      );
   }
 
   // ---------- the one next action ----------
@@ -297,48 +447,137 @@ export function ItemEditor({
   if (status === "archived") {
     note = "Archived. Restore it from Plan to keep working on it.";
   } else if (step === 0) {
-    primary = { label: "Write 3 drafts", onClick: requestDrafts, pending: pending.draft, pendingLabel: "Writing…", kbd: "⌘⏎" };
+    primary = {
+      label: "Write 3 drafts",
+      onClick: requestDrafts,
+      pending: pending.draft,
+      pendingLabel: "Writing…",
+      kbd: "⌘⏎",
+    };
   } else if (step === 1) {
     const option = options[focused];
-    primary = { label: `Use ${OPTION_STYLES[option.label].label}`, onClick: () => pick(option), pending: pending.pick, kbd: "⏎" };
-    secondary.push({ label: "Write new drafts", onClick: requestDrafts, pending: pending.draft, pendingLabel: "Writing…" });
+    primary = {
+      label: `Use ${OPTION_STYLES[option.label].label}`,
+      onClick: () => pick(option),
+      pending: pending.pick,
+      kbd: "⏎",
+    };
+    secondary.push({
+      label: "Write new drafts",
+      onClick: requestDrafts,
+      pending: pending.draft,
+      pendingLabel: "Writing…",
+    });
   } else if (status === "idea" || status === "drafting") {
-    primary = { label: "Send for review", onClick: () => move("in_review"), pending: pending.move, disabled: !body.trim(), kbd: "⌘⏎" };
-    secondary.push({ label: slots.length ? fillLabel : "Approve now", onClick: approveOrFill, pending: pending.move, disabled: !body.trim() });
+    primary = {
+      label: "Send for review",
+      onClick: () => move("in_review"),
+      pending: pending.move,
+      disabled: !body.trim(),
+      kbd: "⌘⏎",
+    };
+    secondary.push({
+      label: slots.length ? fillLabel : "Approve now",
+      onClick: approveOrFill,
+      pending: pending.move,
+      disabled: !body.trim(),
+    });
   } else if (status === "in_review") {
-    primary = { label: slots.length ? fillLabel : "Approve", onClick: approveOrFill, pending: pending.move, disabled: !body.trim(), kbd: "⌘⏎" };
-    secondary.push({ label: "Back to drafting", onClick: () => move("drafting"), pending: pending.move });
+    primary = {
+      label: slots.length ? fillLabel : "Approve",
+      onClick: approveOrFill,
+      pending: pending.move,
+      disabled: !body.trim(),
+      kbd: "⌘⏎",
+    };
+    secondary.push({
+      label: "Back to drafting",
+      onClick: () => move("drafting"),
+      pending: pending.move,
+    });
   } else if (status === "approved") {
     if (telegramReady) {
-      primary = { label: "Publish now", onClick: publish, pending: pending.publish, pendingLabel: "Publishing…", kbd: "⌘⏎" };
-      secondary.push({ label: "Schedule…", onClick: () => setScheduleOpen((o) => !o) });
+      primary = {
+        label: "Publish now",
+        onClick: publish,
+        pending: pending.publish,
+        pendingLabel: "Publishing…",
+        kbd: "⌘⏎",
+      };
+      secondary.push({
+        label: "Schedule…",
+        onClick: () => setScheduleOpen((o) => !o),
+      });
     } else if (channel && channel.platform !== "telegram") {
       primary = { label: "Copy text", onClick: copyText, kbd: "⌘⏎" };
       note = `${PLATFORMS[channel.platform].label} posts are copied and pasted by hand for now.`;
     } else if (channel) {
-      primary = { label: "Connect channel", href: `/projects/${projectId}/channels` };
+      primary = {
+        label: "Connect channel",
+        href: `/projects/${projectId}/channels`,
+      };
       note = `Connect ${channel.handle ?? channel.name} to publish.`;
     } else {
       note = "This post has no channel. Set one on Plan to publish.";
     }
-    secondary.push({ label: "Back to drafting", onClick: () => move("drafting"), pending: pending.move });
+    secondary.push({
+      label: "Back to drafting",
+      onClick: () => move("drafting"),
+      pending: pending.move,
+    });
   } else if (status === "scheduled") {
-    note = item.scheduled_at ? `◕ Goes out ${formatBrandDateTime(item.scheduled_at)} (Tashkent)` : "Publishing now…";
+    note = item.scheduled_at
+      ? `◕ Goes out ${formatBrandDateTime(item.scheduled_at)} (Tashkent)`
+      : "Publishing now…";
     if (item.scheduled_at) {
-      primary = { label: "Reschedule", onClick: () => setScheduleOpen((o) => !o) };
-      secondary.push({ label: "Cancel schedule", onClick: cancel, pending: pending.cancel, pendingLabel: "Cancelling…" });
+      primary = {
+        label: "Reschedule",
+        onClick: () => setScheduleOpen((o) => !o),
+      };
+      secondary.push({
+        label: "Cancel schedule",
+        onClick: cancel,
+        pending: pending.cancel,
+        pendingLabel: "Cancelling…",
+      });
     }
   } else if (status === "published") {
-    note = <span className="text-[#18794e]">✓ Published{item.published_at ? ` ${formatBrandDateTime(item.published_at)}` : ""}</span>;
+    note = (
+      <span className="text-[#18794e]">
+        ✓ Published
+        {item.published_at ? ` ${formatBrandDateTime(item.published_at)}` : ""}
+      </span>
+    );
     if (url) primary = { label: "View on Telegram", href: url };
   }
 
-  const barError = errors.draft ?? errors.move ?? errors.publish ?? errors.schedule ?? errors.cancel;
+  const barError =
+    errors.draft ??
+    errors.move ??
+    errors.publish ??
+    errors.schedule ??
+    errors.cancel;
 
   // ---------- keyboard ----------
-  const keys = useRef({ primary, step, showCompare, options, focused, flush, pick });
+  const keys = useRef({
+    primary,
+    step,
+    showCompare,
+    options,
+    focused,
+    flush,
+    pick,
+  });
   useEffect(() => {
-    keys.current = { primary, step, showCompare, options, focused, flush, pick };
+    keys.current = {
+      primary,
+      step,
+      showCompare,
+      options,
+      focused,
+      flush,
+      pick,
+    };
   });
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -357,13 +596,23 @@ export function ItemEditor({
         return;
       }
       const target = e.target as HTMLElement | null;
-      if (mod || e.altKey || target?.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=listbox]")) return;
+      if (
+        mod ||
+        e.altKey ||
+        target?.closest(
+          "input, textarea, select, [contenteditable=true], [role=dialog], [role=listbox]",
+        )
+      )
+        return;
       if (!k.showCompare) return;
       const n = Number(e.key);
       if (n >= 1 && n <= k.options.length) {
         e.preventDefault();
         setFocused(n - 1);
-      } else if (e.key === "Enter" && !target?.closest("button, a, [role=button]")) {
+      } else if (
+        e.key === "Enter" &&
+        !target?.closest("button, a, [role=button]")
+      ) {
         const option = k.options[k.focused];
         if (option && !option.chosen) {
           e.preventDefault();
@@ -376,14 +625,22 @@ export function ItemEditor({
   }, []);
 
   const status_ = STATUS_STYLES[status];
-  const reason = itemReason({ status, raw_input: notes, scheduled_at: item.scheduled_at, draft_options: options });
+  const reason = itemReason({
+    status,
+    raw_input: notes,
+    scheduled_at: item.scheduled_at,
+    draft_options: options,
+  });
   const showRail = step >= 2;
 
   return (
     <div className="flex flex-col gap-5">
       {/* ---------- header ---------- */}
       <header className="flex flex-col gap-3">
-        <Link href={`/projects/${projectId}/plan`} className="w-fit text-sm text-muted-foreground hover:text-foreground">
+        <Link
+          href={`/projects/${projectId}/plan`}
+          className="w-fit text-sm text-muted-foreground hover:text-foreground"
+        >
           ← Plan
         </Link>
         <Textarea
@@ -408,44 +665,89 @@ export function ItemEditor({
           className="min-h-0 resize-none rounded-lg border-transparent bg-transparent px-1 py-0.5 -mx-1 font-heading text-2xl leading-snug font-semibold tracking-tight shadow-none hover:border-border focus-visible:border-input focus-visible:bg-card md:text-2xl dark:bg-transparent"
         />
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", status_.className)}>
+          <span
+            className={cn(
+              "rounded-full px-2.5 py-1 text-xs font-medium",
+              status_.className,
+            )}
+          >
             {status_.symbol} {status_.label}
           </span>
           {rubric ? (
-            <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold uppercase", RUBRIC_COLOR_STYLES[rubric.color].className)}>
+            <span
+              className={cn(
+                "rounded-full px-2.5 py-1 text-xs font-semibold uppercase",
+                RUBRIC_COLOR_STYLES[rubric.color].className,
+              )}
+            >
               {rubric.name}
             </span>
           ) : null}
           <span className="flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs">
-            {platform === "telegram" ? <TelegramMark className="size-3.5" /> : null}
+            {platform === "telegram" ? (
+              <TelegramMark className="size-3.5" />
+            ) : channel ? (
+              <PlatformMark platform={channel.platform} size={14} />
+            ) : null}
             {channel ? (channel.handle ?? channel.name) : "No channel"}
           </span>
-          <span className="rounded-full border bg-card px-2.5 py-1 text-xs">{LANGUAGE_LABELS[item.language]}</span>
+          <span className="rounded-full border bg-card px-2.5 py-1 text-xs">
+            {LANGUAGE_LABELS[item.language]}
+          </span>
           <DatePicker
             aria-label="Planned date"
             defaultValue={item.planned_for ?? ""}
             placeholder="Plan a date"
-            onChange={(iso) => void run("planned", () => updateItem(projectId, item.id, { planned_for: iso || null }))}
+            onChange={(iso) =>
+              void run("planned", () =>
+                updateItem(projectId, item.id, { planned_for: iso || null }),
+              )
+            }
             className="h-7 w-auto rounded-full px-2.5 text-xs [&_svg]:size-3.5"
           />
-          {errors.planned ? <span className="text-xs text-destructive">{errors.planned}</span> : null}
+          {errors.planned ? (
+            <span className="text-xs text-destructive">{errors.planned}</span>
+          ) : null}
         </div>
+        <VersionsStrip
+          projectId={projectId}
+          currentId={item.id}
+          versions={versions}
+          brandChannels={brandChannels}
+        />
         <StepBar step={step} reason={reason} onOpen={openStep} />
       </header>
 
-      <div className={cn("grid items-start gap-5", showRail && "xl:grid-cols-[minmax(0,1fr)_340px]")}>
+      <div
+        className={cn(
+          "grid items-start gap-5",
+          showRail && "xl:grid-cols-[minmax(0,1fr)_340px]",
+        )}
+      >
         <div className="flex min-w-0 flex-col gap-4">
           {item.publish_error && status === "approved" ? (
-            <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#f5c2c0] bg-[#fdeceb] px-4 py-3 text-sm text-[#9b1c1c]">
+            <div
+              role="alert"
+              className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#f5c2c0] bg-[#fdeceb] px-4 py-3 text-sm text-[#9b1c1c]"
+            >
               <span className="min-w-0 flex-1">
-                <b className="font-semibold">Didn&apos;t go out.</b> {item.publish_error}
+                <b className="font-semibold">Didn&apos;t go out.</b>{" "}
+                {item.publish_error}
               </span>
               {telegramReady ? (
                 <>
-                  <Button size="sm" disabled={pending.publish} onClick={publish}>
+                  <Button
+                    size="sm"
+                    disabled={pending.publish}
+                    onClick={publish}
+                  >
                     {pending.publish ? "Publishing…" : "Try again"}
                   </Button>
-                  <Button size="sm" variant="ghost" onClick={() => setScheduleOpen(true)}>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => setScheduleOpen(true)}
+                  >
                     Reschedule
                   </Button>
                 </>
@@ -458,16 +760,26 @@ export function ItemEditor({
             {step === 0 || notesOpen ? (
               <div className="rounded-2xl border bg-card p-4">
                 <div className="flex items-baseline justify-between gap-3">
-                  <label htmlFor="notes-field" className="text-sm font-semibold">
+                  <label
+                    htmlFor="notes-field"
+                    className="text-sm font-semibold"
+                  >
                     Your raw notes
                   </label>
                   {step > 0 ? (
-                    <Button size="xs" variant="ghost" onClick={() => setNotesOpen(false)}>
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => setNotesOpen(false)}
+                    >
                       Collapse
                     </Button>
                   ) : null}
                 </div>
-                <p className="text-xs text-muted-foreground">What actually happened. Postbrain writes only from these facts.</p>
+                <p className="text-xs text-muted-foreground">
+                  What actually happened. Postbrain writes only from these
+                  facts.
+                </p>
                 <Textarea
                   id="notes-field"
                   value={notes}
@@ -481,7 +793,9 @@ export function ItemEditor({
                   className="mt-2 min-h-28"
                 />
                 {!notes.trim() ? (
-                  <p className="mt-2 text-xs text-muted-foreground">No notes: drafts will leave [slots] for missing facts.</p>
+                  <p className="mt-2 text-xs text-muted-foreground">
+                    No notes: drafts will leave [slots] for missing facts.
+                  </p>
                 ) : null}
               </div>
             ) : (
@@ -492,7 +806,9 @@ export function ItemEditor({
               >
                 <span className="font-semibold">Notes</span>
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">
-                  {notes.trim() ? `${notes.length} chars · ${notes.trim().split("\n")[0]}` : "No notes"}
+                  {notes.trim()
+                    ? `${notes.length} chars · ${notes.trim().split("\n")[0]}`
+                    : "No notes"}
                 </span>
                 <span className="text-xs font-medium">Edit</span>
               </button>
@@ -501,7 +817,11 @@ export function ItemEditor({
 
           {/* ---------- drafts ---------- */}
           {pending.draft || options.length > 0 ? (
-            <section id="drafts" aria-label="Drafts" className="flex scroll-mt-4 flex-col gap-3">
+            <section
+              id="drafts"
+              aria-label="Drafts"
+              className="flex scroll-mt-4 flex-col gap-3"
+            >
               {step >= 2 && !pending.draft ? (
                 <PickedStrip
                   picked={chosen}
@@ -509,7 +829,12 @@ export function ItemEditor({
                   onToggle={() => setCompareOpen((o) => !o)}
                   actions={
                     editable ? (
-                      <Button size="sm" variant="ghost" disabled={pending.draft} onClick={requestDrafts}>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        disabled={pending.draft}
+                        onClick={requestDrafts}
+                      >
                         Write new drafts
                       </Button>
                     ) : null
@@ -537,24 +862,67 @@ export function ItemEditor({
 
           {/* ---------- edit ---------- */}
           {step >= 2 ? (
-            <section id="edit" aria-label="Final post" className="flex scroll-mt-4 flex-col gap-3">
+            <section
+              id="edit"
+              aria-label="Final post"
+              className="flex scroll-mt-4 flex-col gap-3"
+            >
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">Final post</h2>
-                {editable && edited ? (
-                  <Button size="sm" variant="ghost" disabled={pending.learn} onClick={learn}>
-                    <AiMark className="size-4" />
-                    {pending.learn ? "Learning…" : "Learn from my edit"}
-                  </Button>
-                ) : null}
+                <span className="ml-auto flex items-center gap-1">
+                  {editable ? (
+                    <SnippetPicker
+                      projectId={projectId}
+                      channelId={item.channel_id}
+                      onInsert={(text) => {
+                        // Insert at the cursor (or at the end), word for word, then save.
+                        const el = document.getElementById(
+                          "body",
+                        ) as HTMLTextAreaElement | null;
+                        const at =
+                          el && document.activeElement === el
+                            ? el.selectionStart
+                            : body.length;
+                        const before = body.slice(0, at);
+                        const after = body.slice(at);
+                        const sep =
+                          before && !before.endsWith("\n") ? "\n\n" : "";
+                        const next = `${before}${sep}${text}${after}`;
+                        setBody(next);
+                        autosave.queue({ body: next });
+                      }}
+                    />
+                  ) : null}
+                  {editable && edited ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={pending.learn}
+                      onClick={learn}
+                    >
+                      <AiMark className="size-4" />
+                      {pending.learn ? "Learning…" : "Learn from my edit"}
+                    </Button>
+                  ) : null}
+                </span>
               </div>
-              <TelegramBubble
+              <PostFrame
+                platform={platform}
                 channelName={channelName}
-                time={item.scheduled_at ? formatBrandTime(item.scheduled_at) : item.published_at ? formatBrandTime(item.published_at) : undefined}
+                time={
+                  item.scheduled_at
+                    ? formatBrandTime(item.scheduled_at)
+                    : item.published_at
+                      ? formatBrandTime(item.published_at)
+                      : undefined
+                }
               >
                 {editable ? (
                   <Textarea
                     id="body"
-                                        aria-label="Post text"
+                    aria-label={
+                      platform === "youtube" ? "Video description" : "Post text"
+                    }
                     value={body}
                     placeholder="Write the post here…"
                     onChange={(e) => {
@@ -565,11 +933,16 @@ export function ItemEditor({
                     className="min-h-40 resize-none rounded-md border-transparent bg-transparent p-0 text-[14.5px] leading-relaxed shadow-none focus-visible:border-transparent focus-visible:ring-0 md:text-[14.5px] dark:bg-transparent"
                   />
                 ) : (
-                  <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-line">{body}</p>
+                  <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-line">
+                    {body}
+                  </p>
                 )}
-              </TelegramBubble>
+              </PostFrame>
               <div className="flex flex-wrap items-center gap-2 text-xs">
-                <CharRing used={body.length} max={PLATFORMS[platform].maxChars} />
+                <CharRing
+                  used={body.length}
+                  max={PLATFORMS[platform].maxChars}
+                />
                 {slots.length ? (
                   <button
                     type="button"
@@ -581,25 +954,56 @@ export function ItemEditor({
                 ) : null}
                 {phrases.length ? (
                   <span className="rounded-full border border-[#e2d9fd] bg-[#f6f3ff] px-2 py-0.5 text-[#5b3fc4]">
-                    {phrases.length} AI-sounding phrase{phrases.length > 1 ? "s" : ""}
+                    {phrases.length} AI-sounding phrase
+                    {phrases.length > 1 ? "s" : ""}
                   </span>
                 ) : null}
                 {pending.learn ? (
                   <span className="flex items-center gap-1.5 text-muted-foreground">
-                    <AiMark className="size-4 motion-safe:animate-pulse" /> Learning from your edit…
+                    <AiMark className="size-4 motion-safe:animate-pulse" />{" "}
+                    Learning from your edit…
                   </span>
                 ) : learnNote ? (
                   <span className="text-muted-foreground">{learnNote}</span>
                 ) : null}
-                {errors.learn ? <span className="text-destructive">{errors.learn}</span> : null}
+                {errors.learn ? (
+                  <span className="text-destructive">{errors.learn}</span>
+                ) : null}
               </div>
-              <RuleSuggestions projectId={projectId} itemId={item.id} rules={proposedRules} />
+              <RuleSuggestions
+                projectId={projectId}
+                itemId={item.id}
+                rules={proposedRules}
+              />
+              {platform === "youtube" && channel ? (
+                <YoutubeFields
+                  projectId={projectId}
+                  itemId={item.id}
+                  initial={youtubeFields}
+                  description={body}
+                  editable={editable && canEdit}
+                  onChange={setYoutubeFields}
+                />
+              ) : null}
+              {!item.parent_id &&
+              body.trim() &&
+              canEdit &&
+              status !== "archived" ? (
+                <AdaptPanel
+                  projectId={projectId}
+                  itemId={item.id}
+                  brandChannels={brandChannels}
+                  versions={versions}
+                  beforeRun={flush}
+                />
+              ) : null}
             </section>
           ) : null}
 
           {/* ---------- action bar ---------- */}
           <div className="sticky bottom-3 z-20 flex flex-col gap-2 rounded-2xl border bg-card/90 p-2.5 shadow-[0_8px_24px_rgba(17,17,17,0.08)] backdrop-blur">
-            {scheduleOpen && (status === "approved" || status === "scheduled") ? (
+            {scheduleOpen &&
+            (status === "approved" || status === "scheduled") ? (
               <SchedulePanel
                 plannedFor={item.planned_for}
                 initialIso={item.scheduled_at}
@@ -609,12 +1013,19 @@ export function ItemEditor({
               />
             ) : null}
             {barError ? (
-              <p role="alert" className="flex items-center gap-2 px-1 text-sm text-destructive">
+              <p
+                role="alert"
+                className="flex items-center gap-2 px-1 text-sm text-destructive"
+              >
                 {barError}
                 <Button
                   size="xs"
                   variant="ghost"
-                  onClick={() => ["draft", "move", "publish", "schedule", "cancel"].forEach(clear)}
+                  onClick={() =>
+                    ["draft", "move", "publish", "schedule", "cancel"].forEach(
+                      clear,
+                    )
+                  }
                 >
                   Dismiss
                 </Button>
@@ -630,14 +1041,30 @@ export function ItemEditor({
                 <Button variant="ghost" onClick={() => setConfirm(null)}>
                   {confirm.kind === "pick" ? "Keep mine" : "Cancel"}
                 </Button>
-                <Button onClick={() => (confirm.kind === "pick" ? applyPick(confirm.option) : writeDrafts())}>
+                <Button
+                  onClick={() =>
+                    confirm.kind === "pick"
+                      ? applyPick(confirm.option)
+                      : writeDrafts()
+                  }
+                >
                   {confirm.kind === "pick" ? "Replace" : "Write new drafts"}
                 </Button>
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-2">
-                <SaveIndicator state={autosave.state} savedAt={item.updated_at} onRetry={() => void flush()} />
-                {note ? <span className="min-w-0 flex-1 px-1 text-sm text-muted-foreground">{note}</span> : <span className="flex-1" />}
+                <SaveIndicator
+                  state={autosave.state}
+                  savedAt={item.updated_at}
+                  onRetry={() => void flush()}
+                />
+                {note ? (
+                  <span className="min-w-0 flex-1 px-1 text-sm text-muted-foreground">
+                    {note}
+                  </span>
+                ) : (
+                  <span className="flex-1" />
+                )}
                 {secondary.map((action) => (
                   <ActionButton key={action.label} action={action} />
                 ))}
@@ -651,7 +1078,15 @@ export function ItemEditor({
           <aside className="flex flex-col gap-4 xl:sticky xl:top-5">
             <section className="rounded-2xl border bg-card p-4">
               <h2 className="mb-1 text-sm font-semibold">Checks</h2>
-              <Checks title={title} body={body} platform={platform} onSelect={selectProblem} />
+              <Checks
+                title={title}
+                body={body}
+                platform={platform}
+                platformFields={
+                  platform === "youtube" ? youtubeFields : undefined
+                }
+                onSelect={selectProblem}
+              />
             </section>
             <section className="rounded-2xl border bg-card p-4">
               <h2 className="mb-2 text-sm font-semibold">Production</h2>

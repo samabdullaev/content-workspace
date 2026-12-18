@@ -4,9 +4,19 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
+import { ADAPT_SYSTEM, adaptSchema } from "@/lib/ai/prompts/adapt";
 import { DRAFT_SYSTEM, RULE_FROM_EDIT_SYSTEM, draftSchema, ruleFromEditSchema } from "@/lib/ai/prompts/draft";
 import { findSlots } from "@/lib/ai/style";
 import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
+import {
+  PLATFORM_FIELDS_SCHEMAS,
+  PLATFORM_WRITING_SPECS,
+  YOUTUBE_TAGS_TOTAL_MAX,
+  YOUTUBE_THUMBNAIL_WORDS_MAX,
+  YOUTUBE_TITLE_MAX,
+  youtubeTagsLength,
+  type YoutubeFields,
+} from "@/lib/platform-specs";
 import { Constants, type Database } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -452,5 +462,185 @@ export async function cancelSchedule(projectId: string, itemId: string): Promise
   if (error) return { error: error.message };
   if (!data?.length) return { error: "It's already being published." };
   refreshItem(projectId, itemId);
+  return {};
+}
+
+// ---------- multi-platform: one idea → a version per channel ----------
+
+// Owners and editors only. RLS enforces writes; this check runs before an AI call costs anything.
+async function requireEditor(projectId: string) {
+  const { supabase, userId } = await session();
+  const { data: membership } = await supabase
+    .from("project_members")
+    .select("role")
+    .eq("project_id", projectId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!membership || membership.role === "reviewer") throw new AiError("Only owners and editors can do this.");
+  return { supabase, userId };
+}
+
+/** Clamp the AI's YouTube extras to the platform spec, so what's stored always validates. */
+function clampYoutube(raw: { title: string; tags: string[]; thumbnail_brief: { subject: string; text: string; emotion: string } }): YoutubeFields {
+  const tags: string[] = [];
+  for (const tag of raw.tags.map((t) => t.replace(/^#/, "").trim().slice(0, 100)).filter(Boolean)) {
+    if (youtubeTagsLength([...tags, tag]) > YOUTUBE_TAGS_TOTAL_MAX) break;
+    if (!tags.includes(tag)) tags.push(tag);
+  }
+  return {
+    title: raw.title.replace(/[<>]/g, "").trim().slice(0, YOUTUBE_TITLE_MAX),
+    tags,
+    thumbnail_brief: {
+      subject: raw.thumbnail_brief.subject.trim().slice(0, 200),
+      text: raw.thumbnail_brief.text.trim().split(/\s+/).slice(0, YOUTUBE_THUMBNAIL_WORDS_MAX).join(" ").slice(0, 60),
+      emotion: raw.thumbnail_brief.emotion.trim().slice(0, 60),
+    },
+  };
+}
+
+const adaptInput = z.object({
+  channelIds: z.array(uuid).min(1, "Pick at least one channel.").max(10),
+});
+
+/**
+ * Writes a child item per selected channel from the parent's current text, in one AI call.
+ * Children inherit rubric, campaign and planned date, start in drafting with the body set.
+ */
+export async function adaptItem(projectId: string, itemId: string, channelIds: string[]): Promise<Result & { created?: number }> {
+  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const parsed = adaptInput.safeParse({ channelIds: [...new Set(channelIds)] });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  try {
+    const { supabase, userId } = await requireEditor(projectId);
+    const { data: parent, error } = await supabase
+      .from("content_items")
+      .select("id, title, raw_input, body, source, parent_id, channel_id, rubric_id, campaign_id, planned_for")
+      .eq("id", itemId)
+      .eq("project_id", projectId)
+      .single();
+    if (error) return { error: "Post not found." };
+    if (parent.parent_id) return { error: "This is already a channel version. Adapt from the original post." };
+    const original = parent.body?.trim() ?? "";
+    if (!original) return { error: "Write or pick the post text first." };
+
+    const [channelsRes, childrenRes] = await Promise.all([
+      supabase.from("channels").select("id, platform, name, handle, language, role, instructions").eq("project_id", projectId).in("id", parsed.data.channelIds),
+      supabase.from("content_items").select("channel_id").eq("project_id", projectId).eq("parent_id", itemId),
+    ]);
+    if (channelsRes.error) return { error: channelsRes.error.message };
+    if (childrenRes.error) return { error: childrenRes.error.message };
+    const taken = new Set(childrenRes.data.map((c) => c.channel_id));
+    const targets = channelsRes.data.filter((c) => c.id !== parent.channel_id && !taken.has(c.id));
+    if (targets.length === 0) return { error: "Those channels already have a version." };
+
+    const context = await loadBrandContext(projectId);
+    if (!context.onboarded) return { error: "Set up the brand brain first." };
+    const originalChannel = context.channels.find((c) => c.id === parent.channel_id);
+    const rubric = context.rubrics.find((r) => r.id === parent.rubric_id);
+    const ids = targets.map((c) => c.id) as [string, ...string[]];
+
+    const result = await generate({
+      action: "adapt",
+      userId,
+      projectId,
+      system: ADAPT_SYSTEM,
+      effort: "medium",
+      prompt: `${context.text}
+
+<original>
+Title: ${parent.title}
+Channel: ${originalChannel ? `${originalChannel.name} (${PLATFORMS[originalChannel.platform].label}, ${LANGUAGE_LABELS[originalChannel.language]})` : "none"}
+Rubric: ${rubric ? `${rubric.name} (${GOAL_LABELS[rubric.goal]}). ${rubric.description ?? ""}` : "none"}
+---
+${original}
+</original>
+
+<raw_notes>
+${parent.raw_input?.trim() || "(none)"}
+</raw_notes>
+
+<channels_to_write>
+${targets
+  .map(
+    (c) => `<channel id="${c.id}">
+Name: ${c.name}${c.handle ? ` (${c.handle})` : ""}
+Platform: ${PLATFORMS[c.platform].label}
+Language: ${LANGUAGE_LABELS[c.language]}
+Role: ${c.role ?? "(not set)"}
+Platform spec:
+${PLATFORM_WRITING_SPECS[c.platform].map((l) => `- ${l}`).join("\n")}
+How to write here: ${c.instructions?.trim() || "(no extra instructions)"}
+</channel>`,
+  )
+  .join("\n")}
+</channels_to_write>
+
+Write one version per channel.`,
+      schema: adaptSchema(ids),
+    });
+
+    const rows = targets.flatMap((channel) => {
+      const version = result.versions.find((v) => v.channel_id === channel.id);
+      const body = version?.body.trim();
+      if (!version || !body) return [];
+      const youtube = channel.platform === "youtube" && version.youtube ? clampYoutube(version.youtube) : null;
+      return [
+        {
+          project_id: projectId,
+          parent_id: itemId,
+          channel_id: channel.id,
+          rubric_id: parent.rubric_id,
+          campaign_id: parent.campaign_id,
+          planned_for: parent.planned_for,
+          source: parent.source,
+          title: parent.title,
+          raw_input: parent.raw_input,
+          body: channel.platform === "youtube" ? body.replace(/[<>]/g, "") : body,
+          language: channel.language,
+          status: "drafting" as const,
+          platform_fields: youtube ?? {},
+          created_by: userId,
+        },
+      ];
+    });
+    if (rows.length === 0) return { error: "The AI returned no versions. Try again." };
+
+    const { error: insertError } = await supabase.from("content_items").insert(rows);
+    if (insertError) return { error: insertError.message };
+    refreshItem(projectId, itemId);
+    return { created: rows.length };
+  } catch (error) {
+    if (error instanceof AiError) return { error: error.message };
+    throw error;
+  }
+}
+
+/** Saves the platform extras (e.g. YouTube title, tags, thumbnail brief) after checking them against the item's platform. */
+export async function updatePlatformFields(projectId: string, itemId: string, fields: unknown): Promise<Result> {
+  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const supabase = await createClient();
+  const { data: item, error } = await supabase
+    .from("content_items")
+    .select("channel_id, status")
+    .eq("id", itemId)
+    .eq("project_id", projectId)
+    .single();
+  if (error) return { error: "Post not found." };
+  const { data: channel } = item.channel_id
+    ? await supabase.from("channels").select("platform").eq("id", item.channel_id).single()
+    : { data: null };
+  if (!channel) return { error: "Set a channel for this post first." };
+  const parsed = PLATFORM_FIELDS_SCHEMAS[channel.platform].safeParse(fields);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+
+  const { data, error: updateError } = await supabase
+    .from("content_items")
+    .update({ platform_fields: parsed.data })
+    .eq("id", itemId)
+    .eq("project_id", projectId)
+    .select("id");
+  if (updateError) return { error: updateError.message };
+  if (!data?.length) return { error: "Post not found, or you can't edit it." };
+  revalidatePath(itemPath(projectId, itemId));
   return {};
 }
