@@ -22,7 +22,7 @@ type Tables = Database["public"]["Tables"];
 type Rubric = Pick<Tables["rubrics"]["Row"], "id" | "name" | "goal" | "format" | "per_month" | "description" | "channel_id" | "color">;
 type Channel = Pick<Tables["channels"]["Row"], "id" | "name" | "platform">;
 
-const selectClass = "h-8 w-full rounded-lg border bg-transparent px-2 text-sm";
+const selectClass = "h-10 w-full rounded-lg border bg-card px-3 text-sm";
 
 function Meta({ rubric, channels }: { rubric: Pick<Rubric, "goal" | "format" | "per_month" | "channel_id">; channels: Channel[] }) {
   const channel = channels.find((c) => c.id === rubric.channel_id);

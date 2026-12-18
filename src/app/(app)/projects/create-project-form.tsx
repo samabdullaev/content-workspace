@@ -30,7 +30,7 @@ export function CreateProjectForm() {
           id="project-type"
           name="type"
           defaultValue="startup"
-          className="h-9 rounded-md border bg-transparent px-3 text-sm"
+          className="h-10 rounded-lg border bg-card px-3 text-sm"
         >
           {Object.entries(PROJECT_TYPE_LABELS).map(([value, label]) => (
             <option key={value} value={value}>

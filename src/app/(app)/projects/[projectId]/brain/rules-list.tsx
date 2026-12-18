@@ -53,7 +53,7 @@ export function RulesList({ projectId, rules }: { projectId: string; rules: Rule
         </ul>
       )}
       <form ref={formRef} action={action} className="mt-3 flex flex-wrap gap-2 border-t pt-4">
-        <select name="kind" defaultValue="never" aria-label="Rule type" className="h-8 rounded-lg border bg-transparent px-2 text-sm">
+        <select name="kind" defaultValue="never" aria-label="Rule type" className="h-10 rounded-lg border bg-card px-3 text-sm">
           {Object.entries(RULE_KIND_STYLES).map(([value, { label }]) => (
             <option key={value} value={value}>
               {label}

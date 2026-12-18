@@ -136,6 +136,22 @@
   }
   html {
     @apply font-sans;
+    scroll-padding-top: 6rem;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+  /* Everything clickable shows the hand cursor (Tailwind v4 resets buttons to the default cursor). */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="tab"],
+  summary,
+  select,
+  label:has(input[type="checkbox"]),
+  label:has(input[type="radio"]) {
+    cursor: pointer;
   }
 }
 /* Landing "How it works": progress bar that advances the active step. */

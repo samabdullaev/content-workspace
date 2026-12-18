@@ -14,9 +14,9 @@ export function SiteNav() {
   return (
     <header className="sticky top-0 z-50 px-3 pt-3 sm:px-6">
       <nav className="mx-auto flex max-w-6xl items-center justify-between gap-3 rounded-2xl border bg-white/85 py-2 pr-2 pl-3.5 shadow-[0_8px_30px_rgba(17,17,17,0.06)] backdrop-blur-md sm:py-2.5 sm:pl-4">
-        <Link href="/" aria-label="Postbrain home">
+        <a href="#top" aria-label="Postbrain, back to top">
           <Logo />
-        </Link>
+        </a>
         <div className="hidden items-center gap-7 text-sm text-[#3a3935] md:flex">
           {NAV_LINKS.map((link) => (
             <a key={link.href} href={link.href} className="hover:text-foreground">

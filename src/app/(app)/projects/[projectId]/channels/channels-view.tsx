@@ -10,7 +10,7 @@ import { addChannel, connectTelegram, deleteChannel, type ActionState } from "./
 
 type Channel = Pick<Database["public"]["Tables"]["channels"]["Row"], "id" | "platform" | "name" | "handle" | "language" | "role" | "external_id">;
 
-const selectClass = "h-8 rounded-lg border bg-transparent px-2 text-sm";
+const selectClass = "h-10 rounded-lg border bg-card px-3 text-sm";
 
 function ConnectTelegram({ projectId, channel, botUsername, code }: { projectId: string; channel: Channel; botUsername: string; code: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(connectTelegram.bind(null, projectId, channel.id), {});

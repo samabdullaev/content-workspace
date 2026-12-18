@@ -121,7 +121,7 @@ function NewItemForm({ projectId, rubrics }: { projectId: string; rubrics: Rubri
   return (
     <form ref={formRef} action={action} className="flex flex-wrap items-center gap-2">
       <Input name="title" placeholder="New post idea…" aria-label="New post title" className="min-w-52 flex-1" maxLength={200} />
-      <select name="rubric_id" aria-label="Rubric" defaultValue="" className="h-8 rounded-lg border bg-transparent px-2 text-sm">
+      <select name="rubric_id" aria-label="Rubric" defaultValue="" className="h-10 rounded-lg border bg-card px-3 text-sm">
         <option value="">No rubric</option>
         {rubrics.map((r) => (
           <option key={r.id} value={r.id}>

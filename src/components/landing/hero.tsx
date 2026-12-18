@@ -106,7 +106,7 @@ function ProductShot() {
 
 export function Hero() {
   return (
-    <section id="top" className="relative mx-auto max-w-6xl px-4 pt-20 pb-24 text-center sm:px-6">
+    <section className="relative mx-auto max-w-6xl px-4 pt-20 pb-24 text-center sm:px-6">
       <FloatCard wide className="top-32 -left-16 w-56">
         <div className="flex items-center gap-2">
           <TelegramMark />
@@ -151,7 +151,12 @@ export function Hero() {
       </span>
       <h1 className="mx-auto mt-5 max-w-3xl font-heading text-4xl leading-[1.05] font-semibold tracking-tight sm:text-6xl">
         Content that sounds like your brand,{" "}
-        <span className="inline-block rounded-2xl bg-brand-soft px-3 text-[#d9430f]">every time</span>
+        <span className="relative inline-block whitespace-nowrap">
+          <span className="relative z-10 rounded-2xl bg-foreground px-3.5 text-white">every time</span>
+          <svg aria-hidden="true" viewBox="0 0 220 18" preserveAspectRatio="none" className="absolute -bottom-4 left-2 h-4 w-[calc(100%-1rem)] text-brand">
+            <path d="M3 12 C 50 3, 100 16, 150 7 S 205 5, 217 11" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+          </svg>
+        </span>
       </h1>
       <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
         Postbrain plans your month, drafts each post in your brand&apos;s voice and learns from every edit you make. Then it

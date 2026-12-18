@@ -1,11 +1,19 @@
 import { cn } from "@/lib/utils";
 
+export function LogoMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 64 64" aria-hidden="true" className={cn("size-8 shrink-0", className)}>
+      <rect width="64" height="64" rx="16" fill="#111111" />
+      <path d="M15 15h34a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6H29l-10 9v-9h-4a6 6 0 0 1-6-6V21a6 6 0 0 1 6-6Z" fill="#FFFFFF" />
+      <path d="M32 19.5l2.9 7.1 7.1 2.9-7.1 2.9L32 39.5l-2.9-7.1-7.1-2.9 7.1-2.9Z" fill="#FF5A1F" />
+    </svg>
+  );
+}
+
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("inline-flex items-center gap-2 font-heading text-lg font-bold", className)}>
-      <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-lg bg-foreground">
-        <span className="size-2.5 rounded-full bg-brand" />
-      </span>
+    <span className={cn("inline-flex items-center gap-2.5 font-heading text-lg font-bold tracking-tight", className)}>
+      <LogoMark />
       Postbrain
     </span>
   );

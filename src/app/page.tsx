@@ -10,7 +10,7 @@ import { SiteNav } from "@/components/landing/site-nav";
 export default function Home() {
   return (
     // overflow-x-clip (not hidden) keeps the sticky navbar working.
-    <main className="overflow-x-clip">
+    <main id="top" className="overflow-x-clip">
       <SiteNav />
       <div className="-mt-20 bg-[radial-gradient(60%_50%_at_50%_0%,#ffe1d2_0%,rgba(246,245,242,0)_100%)] pt-20">
         <Hero />
