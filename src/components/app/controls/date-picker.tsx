@@ -4,7 +4,11 @@ import { CalendarIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { BRAND_UTC_OFFSET_HOURS } from "@/lib/dates";
 import { cn } from "@/lib/utils";
 
@@ -17,11 +21,17 @@ function fromIso(iso: string) {
   return new Date(y, m - 1, d);
 }
 export function formatDay(iso: string) {
-  return fromIso(iso).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short" });
+  return fromIso(iso).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  });
 }
 /** Today in the brand's timezone, as YYYY-MM-DD. Call from event handlers, not during render. */
 export function brandTodayIso() {
-  return new Date(Date.now() + BRAND_UTC_OFFSET_HOURS * 3_600_000).toISOString().slice(0, 10);
+  return new Date(Date.now() + BRAND_UTC_OFFSET_HOURS * 3_600_000)
+    .toISOString()
+    .slice(0, 10);
 }
 export function addDaysIso(iso: string, days: number) {
   const d = fromIso(iso);
@@ -42,7 +52,18 @@ type Props = {
   "aria-label"?: string;
 };
 
-export function DatePicker({ name, id, value, defaultValue = "", onChange, placeholder = "Pick a date", className, required, clearable = true, ...rest }: Props) {
+export function DatePicker({
+  name,
+  id,
+  value,
+  defaultValue = "",
+  onChange,
+  placeholder = "Pick a date",
+  className,
+  required,
+  clearable = true,
+  ...rest
+}: Props) {
   const [inner, setInner] = useState(defaultValue);
   const [open, setOpen] = useState(false);
   const current = value ?? inner;
@@ -53,7 +74,7 @@ export function DatePicker({ name, id, value, defaultValue = "", onChange, place
   const presets = () => {
     const today = brandTodayIso();
     const dow = fromIso(today).getDay();
-    const nextMonday = addDaysIso(today, ((8 - dow) % 7) || 7);
+    const nextMonday = addDaysIso(today, (8 - dow) % 7 || 7);
     return [
       { label: "Today", iso: today },
       { label: "Tomorrow", iso: addDaysIso(today, 1) },
@@ -63,56 +84,74 @@ export function DatePicker({ name, id, value, defaultValue = "", onChange, place
   };
   return (
     <>
-      {name ? <input type="hidden" name={name} value={current} required={required} /> : null}
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger
-          render={
-            <Button
-              id={id}
-              type="button"
-              variant="outline"
-              aria-label={rest["aria-label"]}
-              className={cn("h-10 justify-start gap-2 bg-card px-3 font-normal", !current && "text-muted-foreground", className)}
-            />
-          }
-        >
-          <CalendarIcon className="size-4 text-muted-foreground" />
-          <span className="truncate">{current ? formatDay(current) : placeholder}</span>
-          {clearable && current ? (
-            <span
-              role="button"
-              tabIndex={-1}
-              aria-label="Clear date"
-              className="ml-auto rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground"
-              onClick={(e) => {
-                e.stopPropagation();
-                set("");
-              }}
-            >
-              <XIcon className="size-3.5" />
+      {name ? (
+        <input type="hidden" name={name} value={current} required={required} />
+      ) : null}
+      <span className={cn("relative inline-flex", className)}>
+        <Popover open={open} onOpenChange={setOpen}>
+          <PopoverTrigger
+            render={
+              <Button
+                id={id}
+                type="button"
+                variant="outline"
+                aria-label={rest["aria-label"]}
+                className={cn(
+                  "h-10 w-full justify-start gap-2 bg-card px-3 font-normal",
+                  clearable && current && "pr-9",
+                  !current && "text-muted-foreground",
+                )}
+              />
+            }
+          >
+            <CalendarIcon className="size-4 text-muted-foreground" />
+            <span className="truncate">
+              {current ? formatDay(current) : placeholder}
             </span>
-          ) : null}
-        </PopoverTrigger>
-        <PopoverContent align="start" className="w-auto p-0">
-          <DatePresets presets={presets} onPick={(iso) => { set(iso); setOpen(false); }} />
-          <Calendar
-            mode="single"
-            selected={current ? fromIso(current) : undefined}
-            defaultMonth={current ? fromIso(current) : undefined}
-            weekStartsOn={1}
-            onSelect={(d) => {
-              if (d) set(toIso(d));
-              setOpen(false);
-            }}
-            className="bg-transparent"
-          />
-        </PopoverContent>
-      </Popover>
+          </PopoverTrigger>
+          <PopoverContent align="start" className="w-auto p-0">
+            <DatePresets
+              presets={presets}
+              onPick={(iso) => {
+                set(iso);
+                setOpen(false);
+              }}
+            />
+            <Calendar
+              mode="single"
+              selected={current ? fromIso(current) : undefined}
+              defaultMonth={current ? fromIso(current) : undefined}
+              weekStartsOn={1}
+              onSelect={(d) => {
+                if (d) set(toIso(d));
+                setOpen(false);
+              }}
+              className="bg-transparent"
+            />
+          </PopoverContent>
+        </Popover>
+        {clearable && current ? (
+          <button
+            type="button"
+            aria-label="Clear date"
+            className="absolute top-1/2 right-2 -translate-y-1/2 cursor-pointer rounded p-1 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+            onClick={() => set("")}
+          >
+            <XIcon className="size-3.5" />
+          </button>
+        ) : null}
+      </span>
     </>
   );
 }
 
-function DatePresets({ presets, onPick }: { presets: () => { label: string; iso: string }[]; onPick: (iso: string) => void }) {
+function DatePresets({
+  presets,
+  onPick,
+}: {
+  presets: () => { label: string; iso: string }[];
+  onPick: (iso: string) => void;
+}) {
   // Presets are computed on click so render stays pure.
   const labels = ["Today", "Tomorrow", "Next Monday", "In a week"];
   return (
