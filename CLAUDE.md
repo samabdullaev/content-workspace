@@ -1,4 +1,7 @@
-# Project context (read first)
+@AGENTS.md
+
+
+# Postbrain — project context (read first)
 
 Hackathon MVP for **Zero to One: 48h AI Hackathon** (si-hackathon.uz, Founders Hub, Tashkent). Solo builder: Sam.
 
