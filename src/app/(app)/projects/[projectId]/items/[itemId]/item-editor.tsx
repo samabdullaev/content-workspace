@@ -10,13 +10,13 @@ import { findAiPhrases } from "@/lib/ai/style";
 import { LANGUAGE_LABELS, PLATFORMS, RUBRIC_COLOR_STYLES, RULE_KIND_STYLES, STATUS_STYLES } from "@/lib/constants";
 import type { Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
-import { chooseOption, draftOptions, publishNow, resolveRule, saveAndLearn, updateItem } from "./actions";
+import { cancelSchedule, chooseOption, draftOptions, publishNow, resolveRule, saveAndLearn, schedulePost, updateItem } from "./actions";
 
 type Tables = Database["public"]["Tables"];
 type Enums = Database["public"]["Enums"];
 export type EditorItem = Pick<
   Tables["content_items"]["Row"],
-  "id" | "title" | "raw_input" | "body" | "language" | "status" | "planned_for" | "check_text" | "check_media" | "check_design"
+  "id" | "title" | "raw_input" | "body" | "language" | "status" | "planned_for" | "scheduled_at" | "check_text" | "check_media" | "check_design"
 >;
 type Option = Pick<Tables["draft_options"]["Row"], "id" | "label" | "body" | "chosen">;
 type Rule = Pick<Tables["brand_rules"]["Row"], "id" | "kind" | "text">;
@@ -69,6 +69,7 @@ export function ItemEditor({
   const [error, setError] = useState<string>();
   const [message, setMessage] = useState<string>();
   const [postUrl, setPostUrl] = useState<string>();
+  const [when, setWhen] = useState(() => (item.planned_for ? `${item.planned_for}T10:00` : ""));
   const [action, setAction] = useState<string | null>(null);
   const [, startTransition] = useTransition();
   const platform = channel?.platform ?? "telegram";
@@ -230,6 +231,30 @@ export function ItemEditor({
                 >
                   {action === "publish" ? "Publishing…" : "Publish to Telegram"}
                 </Button>
+              ) : null}
+              {item.status === "approved" && channel?.platform === "telegram" && channel.external_id ? (
+                <span className="flex basis-full flex-wrap items-center gap-2 border-t pt-3">
+                  <label htmlFor="when" className="text-sm text-muted-foreground">
+                    Or schedule for
+                  </label>
+                  <Input id="when" type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} className="w-56" />
+                  <Button
+                    variant="outline"
+                    disabled={busy || !when}
+                    onClick={() => run("schedule", () => schedulePost(projectId, item.id, new Date(when).toISOString()))}
+                  >
+                    {action === "schedule" ? "Scheduling…" : "Schedule"}
+                  </Button>
+                </span>
+              ) : null}
+              {item.status === "scheduled" && item.scheduled_at ? (
+                <span className="flex basis-full items-center gap-3 rounded-xl bg-[#e6f0ff] px-3 py-2 text-sm text-[#1f57b8]">
+                  ◕ Scheduled for{" "}
+                  {new Date(item.scheduled_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+                  <Button variant="ghost" size="sm" className="ml-auto" disabled={busy} onClick={() => run("cancel", () => cancelSchedule(projectId, item.id))}>
+                    Cancel
+                  </Button>
+                </span>
               ) : null}
               {message ? <span className="text-sm text-muted-foreground">{message}</span> : null}
               {postUrl || item.status === "published" ? (

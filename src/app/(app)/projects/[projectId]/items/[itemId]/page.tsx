@@ -10,7 +10,7 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
   const supabase = await createClient();
   const { data: item, error } = await supabase
     .from("content_items")
-    .select("id, title, raw_input, body, language, status, planned_for, check_text, check_media, check_design, rubric_id, channel_id")
+    .select("id, title, raw_input, body, language, status, planned_for, scheduled_at, check_text, check_media, check_design, rubric_id, channel_id")
     .eq("id", itemId)
     .eq("project_id", projectId)
     .maybeSingle();

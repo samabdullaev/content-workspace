@@ -270,3 +270,59 @@ export async function publishNow(projectId: string, itemId: string): Promise<Res
     throw err;
   }
 }
+
+async function checkPublishable(projectId: string, itemId: string) {
+  const supabase = await createClient();
+  const { data: item, error } = await supabase
+    .from("content_items")
+    .select("id, body, status, channel_id")
+    .eq("id", itemId)
+    .eq("project_id", projectId)
+    .single();
+  if (error) return { error: "Post not found." } as const;
+  if (item.status !== "approved") return { error: "Approve the post first." } as const;
+  const body = item.body?.trim() ?? "";
+  if (!body) return { error: "The post is empty." } as const;
+  const slots = body.match(/\[[^\]\n]{1,40}\]/g);
+  if (slots) return { error: `Fill these first: ${slots.join(" ")}` } as const;
+  const { data: channel } = item.channel_id
+    ? await supabase.from("channels").select("platform, external_id").eq("id", item.channel_id).single()
+    : { data: null };
+  if (!channel || channel.platform !== "telegram" || !channel.external_id) {
+    return { error: "Connect this post's Telegram channel first (Channels page)." } as const;
+  }
+  return { supabase } as const;
+}
+
+export async function schedulePost(projectId: string, itemId: string, when: string): Promise<Result> {
+  const at = new Date(when);
+  if (Number.isNaN(at.getTime())) return { error: "Pick a date and time." };
+  if (at.getTime() < Date.now() + 60_000) return { error: "Pick a time at least a minute from now." };
+  const check = await checkPublishable(projectId, itemId);
+  if ("error" in check) return { error: check.error };
+  const { error } = await check.supabase
+    .from("content_items")
+    .update({ status: "scheduled", scheduled_at: at.toISOString() })
+    .eq("id", itemId)
+    .eq("status", "approved");
+  if (error) return { error: error.message };
+  revalidatePath(itemPath(projectId, itemId));
+  revalidatePath(`/projects/${projectId}/plan`);
+  return {};
+}
+
+export async function cancelSchedule(projectId: string, itemId: string): Promise<Result> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("content_items")
+    .update({ status: "approved", scheduled_at: null })
+    .eq("id", itemId)
+    .eq("project_id", projectId)
+    .eq("status", "scheduled")
+    .not("scheduled_at", "is", null)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "It's already being published." };
+  revalidatePath(itemPath(projectId, itemId));
+  return {};
+}
