@@ -39,3 +39,19 @@ export function findAiPhrases(text: string): string[] {
   const haystack = normaliseApostrophes(text);
   return AI_PHRASES.filter(({ phrase }) => haystack.includes(normaliseApostrophes(phrase))).map((p) => p.phrase);
 }
+
+// Visible placeholders the AI leaves for missing facts, like [vaqt] or [speaker name].
+// One definition for the editor checks and the publish guards.
+const SLOT_PATTERN = /\[[^\]\n]{1,40}\]/g;
+
+export type Slot = { text: string; index: number };
+
+export function findSlots(text: string): Slot[] {
+  return Array.from(text.matchAll(SLOT_PATTERN), (m) => ({ text: m[0], index: m.index }));
+}
+
+/** Where each AI-sounding phrase first appears in the text (same normalisation as findAiPhrases). */
+export function locateAiPhrases(text: string): Slot[] {
+  const haystack = normaliseApostrophes(text);
+  return findAiPhrases(text).map((phrase) => ({ text: phrase, index: haystack.indexOf(normaliseApostrophes(phrase)) }));
+}

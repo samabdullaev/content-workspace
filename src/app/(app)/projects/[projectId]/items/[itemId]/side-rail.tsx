@@ -1,0 +1,162 @@
+"use client";
+
+import { useState } from "react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { findSlots, locateAiPhrases, type Slot } from "@/lib/ai/style";
+import { LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
+import { cn } from "@/lib/utils";
+import { updateItem } from "./actions";
+import { formatBrandDateTime, type Channel, type EditorItem } from "./editor-utils";
+
+type Field = "body" | "title";
+
+function Chip({ slot, tone, onClick }: { slot: Slot; tone: "warn" | "ai"; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={cn(
+        "cursor-pointer rounded-md border px-1.5 py-0.5 font-mono text-xs hover:border-foreground",
+        tone === "warn" ? "border-[#ffd3bf] bg-[#fff4ee] text-[#b23d0c]" : "border-[#e2d9fd] bg-[#f6f3ff] text-[#5b3fc4]",
+      )}
+    >
+      {slot.text}
+    </button>
+  );
+}
+
+function Row({ label, ok, value, children }: { label: string; ok: boolean; value?: string; children?: React.ReactNode }) {
+  return (
+    <li className="flex flex-col gap-1.5 py-2">
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-muted-foreground">{label}</span>
+        <span className={cn("text-right font-medium", ok ? "text-[#18794e]" : "text-[#b23d0c]")}>
+          {value} {ok ? "✓" : "!"}
+        </span>
+      </div>
+      {children ? <div className="flex flex-wrap gap-1">{children}</div> : null}
+    </li>
+  );
+}
+
+/** Deterministic checks. Every problem is a button that selects it in the editor. */
+export function Checks({
+  title,
+  body,
+  platform,
+  onSelect,
+}: {
+  title: string;
+  body: string;
+  platform: keyof typeof PLATFORMS;
+  onSelect: (field: Field, slot: Slot) => void;
+}) {
+  const max = PLATFORMS[platform].maxChars;
+  const empty = !body.trim();
+  const slots = findSlots(body);
+  const titleSlots = findSlots(title);
+  const phrases = locateAiPhrases(body);
+  return (
+    <ul className="flex flex-col divide-y text-sm">
+      {empty ? (
+        <Row label="Post" ok={false} value="Empty" />
+      ) : (
+        <Row label="Length" ok={body.length <= max} value={`${body.length} / ${max}`} />
+      )}
+      <Row label="Slots to fill" ok={slots.length === 0 && !empty} value={empty ? "—" : slots.length ? String(slots.length) : "None"}>
+        {slots.map((slot) => (
+          <Chip key={`b${slot.index}`} slot={slot} tone="warn" onClick={() => onSelect("body", slot)} />
+        ))}
+      </Row>
+      {titleSlots.length ? (
+        <Row label="Slots in the title" ok={false} value={String(titleSlots.length)}>
+          {titleSlots.map((slot) => (
+            <Chip key={`t${slot.index}`} slot={slot} tone="warn" onClick={() => onSelect("title", slot)} />
+          ))}
+        </Row>
+      ) : null}
+      <Row label="AI-sounding phrases" ok={phrases.length === 0 && !empty} value={empty ? "—" : phrases.length ? String(phrases.length) : "None"}>
+        {phrases.map((slot) => (
+          <Chip key={`p${slot.index}`} slot={slot} tone="ai" onClick={() => onSelect("body", slot)} />
+        ))}
+      </Row>
+    </ul>
+  );
+}
+
+const PRODUCTION = [
+  ["check_text", "Text"],
+  ["check_media", "Photos or video"],
+  ["check_design", "Design"],
+] as const;
+
+/** Production checklist: ticks are saved at once and roll back if the save fails. */
+export function Production({ projectId, item }: { projectId: string; item: EditorItem }) {
+  const [checks, setChecks] = useState({ check_text: item.check_text, check_media: item.check_media, check_design: item.check_design });
+  const [pending, setPending] = useState<string | null>(null);
+  const [error, setError] = useState<string>();
+
+  async function toggle(field: (typeof PRODUCTION)[number][0], value: boolean) {
+    setChecks((c) => ({ ...c, [field]: value }));
+    setPending(field);
+    setError(undefined);
+    const result = await updateItem(projectId, item.id, { [field]: value });
+    setPending(null);
+    if (result.error) {
+      setChecks((c) => ({ ...c, [field]: !value }));
+      setError(result.error);
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-1">
+      {PRODUCTION.map(([field, label]) => (
+        <label key={field} className="flex cursor-pointer items-center gap-2.5 py-1 text-sm">
+          <Checkbox checked={checks[field]} disabled={pending === field} onCheckedChange={(v) => toggle(field, v)} />
+          {label}
+        </label>
+      ))}
+      {error ? (
+        <p role="alert" className="text-xs text-destructive">
+          {error}
+        </p>
+      ) : null}
+    </div>
+  );
+}
+
+export function Details({ item, channel, postUrl }: { item: EditorItem; channel: Channel; postUrl: string | null }) {
+  const rows: [string, React.ReactNode][] = [
+    ["Channel", channel ? `${PLATFORMS[channel.platform].label} · ${channel.handle ?? channel.name}` : "Not set"],
+    ["Language", LANGUAGE_LABELS[item.language]],
+    ["Created", formatBrandDateTime(item.created_at)],
+    ["Last saved", formatBrandDateTime(item.updated_at)],
+  ];
+  if (item.scheduled_at) rows.push(["Goes out", formatBrandDateTime(item.scheduled_at)]);
+  if (item.published_at) {
+    rows.push([
+      "Published",
+      <>
+        {formatBrandDateTime(item.published_at)}
+        {postUrl ? (
+          <>
+            {" · "}
+            <a href={postUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
+              Open
+            </a>
+          </>
+        ) : null}
+      </>,
+    ]);
+  }
+  return (
+    <dl className="flex flex-col divide-y text-sm">
+      {rows.map(([label, value]) => (
+        <div key={label} className="flex justify-between gap-3 py-2">
+          <dt className="text-muted-foreground">{label}</dt>
+          <dd className="text-right">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}

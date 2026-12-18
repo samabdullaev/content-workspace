@@ -1,78 +1,121 @@
 "use client";
 
-import { brandDateTimeToIso, DateTimePicker } from "@/components/app/controls/date-time-picker";
 import Link from "next/link";
-import { useState, useTransition } from "react";
-import { AiMark } from "@/components/brand/logo";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { DatePicker } from "@/components/app/controls/date-picker";
+import { AiMark, TelegramMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { findAiPhrases } from "@/lib/ai/style";
-import { LANGUAGE_LABELS, PLATFORMS, RUBRIC_COLOR_STYLES, RULE_KIND_STYLES, STATUS_STYLES } from "@/lib/constants";
-import type { Database } from "@/lib/supabase/database.types";
+import { findAiPhrases, findSlots, type Slot } from "@/lib/ai/style";
+import { itemReason } from "@/lib/item-reason";
+import { LANGUAGE_LABELS, PLATFORMS, RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { cancelSchedule, chooseOption, draftOptions, publishNow, resolveRule, saveAndLearn, schedulePost, updateItem } from "./actions";
+import { cancelSchedule, chooseOption, draftOptions, learnFromEdit, moveStatus, publishNow, schedulePost, updateItem } from "./actions";
+import { DraftCards, DraftSkeletons, PickedStrip } from "./draft-compare";
+import {
+  currentStep,
+  formatBrandDateTime,
+  formatBrandTime,
+  OPTION_STYLES,
+  selectInField,
+  telegramPostUrl,
+  type Channel,
+  type EditorItem,
+  type Option,
+  type Rubric,
+  type Rule,
+  type Status,
+} from "./editor-utils";
+import { RuleSuggestions } from "./rule-suggestions";
+import { SchedulePanel } from "./schedule-panel";
+import { Checks, Details, Production } from "./side-rail";
+import { StepBar } from "./step-bar";
+import { CharRing, Kbd, TelegramBubble } from "./telegram-bubble";
+import { useAutosave, type SaveState } from "./use-autosave";
 
-type Tables = Database["public"]["Tables"];
-type Enums = Database["public"]["Enums"];
-export type EditorItem = Pick<
-  Tables["content_items"]["Row"],
-  "id" | "title" | "raw_input" | "body" | "language" | "status" | "planned_for" | "scheduled_at" | "check_text" | "check_media" | "check_design"
->;
-type Option = Pick<Tables["draft_options"]["Row"], "id" | "label" | "body" | "chosen">;
-type Rule = Pick<Tables["brand_rules"]["Row"], "id" | "kind" | "text" | "evidence">;
-type Rubric = Pick<Tables["rubrics"]["Row"], "name" | "color"> | null;
-type Channel = Pick<Tables["channels"]["Row"], "name" | "handle" | "platform" | "external_id"> | null;
+export type { EditorItem } from "./editor-utils";
 
-const OPTION_LABELS: Record<Enums["option_label"], string> = { typical: "Typical", bold: "Bold", rare: "Rare" };
+type Result = { error?: string };
+type Action = {
+  label: string;
+  onClick?: () => void;
+  href?: string;
+  pending?: boolean;
+  pendingLabel?: string;
+  disabled?: boolean;
+  kbd?: string;
+};
+type Confirm = { kind: "pick"; option: Option } | { kind: "regenerate" } | null;
 
-function CharRing({ used, max }: { used: number; max: number }) {
-  const ratio = Math.min(used / max, 1);
-  const r = 8;
-  const c = 2 * Math.PI * r;
-  const color = ratio >= 0.95 ? "#c2362b" : ratio >= 0.8 ? "#d98a00" : "#a3a09a";
+const LOCKED: Status[] = ["scheduled", "published", "archived"];
+const field = (id: string) => document.getElementById(id) as HTMLTextAreaElement | null;
+const UNSAVED = "Your text isn't saved yet, so nothing changed. Press Retry next to the save status.";
+
+/** Per-action pending and error state, so one slow action never freezes the others. */
+function useActions() {
+  const [pending, setPending] = useState<Record<string, boolean>>({});
+  const [errors, setErrors] = useState<Record<string, string | undefined>>({});
+  const run = useCallback(async <T extends Result>(name: string, fn: () => Promise<T>): Promise<T | null> => {
+    setPending((p) => ({ ...p, [name]: true }));
+    setErrors((e) => ({ ...e, [name]: undefined }));
+    try {
+      const result = await fn();
+      if (result.error) {
+        setErrors((e) => ({ ...e, [name]: result.error }));
+        return null;
+      }
+      return result;
+    } catch (err) {
+      console.error(`${name} failed:`, err);
+      setErrors((e) => ({ ...e, [name]: "Something went wrong. Try again." }));
+      return null;
+    } finally {
+      setPending((p) => ({ ...p, [name]: false }));
+    }
+  }, []);
+  const clear = useCallback((name: string) => setErrors((e) => ({ ...e, [name]: undefined })), []);
+  return { pending, errors, run, clear };
+}
+
+function SaveIndicator({ state, savedAt, onRetry }: { state: SaveState; savedAt: string; onRetry: () => void }) {
+  if (state.kind === "error") {
+    return (
+      <span className="flex items-center gap-1 text-xs text-destructive" role="alert">
+        Not saved
+        <Button size="xs" variant="ghost" onClick={onRetry}>
+          Retry
+        </Button>
+      </span>
+    );
+  }
+  const text =
+    state.kind === "saving" ? "Saving…" : state.kind === "dirty" ? "Editing…" : `Saved · ${formatBrandTime(state.at ?? savedAt)}`;
   return (
-    <span className="flex items-center gap-1.5 text-xs text-muted-foreground" title={`${used} of ${max} characters`}>
-      <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-        <circle cx="10" cy="10" r={r} fill="none" stroke="#e7e5e0" strokeWidth="2.5" />
-        <circle
-          cx="10"
-          cy="10"
-          r={r}
-          fill="none"
-          stroke={color}
-          strokeWidth="2.5"
-          strokeLinecap="round"
-          strokeDasharray={c}
-          strokeDashoffset={c * (1 - ratio)}
-          transform="rotate(-90 10 10)"
-        />
-      </svg>
-      {max - used}
+    <span className="text-xs whitespace-nowrap text-muted-foreground" aria-live="polite">
+      {text}
     </span>
   );
 }
 
-function Checks({ body, platform }: { body: string; platform: Enums["platform"] }) {
-  const max = PLATFORMS[platform].maxChars;
-  const phrases = findAiPhrases(body);
-  const slots = body.match(/\[[^\]\n]{1,40}\]/g) ?? [];
-  const rows = [
-    { label: "Length", ok: body.length <= max, value: `${body.length} / ${max}` },
-    { label: "AI-sounding phrases", ok: phrases.length === 0, value: phrases.length ? phrases.join(", ") : "None" },
-    { label: "Empty slots to fill", ok: slots.length === 0, value: slots.length ? slots.join(" ") : "None" },
-  ];
+function ActionButton({ action, primary }: { action: Action; primary?: boolean }) {
+  const variant = primary ? "default" : "ghost";
+  if (action.href) {
+    return (
+      <Button
+        variant={variant}
+        nativeButton={false}
+        render={action.href.startsWith("http") ? <a href={action.href} target="_blank" rel="noreferrer" /> : <Link href={action.href} />}
+      >
+        {action.label}
+      </Button>
+    );
+  }
   return (
-    <ul className="flex flex-col gap-2 text-sm">
-      {rows.map((row) => (
-        <li key={row.label} className="flex justify-between gap-3">
-          <span className="text-muted-foreground">{row.label}</span>
-          <span className={cn("text-right", row.ok ? "text-[#18794e]" : "text-[#b23d0c]")}>
-            {row.value} {row.ok ? "✓" : "!"}
-          </span>
-        </li>
-      ))}
-    </ul>
+    <Button variant={variant} disabled={action.disabled || action.pending} onClick={action.onClick}>
+      {action.pending ? (action.pendingLabel ?? `${action.label}…`) : action.label}
+      {action.kbd && !action.pending ? <Kbd>{action.kbd}</Kbd> : null}
+    </Button>
   );
 }
 
@@ -91,261 +134,534 @@ export function ItemEditor({
   rubric: Rubric;
   channel: Channel;
 }) {
+  const [title, setTitle] = useState(item.title);
   const [notes, setNotes] = useState(item.raw_input ?? "");
   const [body, setBody] = useState(item.body ?? "");
-  const [title, setTitle] = useState(item.title);
-  const [error, setError] = useState<string>();
-  const [message, setMessage] = useState<string>();
-  const [postUrl, setPostUrl] = useState<string>();
-  const [when, setWhen] = useState<string | null>(() => (item.planned_for ? brandDateTimeToIso(item.planned_for, "10:00") : null));
-  const [action, setAction] = useState<string | null>(null);
-  const [, startTransition] = useTransition();
-  const platform = channel?.platform ?? "telegram";
-  const status = STATUS_STYLES[item.status];
+  const [focusedRaw, setFocused] = useState(1);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [compareOpen, setCompareOpen] = useState(false);
+  const [confirm, setConfirm] = useState<Confirm>(null);
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [learnNote, setLearnNote] = useState<string>();
+  const [postUrl, setPostUrl] = useState<string | null>(null);
+  const { pending, errors, run, clear } = useActions();
 
-  function run(
-    name: string,
-    fn: () => Promise<{ error?: string; proposed?: number; url?: string }>,
-    onDone?: (r: { proposed?: number; url?: string }) => void,
-  ) {
-    setError(undefined);
-    setMessage(undefined);
-    setAction(name);
-    startTransition(async () => {
-      const result = await fn();
-      setAction(null);
-      if (result.error) setError(result.error);
-      else onDone?.(result);
+  const save = useCallback((fields: Parameters<typeof updateItem>[2]) => updateItem(projectId, item.id, fields), [projectId, item.id]);
+  const autosave = useAutosave(save);
+  const { flush } = autosave;
+
+  useEffect(() => {
+    if (autosave.state.kind !== "error") return;
+    toast.error(`Couldn't save: ${autosave.state.error}`, { id: "autosave", action: { label: "Retry", onClick: () => void flush() } });
+  }, [autosave.state, flush]);
+
+  const platform = channel?.platform ?? "telegram";
+  const channelName = channel?.name ?? "Your channel";
+  const status = item.status;
+  const chosen = options.find((o) => o.chosen);
+  const focused = Math.max(0, Math.min(focusedRaw, options.length - 1));
+  const step = currentStep(status, options, body);
+  const edited = Boolean(chosen) && body.trim() !== chosen!.body.trim();
+  const editable = !LOCKED.includes(status);
+  const slots = findSlots(body);
+  const phrases = findAiPhrases(body);
+  const url = postUrl ?? telegramPostUrl(channel, item.external_post_id);
+  const telegramReady = channel?.platform === "telegram" && Boolean(channel.external_id);
+  const showCompare = !pending.draft && options.length > 0 && (step === 1 || compareOpen);
+
+  // ---------- actions ----------
+  function writeDrafts() {
+    setConfirm(null);
+    void run("draft", async () => {
+      await flush();
+      return draftOptions(projectId, item.id, notes);
+    }).then((r) => {
+      if (!r) return;
+      setFocused(1);
+      setCompareOpen(true);
     });
   }
 
-  const busy = action !== null;
+  function requestDrafts() {
+    if (options.length > 0) setConfirm({ kind: "regenerate" });
+    else writeDrafts();
+  }
+
+  function applyPick(option: Option) {
+    setConfirm(null);
+    void run("pick", async () => {
+      // The server writes the picked draft as the body, so a queued body save must not overwrite it.
+      autosave.discard("body");
+      await flush();
+      return chooseOption(projectId, item.id, option.id);
+    }).then((r) => {
+      if (!r) return;
+      setBody(option.body);
+      setCompareOpen(false);
+      requestAnimationFrame(() => field("body")?.focus());
+    });
+  }
+
+  function pick(option: Option) {
+    if (body.trim() && body !== option.body && (!chosen || edited)) setConfirm({ kind: "pick", option });
+    else applyPick(option);
+  }
+
+  function learn() {
+    setLearnNote(undefined);
+    void run("learn", async () => {
+      if (!(await flush())) return { error: UNSAVED };
+      return learnFromEdit(projectId, item.id);
+    }).then((r) => {
+      if (!r) return;
+      const n = r.proposed ?? 0;
+      setLearnNote(n ? `${n} new rule${n > 1 ? "s" : ""} from your edit, below.` : (r.skipped ?? "Nothing general to learn from this edit."));
+    });
+  }
+
+  function move(to: Status) {
+    const from = status;
+    void run("move", async () => {
+      if (!(await flush())) return { error: UNSAVED };
+      return moveStatus(projectId, item.id, from, to);
+    }).then((r) => {
+      // Learning runs once, when the post leaves editing, and only if the text was changed.
+      if (r && (from === "drafting" || from === "idea") && (to === "in_review" || to === "approved") && edited) learn();
+    });
+  }
+
+  function approveOrFill() {
+    if (slots.length) selectInField(field("body"), slots[0].index, slots[0].text.length);
+    else move("approved");
+  }
+
+  function publish() {
+    void run("publish", async () => {
+      if (!(await flush())) return { error: UNSAVED };
+      return publishNow(projectId, item.id);
+    }).then((r) => {
+      if (r?.url) setPostUrl(r.url);
+    });
+  }
+
+  function schedule(iso: string) {
+    void run("schedule", async () => {
+      if (!(await flush())) return { error: UNSAVED };
+      if (status === "scheduled") {
+        const cancelled = await cancelSchedule(projectId, item.id);
+        if (cancelled.error) return cancelled;
+      }
+      return schedulePost(projectId, item.id, iso);
+    }).then((r) => {
+      if (r) setScheduleOpen(false);
+    });
+  }
+
+  function cancel() {
+    const previous = item.scheduled_at;
+    void run("cancel", () => cancelSchedule(projectId, item.id)).then((r) => {
+      if (!r) return;
+      toast("Schedule cancelled", {
+        duration: 10_000,
+        action: previous
+          ? { label: "Undo", onClick: () => void run("schedule", () => schedulePost(projectId, item.id, previous)) }
+          : undefined,
+      });
+    });
+  }
+
+  function copyText() {
+    navigator.clipboard.writeText(body).then(
+      () => toast.success(`Copied. Paste it into ${PLATFORMS[platform].label}.`),
+      () => toast.error("Couldn't copy. Select the text and copy it by hand."),
+    );
+  }
+
+  function selectProblem(target: "body" | "title", slot: Slot) {
+    selectInField(field(target === "body" ? "body" : "post-title"), slot.index, slot.text.length);
+  }
+
+  function openStep(index: number) {
+    if (index === 0) setNotesOpen(true);
+    if (index === 1) setCompareOpen(true);
+    const target = ["notes", "drafts", "edit"][index];
+    if (target) requestAnimationFrame(() => document.getElementById(target)?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+
+  // ---------- the one next action ----------
+  let primary: Action | null = null;
+  const secondary: Action[] = [];
+  let note: React.ReactNode = null;
+  const fillLabel = `Fill ${slots.length} slot${slots.length === 1 ? "" : "s"} to approve`;
+
+  if (status === "archived") {
+    note = "Archived. Restore it from Plan to keep working on it.";
+  } else if (step === 0) {
+    primary = { label: "Write 3 drafts", onClick: requestDrafts, pending: pending.draft, pendingLabel: "Writing…", kbd: "⌘⏎" };
+  } else if (step === 1) {
+    const option = options[focused];
+    primary = { label: `Use ${OPTION_STYLES[option.label].label}`, onClick: () => pick(option), pending: pending.pick, kbd: "⏎" };
+    secondary.push({ label: "Write new drafts", onClick: requestDrafts, pending: pending.draft, pendingLabel: "Writing…" });
+  } else if (status === "idea" || status === "drafting") {
+    primary = { label: "Send for review", onClick: () => move("in_review"), pending: pending.move, disabled: !body.trim(), kbd: "⌘⏎" };
+    secondary.push({ label: slots.length ? fillLabel : "Approve now", onClick: approveOrFill, pending: pending.move, disabled: !body.trim() });
+  } else if (status === "in_review") {
+    primary = { label: slots.length ? fillLabel : "Approve", onClick: approveOrFill, pending: pending.move, disabled: !body.trim(), kbd: "⌘⏎" };
+    secondary.push({ label: "Back to drafting", onClick: () => move("drafting"), pending: pending.move });
+  } else if (status === "approved") {
+    if (telegramReady) {
+      primary = { label: "Publish now", onClick: publish, pending: pending.publish, pendingLabel: "Publishing…", kbd: "⌘⏎" };
+      secondary.push({ label: "Schedule…", onClick: () => setScheduleOpen((o) => !o) });
+    } else if (channel && channel.platform !== "telegram") {
+      primary = { label: "Copy text", onClick: copyText, kbd: "⌘⏎" };
+      note = `${PLATFORMS[channel.platform].label} posts are copied and pasted by hand for now.`;
+    } else if (channel) {
+      primary = { label: "Connect channel", href: `/projects/${projectId}/channels` };
+      note = `Connect ${channel.handle ?? channel.name} to publish.`;
+    } else {
+      note = "This post has no channel. Set one on Plan to publish.";
+    }
+    secondary.push({ label: "Back to drafting", onClick: () => move("drafting"), pending: pending.move });
+  } else if (status === "scheduled") {
+    note = item.scheduled_at ? `◕ Goes out ${formatBrandDateTime(item.scheduled_at)} (Tashkent)` : "Publishing now…";
+    if (item.scheduled_at) {
+      primary = { label: "Reschedule", onClick: () => setScheduleOpen((o) => !o) };
+      secondary.push({ label: "Cancel schedule", onClick: cancel, pending: pending.cancel, pendingLabel: "Cancelling…" });
+    }
+  } else if (status === "published") {
+    note = <span className="text-[#18794e]">✓ Published{item.published_at ? ` ${formatBrandDateTime(item.published_at)}` : ""}</span>;
+    if (url) primary = { label: "View on Telegram", href: url };
+  }
+
+  const barError = errors.draft ?? errors.move ?? errors.publish ?? errors.schedule ?? errors.cancel;
+
+  // ---------- keyboard ----------
+  const keys = useRef({ primary, step, showCompare, options, focused, flush, pick });
+  useEffect(() => {
+    keys.current = { primary, step, showCompare, options, focused, flush, pick };
+  });
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const k = keys.current;
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "s") {
+        e.preventDefault();
+        void k.flush();
+        return;
+      }
+      if (mod && e.key === "Enter") {
+        if (k.primary?.onClick && !k.primary.disabled && !k.primary.pending) {
+          e.preventDefault();
+          k.primary.onClick();
+        }
+        return;
+      }
+      const target = e.target as HTMLElement | null;
+      if (mod || e.altKey || target?.closest("input, textarea, select, [contenteditable=true], [role=dialog], [role=listbox]")) return;
+      if (!k.showCompare) return;
+      const n = Number(e.key);
+      if (n >= 1 && n <= k.options.length) {
+        e.preventDefault();
+        setFocused(n - 1);
+      } else if (e.key === "Enter" && !target?.closest("button, a, [role=button]")) {
+        const option = k.options[k.focused];
+        if (option && !option.chosen) {
+          e.preventDefault();
+          k.pick(option);
+        }
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const status_ = STATUS_STYLES[status];
+  const reason = itemReason({ status, raw_input: notes, scheduled_at: item.scheduled_at, draft_options: options });
+  const showRail = step >= 2;
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-      <div className="flex min-w-0 flex-col gap-4">
-        <Link href={`/projects/${projectId}/plan`} className="text-sm text-muted-foreground hover:text-foreground">
-          ← Back to plan
+    <div className="flex flex-col gap-5">
+      {/* ---------- header ---------- */}
+      <header className="flex flex-col gap-3">
+        <Link href={`/projects/${projectId}/plan`} className="w-fit text-sm text-muted-foreground hover:text-foreground">
+          ← Plan
         </Link>
-        <div className="flex flex-wrap items-center gap-2">
-          {rubric ? (
-            <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold uppercase", RUBRIC_COLOR_STYLES[rubric.color].className)}>{rubric.name}</span>
-          ) : null}
-          <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-medium", status.className)}>
-            {status.symbol} {status.label}
-          </span>
-        </div>
-        <Input
+        <Textarea
+          id="post-title"
           aria-label="Post title"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          onBlur={() => title !== item.title && run("title", () => updateItem(projectId, item.id, { title }))}
-          className="h-auto border-transparent bg-transparent px-0 font-heading text-2xl font-semibold md:text-2xl tracking-tight shadow-none focus-visible:border-input focus-visible:bg-card focus-visible:px-2"
+          rows={1}
           maxLength={200}
+          value={title}
+          readOnly={!editable}
+          onChange={(e) => {
+            const value = e.target.value.replace(/\n/g, " ");
+            setTitle(value);
+            if (value.trim()) autosave.queue({ title: value.trim() });
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              e.currentTarget.blur();
+            }
+          }}
+          onBlur={() => void flush()}
+          className="min-h-0 resize-none rounded-lg border-transparent bg-transparent px-1 py-0.5 -mx-1 font-heading text-2xl leading-snug font-semibold tracking-tight shadow-none hover:border-border focus-visible:border-input focus-visible:bg-card md:text-2xl dark:bg-transparent"
         />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span className={cn("rounded-full px-2.5 py-1 text-xs font-medium", status_.className)}>
+            {status_.symbol} {status_.label}
+          </span>
+          {rubric ? (
+            <span className={cn("rounded-full px-2.5 py-1 text-xs font-semibold uppercase", RUBRIC_COLOR_STYLES[rubric.color].className)}>
+              {rubric.name}
+            </span>
+          ) : null}
+          <span className="flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1 text-xs">
+            {platform === "telegram" ? <TelegramMark className="size-3.5" /> : null}
+            {channel ? (channel.handle ?? channel.name) : "No channel"}
+          </span>
+          <span className="rounded-full border bg-card px-2.5 py-1 text-xs">{LANGUAGE_LABELS[item.language]}</span>
+          <DatePicker
+            aria-label="Planned date"
+            defaultValue={item.planned_for ?? ""}
+            placeholder="Plan a date"
+            onChange={(iso) => void run("planned", () => updateItem(projectId, item.id, { planned_for: iso || null }))}
+            className="h-7 w-auto rounded-full px-2.5 text-xs [&_svg]:size-3.5"
+          />
+          {errors.planned ? <span className="text-xs text-destructive">{errors.planned}</span> : null}
+        </div>
+        <StepBar step={step} reason={reason} onOpen={openStep} />
+      </header>
 
-        <section className="rounded-2xl border bg-card p-4">
-          <label htmlFor="notes" className="text-sm font-semibold">
-            Your raw notes
-          </label>
-          <p className="text-xs text-muted-foreground">What actually happened: facts, numbers, quotes, links. Postbrain writes from these.</p>
-          <Textarea id="notes" rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-2" />
-          <div className="mt-3 flex flex-wrap items-center gap-3">
-            <Button disabled={busy} onClick={() => run("draft", () => draftOptions(projectId, item.id, notes))}>
-              {action === "draft" ? "Writing 3 drafts…" : options.length ? "Write 3 new drafts" : "Write 3 drafts"}
-            </Button>
-            {action === "draft" ? (
-              <span className="flex items-center gap-2 text-sm text-muted-foreground">
-                <AiMark className="size-6 motion-safe:animate-pulse" /> Reading your brand brain, rules and recent posts…
+      <div className={cn("grid items-start gap-5", showRail && "xl:grid-cols-[minmax(0,1fr)_340px]")}>
+        <div className="flex min-w-0 flex-col gap-4">
+          {item.publish_error && status === "approved" ? (
+            <div role="alert" className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#f5c2c0] bg-[#fdeceb] px-4 py-3 text-sm text-[#9b1c1c]">
+              <span className="min-w-0 flex-1">
+                <b className="font-semibold">Didn&apos;t go out.</b> {item.publish_error}
               </span>
-            ) : null}
-          </div>
-        </section>
+              {telegramReady ? (
+                <>
+                  <Button size="sm" disabled={pending.publish} onClick={publish}>
+                    {pending.publish ? "Publishing…" : "Try again"}
+                  </Button>
+                  <Button size="sm" variant="ghost" onClick={() => setScheduleOpen(true)}>
+                    Reschedule
+                  </Button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
 
-        {options.length > 0 ? (
-          <div className="grid gap-3 lg:grid-cols-3">
-            {options.map((option) => (
-              <div
-                key={option.id}
-                className={cn(
-                  "flex flex-col gap-3 rounded-2xl border bg-card p-4",
-                  option.chosen && "border-[1.5px] border-foreground shadow-[0_10px_24px_rgba(17,17,17,0.10)]",
-                )}
-              >
-                <div className="flex items-center gap-2">
-                  <span className="text-sm font-semibold">{OPTION_LABELS[option.label]}</span>
-                  {option.chosen ? <span className="ml-auto rounded-full bg-foreground px-2 py-0.5 text-xs text-white">Picked ✓</span> : null}
+          {/* ---------- notes ---------- */}
+          <section id="notes" className="scroll-mt-4">
+            {step === 0 || notesOpen ? (
+              <div className="rounded-2xl border bg-card p-4">
+                <div className="flex items-baseline justify-between gap-3">
+                  <label htmlFor="notes-field" className="text-sm font-semibold">
+                    Your raw notes
+                  </label>
+                  {step > 0 ? (
+                    <Button size="xs" variant="ghost" onClick={() => setNotesOpen(false)}>
+                      Collapse
+                    </Button>
+                  ) : null}
                 </div>
-                <p className="max-h-72 overflow-y-auto text-sm leading-relaxed whitespace-pre-line">{option.body}</p>
-                <span className="mt-auto text-xs text-muted-foreground">{option.body.length} characters</span>
-                {!option.chosen ? (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={busy}
-                    onClick={() => run("choose", () => chooseOption(projectId, item.id, option.id), () => setBody(option.body))}
-                  >
-                    Use this one
+                <p className="text-xs text-muted-foreground">What actually happened. Postbrain writes only from these facts.</p>
+                <Textarea
+                  id="notes-field"
+                  value={notes}
+                  readOnly={!editable}
+                  placeholder="Date, time, place, speaker, one number, one quote…"
+                  onChange={(e) => {
+                    setNotes(e.target.value);
+                    autosave.queue({ raw_input: e.target.value });
+                  }}
+                  onBlur={() => void flush()}
+                  className="mt-2 min-h-28"
+                />
+                {!notes.trim() ? (
+                  <p className="mt-2 text-xs text-muted-foreground">No notes: drafts will leave [slots] for missing facts.</p>
+                ) : null}
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setNotesOpen(true)}
+                className="flex w-full cursor-pointer items-center gap-2 rounded-2xl border bg-card px-4 py-2.5 text-left text-sm hover:border-foreground/40"
+              >
+                <span className="font-semibold">Notes</span>
+                <span className="min-w-0 flex-1 truncate text-muted-foreground">
+                  {notes.trim() ? `${notes.length} chars · ${notes.trim().split("\n")[0]}` : "No notes"}
+                </span>
+                <span className="text-xs font-medium">Edit</span>
+              </button>
+            )}
+          </section>
+
+          {/* ---------- drafts ---------- */}
+          {pending.draft || options.length > 0 ? (
+            <section id="drafts" aria-label="Drafts" className="flex scroll-mt-4 flex-col gap-3">
+              {step >= 2 && !pending.draft ? (
+                <PickedStrip
+                  picked={chosen}
+                  open={compareOpen}
+                  onToggle={() => setCompareOpen((o) => !o)}
+                  actions={
+                    editable ? (
+                      <Button size="sm" variant="ghost" disabled={pending.draft} onClick={requestDrafts}>
+                        Write new drafts
+                      </Button>
+                    ) : null
+                  }
+                />
+              ) : null}
+              {pending.draft ? <DraftSkeletons /> : null}
+              {showCompare ? (
+                <DraftCards
+                  options={options}
+                  focused={focused}
+                  onFocus={setFocused}
+                  onUse={editable ? pick : () => undefined}
+                  usePending={Boolean(pending.pick) || !editable}
+                  channelName={channelName}
+                />
+              ) : null}
+              {errors.pick ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {errors.pick}
+                </p>
+              ) : null}
+            </section>
+          ) : null}
+
+          {/* ---------- edit ---------- */}
+          {step >= 2 ? (
+            <section id="edit" aria-label="Final post" className="flex scroll-mt-4 flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold">Final post</h2>
+                {editable && edited ? (
+                  <Button size="sm" variant="ghost" disabled={pending.learn} onClick={learn}>
+                    <AiMark className="size-4" />
+                    {pending.learn ? "Learning…" : "Learn from my edit"}
                   </Button>
                 ) : null}
               </div>
-            ))}
-          </div>
-        ) : null}
+              <TelegramBubble
+                channelName={channelName}
+                time={item.scheduled_at ? formatBrandTime(item.scheduled_at) : item.published_at ? formatBrandTime(item.published_at) : undefined}
+              >
+                {editable ? (
+                  <Textarea
+                    id="body"
+                                        aria-label="Post text"
+                    value={body}
+                    placeholder="Write the post here…"
+                    onChange={(e) => {
+                      setBody(e.target.value);
+                      autosave.queue({ body: e.target.value });
+                    }}
+                    onBlur={() => void flush()}
+                    className="min-h-40 resize-none rounded-md border-transparent bg-transparent p-0 text-[14.5px] leading-relaxed shadow-none focus-visible:border-transparent focus-visible:ring-0 md:text-[14.5px] dark:bg-transparent"
+                  />
+                ) : (
+                  <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-line">{body}</p>
+                )}
+              </TelegramBubble>
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <CharRing used={body.length} max={PLATFORMS[platform].maxChars} />
+                {slots.length ? (
+                  <button
+                    type="button"
+                    onClick={() => selectProblem("body", slots[0])}
+                    className="cursor-pointer rounded-full border border-[#ffd3bf] bg-[#fff4ee] px-2 py-0.5 text-[#b23d0c] hover:border-[#b23d0c]"
+                  >
+                    {slots.length} slot{slots.length > 1 ? "s" : ""} to fill
+                  </button>
+                ) : null}
+                {phrases.length ? (
+                  <span className="rounded-full border border-[#e2d9fd] bg-[#f6f3ff] px-2 py-0.5 text-[#5b3fc4]">
+                    {phrases.length} AI-sounding phrase{phrases.length > 1 ? "s" : ""}
+                  </span>
+                ) : null}
+                {pending.learn ? (
+                  <span className="flex items-center gap-1.5 text-muted-foreground">
+                    <AiMark className="size-4 motion-safe:animate-pulse" /> Learning from your edit…
+                  </span>
+                ) : learnNote ? (
+                  <span className="text-muted-foreground">{learnNote}</span>
+                ) : null}
+                {errors.learn ? <span className="text-destructive">{errors.learn}</span> : null}
+              </div>
+              <RuleSuggestions projectId={projectId} itemId={item.id} rules={proposedRules} />
+            </section>
+          ) : null}
 
-        {proposedRules.length > 0 ? (
-          <section className="flex flex-col gap-2">
-            {proposedRules.map((rule) => (
-              <div key={rule.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-[#ffd3bf] bg-[#fff4ee] p-4">
-                <AiMark />
-                <div className="min-w-0 flex-1">
-                  <div className="text-xs font-semibold text-brand-ink">New voice rule from your edit</div>
-                  <div className="mt-0.5 text-sm">
-                    <span className={cn("mr-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium", RULE_KIND_STYLES[rule.kind].className)}>
-                      {RULE_KIND_STYLES[rule.kind].label}
-                    </span>
-                    <b>{rule.text}</b>
-                  </div>
-                  {rule.evidence ? <div className="mt-1 text-xs text-muted-foreground">Because you changed: {rule.evidence}</div> : null}
-                </div>
-                <Button variant="outline" size="sm" disabled={busy} onClick={() => run("rule", () => resolveRule(projectId, item.id, rule.id, false))}>
+          {/* ---------- action bar ---------- */}
+          <div className="sticky bottom-3 z-20 flex flex-col gap-2 rounded-2xl border bg-card/90 p-2.5 shadow-[0_8px_24px_rgba(17,17,17,0.08)] backdrop-blur">
+            {scheduleOpen && (status === "approved" || status === "scheduled") ? (
+              <SchedulePanel
+                plannedFor={item.planned_for}
+                initialIso={item.scheduled_at}
+                pending={Boolean(pending.schedule)}
+                onSchedule={schedule}
+                onClose={() => setScheduleOpen(false)}
+              />
+            ) : null}
+            {barError ? (
+              <p role="alert" className="flex items-center gap-2 px-1 text-sm text-destructive">
+                {barError}
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  onClick={() => ["draft", "move", "publish", "schedule", "cancel"].forEach(clear)}
+                >
                   Dismiss
                 </Button>
-                <Button size="sm" disabled={busy} onClick={() => run("rule", () => resolveRule(projectId, item.id, rule.id, true))}>
-                  Save rule
+              </p>
+            ) : null}
+            {confirm ? (
+              <div className="flex flex-wrap items-center gap-2 px-1">
+                <span className="min-w-0 flex-1 text-sm">
+                  {confirm.kind === "pick"
+                    ? `Replace your edited text with ${OPTION_STYLES[confirm.option.label].label}?`
+                    : `Replace the ${options.length} drafts with new ones? Your post text stays.`}
+                </span>
+                <Button variant="ghost" onClick={() => setConfirm(null)}>
+                  {confirm.kind === "pick" ? "Keep mine" : "Cancel"}
+                </Button>
+                <Button onClick={() => (confirm.kind === "pick" ? applyPick(confirm.option) : writeDrafts())}>
+                  {confirm.kind === "pick" ? "Replace" : "Write new drafts"}
                 </Button>
               </div>
-            ))}
-          </section>
-        ) : null}
-
-        {options.some((o) => o.chosen) || body ? (
-          <section className="rounded-2xl border bg-card p-4">
-            <label htmlFor="body" className="text-sm font-semibold">
-              Final post
-            </label>
-            <p className="text-xs text-muted-foreground">Edit freely. When you save, Postbrain looks at what you changed and suggests rules for next time.</p>
-            <Textarea id="body" rows={10} value={body} onChange={(e) => setBody(e.target.value)} className="mt-2 font-[inherit] leading-relaxed" />
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Button
-                disabled={busy}
-                onClick={() =>
-                  run("save", () => saveAndLearn(projectId, item.id, body), (r) =>
-                    setMessage(r.proposed ? `Saved. ${r.proposed} new rule${r.proposed > 1 ? "s" : ""} to review above.` : "Saved."),
-                  )
-                }
-              >
-                {action === "save" ? "Saving and learning…" : "Save"}
-              </Button>
-              <Button
-                variant="outline"
-                disabled={busy || !body}
-                onClick={() => run("status", () => updateItem(projectId, item.id, { status: "in_review" }))}
-              >
-                Send for review
-              </Button>
-              <Button
-                variant="outline"
-                disabled={busy || !body}
-                onClick={() => run("status", () => updateItem(projectId, item.id, { status: "approved", check_text: true }))}
-              >
-                Approve
-              </Button>
-              {item.status === "approved" && channel?.platform === "telegram" ? (
-                <Button
-                  className="ml-auto"
-                  disabled={busy || !channel.external_id}
-                  title={channel.external_id ? undefined : "Connect the Telegram channel on the Channels page first"}
-                  onClick={() => run("publish", () => publishNow(projectId, item.id), (r) => setPostUrl(r.url))}
-                >
-                  {action === "publish" ? "Publishing…" : "Publish to Telegram"}
-                </Button>
-              ) : null}
-              {item.status === "approved" && channel?.platform === "telegram" && channel.external_id ? (
-                <span className="flex basis-full flex-wrap items-center gap-2 border-t pt-3">
-                  <span className="text-sm text-muted-foreground">Or schedule for</span>
-                  <DateTimePicker defaultDate={item.planned_for ?? ""} onChange={setWhen} />
-                  <Button
-                    variant="outline"
-                    disabled={busy || !when}
-                    onClick={() => run("schedule", () => schedulePost(projectId, item.id, when!))}
-                  >
-                    {action === "schedule" ? "Scheduling…" : "Schedule"}
-                  </Button>
-                </span>
-              ) : null}
-              {item.status === "scheduled" && item.scheduled_at ? (
-                <span className="flex basis-full items-center gap-3 rounded-xl bg-[#e6f0ff] px-3 py-2 text-sm text-[#1f57b8]">
-                  ◕ Scheduled for{" "}
-                  {new Date(item.scheduled_at).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
-                  <Button variant="ghost" size="sm" className="ml-auto" disabled={busy} onClick={() => run("cancel", () => cancelSchedule(projectId, item.id))}>
-                    Cancel
-                  </Button>
-                </span>
-              ) : null}
-              {message ? <span className="text-sm text-muted-foreground">{message}</span> : null}
-              {postUrl || item.status === "published" ? (
-                <span className="basis-full text-sm font-medium text-[#18794e]">
-                  ✓ Published{postUrl ? <> · <a href={postUrl} target="_blank" rel="noreferrer" className="underline">View on Telegram</a></> : null}
-                </span>
-              ) : null}
-            </div>
-          </section>
-        ) : null}
-        {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
-      </div>
-
-      <aside className="flex flex-col gap-4 xl:sticky xl:top-5">
-        <section className="rounded-2xl border bg-card p-4">
-          <h2 className="mb-2 text-sm font-semibold">Details</h2>
-          <dl className="flex flex-col divide-y text-sm">
-            <div className="flex justify-between gap-3 py-2">
-              <dt className="text-muted-foreground">Channel</dt>
-              <dd>{channel ? `${PLATFORMS[channel.platform].label} · ${channel.handle ?? channel.name}` : "Not set"}</dd>
-            </div>
-            <div className="flex justify-between gap-3 py-2">
-              <dt className="text-muted-foreground">Language</dt>
-              <dd>{LANGUAGE_LABELS[item.language]}</dd>
-            </div>
-            <div className="flex justify-between gap-3 py-2">
-              <dt className="text-muted-foreground">Planned for</dt>
-              <dd>{item.planned_for ?? "No date"}</dd>
-            </div>
-          </dl>
-          <h3 className="mt-3 mb-2 text-sm font-semibold">Production</h3>
-          {(
-            [
-              ["check_text", "Text"],
-              ["check_media", "Photos or video"],
-              ["check_design", "Design"],
-            ] as const
-          ).map(([field, label]) => (
-            <label key={field} className="flex items-center gap-2 py-1 text-sm">
-              <input
-                type="checkbox"
-                className="size-4 accent-foreground"
-                defaultChecked={item[field]}
-                onChange={(e) => run("check", () => updateItem(projectId, item.id, { [field]: e.target.checked }))}
-              />
-              {label}
-            </label>
-          ))}
-        </section>
-        <section className="rounded-2xl border bg-card p-4">
-          <h2 className="mb-3 flex items-center justify-between text-sm font-semibold">
-            {PLATFORMS[platform].label} preview
-            <CharRing used={body.length} max={PLATFORMS[platform].maxChars} />
-          </h2>
-          <div className="rounded-2xl bg-[#dce8f2] p-3">
-            <div className="rounded-2xl rounded-bl-md bg-white px-3.5 py-3">
-              <div className="text-[13px] font-semibold text-[#2481cc]">{channel?.name ?? "Your channel"}</div>
-              <p className="mt-1 text-[13.5px] leading-relaxed whitespace-pre-line">{body || "Your post will appear here."}</p>
-            </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                <SaveIndicator state={autosave.state} savedAt={item.updated_at} onRetry={() => void flush()} />
+                {note ? <span className="min-w-0 flex-1 px-1 text-sm text-muted-foreground">{note}</span> : <span className="flex-1" />}
+                {secondary.map((action) => (
+                  <ActionButton key={action.label} action={action} />
+                ))}
+                {primary ? <ActionButton action={primary} primary /> : null}
+              </div>
+            )}
           </div>
-          <h3 className="mt-4 mb-2 text-sm font-semibold">Checks</h3>
-          <Checks body={body} platform={platform} />
-        </section>
-      </aside>
+        </div>
+
+        {showRail ? (
+          <aside className="flex flex-col gap-4 xl:sticky xl:top-5">
+            <section className="rounded-2xl border bg-card p-4">
+              <h2 className="mb-1 text-sm font-semibold">Checks</h2>
+              <Checks title={title} body={body} platform={platform} onSelect={selectProblem} />
+            </section>
+            <section className="rounded-2xl border bg-card p-4">
+              <h2 className="mb-2 text-sm font-semibold">Production</h2>
+              <Production projectId={projectId} item={item} />
+              <h2 className="mt-4 mb-1 text-sm font-semibold">Details</h2>
+              <Details item={item} channel={channel} postUrl={url} />
+            </section>
+          </aside>
+        ) : null}
+      </div>
     </div>
   );
 }

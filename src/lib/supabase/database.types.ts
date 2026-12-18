@@ -75,17 +75,23 @@ isOneToOne: true
                   ]
                 },"brand_rules": {
                   Row: {
-                    "created_at": string,"evidence": string | null,"id": string,"kind": Database["public"]['Enums']["rule_kind"],"project_id": string,"source": Database["public"]['Enums']["rule_source"],"status": Database["public"]['Enums']["rule_status"],"text": string
+                    "created_at": string,"evidence": string | null,"id": string,"item_id": string | null,"kind": Database["public"]['Enums']["rule_kind"],"project_id": string,"source": Database["public"]['Enums']["rule_source"],"status": Database["public"]['Enums']["rule_status"],"text": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"evidence"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["rule_kind"],"project_id": string,"source"?: Database["public"]['Enums']["rule_source"],"status"?: Database["public"]['Enums']["rule_status"],"text": string
+                    "created_at"?: string,"evidence"?: string | null,"id"?: string,"item_id"?: string | null,"kind"?: Database["public"]['Enums']["rule_kind"],"project_id": string,"source"?: Database["public"]['Enums']["rule_source"],"status"?: Database["public"]['Enums']["rule_status"],"text": string
                   }
                   Update: {
-                    "created_at"?: string,"evidence"?: string | null,"id"?: string,"kind"?: Database["public"]['Enums']["rule_kind"],"project_id"?: string,"source"?: Database["public"]['Enums']["rule_source"],"status"?: Database["public"]['Enums']["rule_status"],"text"?: string
+                    "created_at"?: string,"evidence"?: string | null,"id"?: string,"item_id"?: string | null,"kind"?: Database["public"]['Enums']["rule_kind"],"project_id"?: string,"source"?: Database["public"]['Enums']["rule_source"],"status"?: Database["public"]['Enums']["rule_status"],"text"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "brand_rules_item_same_project_fkey"
+      columns: ["item_id","project_id"]
+isOneToOne: false
+      referencedRelation: "content_items"
+      referencedColumns: ["id","project_id"]
+    },{
       foreignKeyName: "brand_rules_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
@@ -135,14 +141,14 @@ isOneToOne: false
                   ]
                 },"content_items": {
                   Row: {
-                    "assignee_id": string | null,"body": string | null,"campaign_id": string | null,"channel_id": string | null,"check_design": boolean,"check_media": boolean,"check_text": boolean,"created_at": string,"created_by": string | null,"external_post_id": string | null,"framework": string | null,"headline_type": string | null,"id": string,"is_suggestion": boolean,"language": Database["public"]['Enums']["content_language"],"parent_id": string | null,"planned_for": string | null,"project_id": string,"published_at": string | null,"raw_input": string | null,"rubric_id": string | null,"scheduled_at": string | null,"source": Database["public"]['Enums']["idea_source"],"status": Database["public"]['Enums']["item_status"],"title": string,"updated_at": string
+                    "assignee_id": string | null,"body": string | null,"campaign_id": string | null,"channel_id": string | null,"check_design": boolean,"check_media": boolean,"check_text": boolean,"created_at": string,"created_by": string | null,"external_post_id": string | null,"framework": string | null,"headline_type": string | null,"id": string,"is_suggestion": boolean,"language": Database["public"]['Enums']["content_language"],"parent_id": string | null,"planned_for": string | null,"project_id": string,"publish_error": string | null,"published_at": string | null,"raw_input": string | null,"rubric_id": string | null,"scheduled_at": string | null,"source": Database["public"]['Enums']["idea_source"],"status": Database["public"]['Enums']["item_status"],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assignee_id"?: string | null,"body"?: string | null,"campaign_id"?: string | null,"channel_id"?: string | null,"check_design"?: boolean,"check_media"?: boolean,"check_text"?: boolean,"created_at"?: string,"created_by"?: string | null,"external_post_id"?: string | null,"framework"?: string | null,"headline_type"?: string | null,"id"?: string,"is_suggestion"?: boolean,"language"?: Database["public"]['Enums']["content_language"],"parent_id"?: string | null,"planned_for"?: string | null,"project_id": string,"published_at"?: string | null,"raw_input"?: string | null,"rubric_id"?: string | null,"scheduled_at"?: string | null,"source"?: Database["public"]['Enums']["idea_source"],"status"?: Database["public"]['Enums']["item_status"],"title": string,"updated_at"?: string
+                    "assignee_id"?: string | null,"body"?: string | null,"campaign_id"?: string | null,"channel_id"?: string | null,"check_design"?: boolean,"check_media"?: boolean,"check_text"?: boolean,"created_at"?: string,"created_by"?: string | null,"external_post_id"?: string | null,"framework"?: string | null,"headline_type"?: string | null,"id"?: string,"is_suggestion"?: boolean,"language"?: Database["public"]['Enums']["content_language"],"parent_id"?: string | null,"planned_for"?: string | null,"project_id": string,"publish_error"?: string | null,"published_at"?: string | null,"raw_input"?: string | null,"rubric_id"?: string | null,"scheduled_at"?: string | null,"source"?: Database["public"]['Enums']["idea_source"],"status"?: Database["public"]['Enums']["item_status"],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "assignee_id"?: string | null,"body"?: string | null,"campaign_id"?: string | null,"channel_id"?: string | null,"check_design"?: boolean,"check_media"?: boolean,"check_text"?: boolean,"created_at"?: string,"created_by"?: string | null,"external_post_id"?: string | null,"framework"?: string | null,"headline_type"?: string | null,"id"?: string,"is_suggestion"?: boolean,"language"?: Database["public"]['Enums']["content_language"],"parent_id"?: string | null,"planned_for"?: string | null,"project_id"?: string,"published_at"?: string | null,"raw_input"?: string | null,"rubric_id"?: string | null,"scheduled_at"?: string | null,"source"?: Database["public"]['Enums']["idea_source"],"status"?: Database["public"]['Enums']["item_status"],"title"?: string,"updated_at"?: string
+                    "assignee_id"?: string | null,"body"?: string | null,"campaign_id"?: string | null,"channel_id"?: string | null,"check_design"?: boolean,"check_media"?: boolean,"check_text"?: boolean,"created_at"?: string,"created_by"?: string | null,"external_post_id"?: string | null,"framework"?: string | null,"headline_type"?: string | null,"id"?: string,"is_suggestion"?: boolean,"language"?: Database["public"]['Enums']["content_language"],"parent_id"?: string | null,"planned_for"?: string | null,"project_id"?: string,"publish_error"?: string | null,"published_at"?: string | null,"raw_input"?: string | null,"rubric_id"?: string | null,"scheduled_at"?: string | null,"source"?: Database["public"]['Enums']["idea_source"],"status"?: Database["public"]['Enums']["item_status"],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {

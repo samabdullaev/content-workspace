@@ -10,7 +10,9 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
   const supabase = await createClient();
   const { data: item, error } = await supabase
     .from("content_items")
-    .select("id, title, raw_input, body, language, status, planned_for, scheduled_at, check_text, check_media, check_design, rubric_id, channel_id")
+    .select(
+      "id, title, raw_input, body, language, status, planned_for, scheduled_at, published_at, external_post_id, publish_error, check_text, check_media, check_design, rubric_id, channel_id, created_at, updated_at",
+    )
     .eq("id", itemId)
     .eq("project_id", projectId)
     .maybeSingle();
@@ -19,7 +21,14 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
 
   const [options, rules, rubric, channel] = await Promise.all([
     supabase.from("draft_options").select("id, label, body, chosen").eq("item_id", itemId).order("created_at"),
-    supabase.from("brand_rules").select("id, kind, text, evidence").eq("project_id", projectId).eq("status", "proposed").order("created_at"),
+    // Only the rules learned from this post's edit, waiting for an answer.
+    supabase
+      .from("brand_rules")
+      .select("id, kind, text, evidence")
+      .eq("project_id", projectId)
+      .eq("item_id", itemId)
+      .eq("status", "proposed")
+      .order("created_at"),
     item.rubric_id ? supabase.from("rubrics").select("name, color").eq("id", item.rubric_id).single() : Promise.resolve({ data: null, error: null }),
     item.channel_id ? supabase.from("channels").select("name, handle, platform, external_id").eq("id", item.channel_id).single() : Promise.resolve({ data: null, error: null }),
   ]);
@@ -28,7 +37,7 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
   const order = { typical: 0, bold: 1, rare: 2 };
   return (
     <ItemEditor
-      key={`${item.id}-${options.data!.map((o) => o.id).join()}`}
+      key={item.id}
       projectId={projectId}
       item={item}
       options={[...options.data!].sort((a, b) => order[a.label] - order[b.label])}

@@ -44,21 +44,23 @@ export async function POST(request: NextRequest) {
     const body = item.body?.trim();
     // The DB already forbids cross-project channels; checked again here before sending anything.
     if (!channel || channel.project_id !== item.project_id || channel.platform !== "telegram" || !channel.external_id || !body) {
-      await admin.from("content_items").update({ status: "approved" }).eq("id", item.id);
-      results.push({ id: item.id, ok: false, error: "channel not connected or empty post" });
+      const reason = !body ? "The post was empty at send time." : "The channel isn't connected to Telegram.";
+      await admin.from("content_items").update({ status: "approved", publish_error: reason }).eq("id", item.id);
+      results.push({ id: item.id, ok: false, error: reason });
       continue;
     }
     try {
       const message = await sendMessage(channel.external_id, body);
       await admin
         .from("content_items")
-        .update({ status: "published", published_at: new Date().toISOString(), external_post_id: String(message.message_id) })
+        .update({ status: "published", published_at: new Date().toISOString(), external_post_id: String(message.message_id), publish_error: null })
         .eq("id", item.id);
       results.push({ id: item.id, ok: true });
     } catch (err) {
-      // Put it back as approved so the user sees it didn't go out and can retry.
-      await admin.from("content_items").update({ status: "approved" }).eq("id", item.id);
-      results.push({ id: item.id, ok: false, error: err instanceof TelegramError ? err.message : "send failed" });
+      // Put it back as approved, with the reason, so the editor shows it didn't go out and can retry.
+      const reason = err instanceof TelegramError ? `Telegram said: ${err.message}` : "Sending failed.";
+      await admin.from("content_items").update({ status: "approved", publish_error: reason.slice(0, 500) }).eq("id", item.id);
+      results.push({ id: item.id, ok: false, error: reason });
       if (!(err instanceof TelegramError)) console.error("cron publish failed:", err);
     }
   }

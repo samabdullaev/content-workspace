@@ -5,8 +5,9 @@ import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { DRAFT_SYSTEM, RULE_FROM_EDIT_SYSTEM, draftSchema, ruleFromEditSchema } from "@/lib/ai/prompts/draft";
+import { findSlots } from "@/lib/ai/style";
 import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
-import { Constants } from "@/lib/supabase/database.types";
+import { Constants, type Database } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { TelegramError, sendMessage } from "@/lib/telegram";
@@ -15,6 +16,23 @@ type Result = { error?: string };
 
 function itemPath(projectId: string, itemId: string) {
   return `/projects/${projectId}/items/${itemId}`;
+}
+
+const uuid = z.string().uuid();
+function badIds(projectId: string, itemId: string) {
+  return !uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success;
+}
+
+// The editor, Plan and Home all show the post's status, so status changes refresh all three.
+function refreshItem(projectId: string, itemId: string) {
+  revalidatePath(itemPath(projectId, itemId));
+  revalidatePath(`/projects/${projectId}/plan`);
+  revalidatePath(`/projects/${projectId}/home`);
+}
+
+function slotError(text: string) {
+  const slots = findSlots(text);
+  return slots.length ? `Fill these first: ${slots.map((s) => s.text).join(" ")}` : null;
 }
 
 async function session() {
@@ -46,24 +64,40 @@ const fieldsSchema = z.object({
   check_text: z.boolean().optional(),
   check_media: z.boolean().optional(),
   check_design: z.boolean().optional(),
+  planned_for: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a valid date.")
+    .nullable()
+    .optional(),
 });
 
 export async function updateItem(projectId: string, itemId: string, fields: z.input<typeof fieldsSchema>): Promise<Result> {
   const parsed = fieldsSchema.safeParse(fields);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (badIds(projectId, itemId)) return { error: "Invalid post." };
   const supabase = await createClient();
-  const { error } = await supabase.from("content_items").update(parsed.data).eq("id", itemId).eq("project_id", projectId);
+  const { data, error } = await supabase
+    .from("content_items")
+    .update(parsed.data)
+    .eq("id", itemId)
+    .eq("project_id", projectId)
+    .select("updated_at");
   if (error) return { error: error.message };
-  revalidatePath(itemPath(projectId, itemId));
-  revalidatePath(`/projects/${projectId}/plan`);
-  revalidatePath(`/projects/${projectId}/home`);
+  if (!data?.length) return { error: "Post not found, or you can't edit it." };
+  refreshItem(projectId, itemId);
   return {};
 }
 
 export async function draftOptions(projectId: string, itemId: string, rawInput: string): Promise<Result> {
   try {
+    if (badIds(projectId, itemId)) return { error: "Invalid post." };
     const { supabase, userId, item } = await loadItem(projectId, itemId);
     const notes = rawInput.slice(0, 20_000);
+    // Keep the notes even if drafting fails below.
+    if (notes !== (item.raw_input ?? "")) {
+      const { error: notesError } = await supabase.from("content_items").update({ raw_input: notes }).eq("id", itemId);
+      if (notesError) return { error: notesError.message };
+    }
     const context = await loadBrandContext(projectId);
     if (!context.onboarded) return { error: "Set up the brand brain first." };
 
@@ -119,11 +153,11 @@ Write the three options.`,
     if (insertError) return { error: insertError.message };
     const { error: itemError } = await supabase
       .from("content_items")
-      .update({ raw_input: notes, language, status: item.status === "idea" ? "drafting" : item.status })
+      .update({ language, status: item.status === "idea" ? "drafting" : item.status })
       .eq("id", itemId);
     if (itemError) return { error: itemError.message };
 
-    revalidatePath(itemPath(projectId, itemId));
+    refreshItem(projectId, itemId);
     return {};
   } catch (error) {
     if (error instanceof AiError) return { error: error.message };
@@ -132,6 +166,7 @@ Write the three options.`,
 }
 
 export async function chooseOption(projectId: string, itemId: string, optionId: string): Promise<Result> {
+  if (badIds(projectId, itemId) || !uuid.safeParse(optionId).success) return { error: "Invalid draft." };
   const supabase = await createClient();
   const { data: option, error } = await supabase
     .from("draft_options")
@@ -150,24 +185,65 @@ export async function chooseOption(projectId: string, itemId: string, optionId: 
   return {};
 }
 
-// Save the edited text, then ask the AI what the edits say about the brand's voice.
-export async function saveAndLearn(projectId: string, itemId: string, body: string): Promise<Result & { proposed?: number }> {
-  try {
-    const { supabase, userId } = await loadItem(projectId, itemId);
-    const text = body.slice(0, 20_000);
-    const save = await supabase.from("content_items").update({ body: text }).eq("id", itemId);
-    if (save.error) return { error: save.error.message };
+type Status = Database["public"]["Enums"]["item_status"];
 
+// Editor status moves. Only from the status the user saw, so a stale tab can't skip a step.
+// The editor saves the text first, so what gets approved is what's on screen.
+const MOVES: Partial<Record<Status, Status[]>> = {
+  idea: ["in_review", "approved"],
+  drafting: ["in_review", "approved"],
+  in_review: ["approved", "drafting"],
+  approved: ["drafting", "in_review"],
+};
+
+export async function moveStatus(projectId: string, itemId: string, from: Status, to: Status): Promise<Result> {
+  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  if (!MOVES[from]?.includes(to)) return { error: "That step isn't available from here." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("content_items")
+    .update({ status: to })
+    .eq("id", itemId)
+    .eq("project_id", projectId)
+    .eq("status", from)
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "This post changed in another tab. Reload to see where it is." };
+  refreshItem(projectId, itemId);
+  return {};
+}
+
+const normaliseRule = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+
+// Ask the AI what the founder's edits say about the brand's voice. Never runs on plain saves:
+// the editor calls it once when the post leaves editing, or when the user asks explicitly.
+// Uses the saved body, so it learns from exactly what was kept.
+export async function learnFromEdit(projectId: string, itemId: string): Promise<Result & { proposed?: number; skipped?: string }> {
+  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  try {
+    const { supabase, userId, item } = await loadItem(projectId, itemId);
+    const text = item.body?.trim() ?? "";
     const { data: chosen } = await supabase
       .from("draft_options")
       .select("body")
       .eq("item_id", itemId)
       .eq("chosen", true)
       .maybeSingle();
-    revalidatePath(itemPath(projectId, itemId));
-    if (!chosen || chosen.body.trim() === text.trim()) return { proposed: 0 };
+    if (!chosen) return { proposed: 0, skipped: "Pick a draft first, then edit it." };
+    if (!text || chosen.body.trim() === text) return { proposed: 0, skipped: "No edits to learn from yet." };
 
-    const { data: rules } = await supabase.from("brand_rules").select("kind, text").eq("project_id", projectId).neq("status", "dismissed");
+    const { data: rules, error: rulesError } = await supabase
+      .from("brand_rules")
+      .select("kind, text, status, item_id")
+      .eq("project_id", projectId);
+    if (rulesError) return { error: rulesError.message };
+    // One open set of suggestions per post: no duplicates while earlier ones wait for an answer.
+    if (rules.some((r) => r.item_id === itemId && r.status === "proposed")) {
+      return { proposed: 0, skipped: "Answer the rules below first." };
+    }
+    const kept = rules.filter((r) => r.status !== "dismissed");
+    const rejected = rules.filter((r) => r.status === "dismissed");
+
     const result = await generate({
       action: "rule_from_edit",
       userId,
@@ -175,8 +251,12 @@ export async function saveAndLearn(projectId: string, itemId: string, body: stri
       system: RULE_FROM_EDIT_SYSTEM,
       effort: "low",
       prompt: `<rules>
-${(rules ?? []).map((r) => `- [${r.kind}] ${r.text}`).join("\n") || "(none)"}
+${kept.map((r) => `- [${r.kind}] ${r.text}`).join("\n") || "(none)"}
 </rules>
+
+<rejected_rules>
+${rejected.map((r) => `- [${r.kind}] ${r.text}`).join("\n") || "(none)"}
+</rejected_rules>
 
 <ai_draft>
 ${chosen.body}
@@ -188,10 +268,18 @@ ${text}
       schema: ruleFromEditSchema,
     });
 
-    if (result.rules.length > 0) {
+    const known = new Set(rules.map((r) => normaliseRule(r.text)));
+    const fresh = result.rules.filter((r) => {
+      const key = normaliseRule(r.text);
+      if (!key || known.has(key)) return false;
+      known.add(key);
+      return true;
+    });
+    if (fresh.length > 0) {
       const { error } = await supabase.from("brand_rules").insert(
-        result.rules.slice(0, 3).map((r) => ({
+        fresh.slice(0, 3).map((r) => ({
           project_id: projectId,
+          item_id: itemId,
           kind: r.kind,
           text: r.text.slice(0, 500),
           evidence: r.evidence.slice(0, 600),
@@ -200,9 +288,10 @@ ${text}
         })),
       );
       if (error) return { error: error.message };
+      revalidatePath(itemPath(projectId, itemId));
+      revalidatePath(`/projects/${projectId}/home`);
     }
-    revalidatePath(itemPath(projectId, itemId));
-    return { proposed: result.rules.length };
+    return { proposed: Math.min(fresh.length, 3) };
   } catch (error) {
     if (error instanceof AiError) return { error: error.message };
     throw error;
@@ -210,21 +299,46 @@ ${text}
 }
 
 export async function resolveRule(projectId: string, itemId: string, ruleId: string, accept: boolean): Promise<Result> {
+  if (badIds(projectId, itemId) || !uuid.safeParse(ruleId).success) return { error: "Invalid rule." };
   const supabase = await createClient();
-  const { error } = await supabase
+  const { data, error } = await supabase
     .from("brand_rules")
     .update({ status: accept ? "active" : "dismissed" })
     .eq("id", ruleId)
     .eq("project_id", projectId)
-    .eq("status", "proposed");
+    .eq("status", "proposed")
+    .select("id");
   if (error) return { error: error.message };
+  if (!data?.length) return { error: "This rule was already handled." };
   revalidatePath(itemPath(projectId, itemId));
   revalidatePath(`/projects/${projectId}/brain`);
+  revalidatePath(`/projects/${projectId}/home`);
+  return {};
+}
+
+/** Undo of Add to brain / Not this: the rule goes back to waiting for an answer. */
+export async function reopenRule(projectId: string, itemId: string, ruleId: string): Promise<Result> {
+  if (badIds(projectId, itemId) || !uuid.safeParse(ruleId).success) return { error: "Invalid rule." };
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("brand_rules")
+    .update({ status: "proposed" })
+    .eq("id", ruleId)
+    .eq("project_id", projectId)
+    .eq("item_id", itemId)
+    .in("status", ["active", "dismissed"])
+    .select("id");
+  if (error) return { error: error.message };
+  if (!data?.length) return { error: "This rule can't be undone any more." };
+  revalidatePath(itemPath(projectId, itemId));
+  revalidatePath(`/projects/${projectId}/brain`);
+  revalidatePath(`/projects/${projectId}/home`);
   return {};
 }
 
 // Publish an approved post to its connected Telegram channel, once.
 export async function publishNow(projectId: string, itemId: string): Promise<Result & { url?: string }> {
+  if (badIds(projectId, itemId)) return { error: "Invalid post." };
   const supabase = await createClient();
   const { data: item, error } = await supabase
     .from("content_items")
@@ -236,8 +350,8 @@ export async function publishNow(projectId: string, itemId: string): Promise<Res
   if (item.status !== "approved") return { error: "Approve the post before publishing." };
   const body = item.body?.trim() ?? "";
   if (!body) return { error: "The post is empty." };
-  const slots = body.match(/\[[^\]\n]{1,40}\]/g);
-  if (slots) return { error: `Fill these first: ${slots.join(" ")}` };
+  const slots = slotError(body);
+  if (slots) return { error: slots };
 
   const { data: channel } = item.channel_id
     ? await supabase.from("channels").select("platform, external_id, handle").eq("id", item.channel_id).single()
@@ -261,16 +375,25 @@ export async function publishNow(projectId: string, itemId: string): Promise<Res
     // Only server code may mark a post published (DB trigger); access was checked above via RLS.
     const { error: doneError } = await createAdminClient()
       .from("content_items")
-      .update({ status: "published", published_at: new Date().toISOString(), external_post_id: String(message.message_id), check_text: true })
+      .update({
+        status: "published",
+        published_at: new Date().toISOString(),
+        external_post_id: String(message.message_id),
+        check_text: true,
+        publish_error: null,
+      })
       .eq("id", itemId);
     if (doneError) return { error: doneError.message };
-    revalidatePath(itemPath(projectId, itemId));
-    revalidatePath(`/projects/${projectId}/plan`);
+    refreshItem(projectId, itemId);
     const username = channel.handle?.replace(/^@/, "");
     return { url: username ? `https://t.me/${username}/${message.message_id}` : undefined };
   } catch (err) {
+    const reason = err instanceof TelegramError ? `Telegram said: ${err.message}` : "Sending failed. Try again.";
     await supabase.from("content_items").update({ status: "approved" }).eq("id", itemId);
-    if (err instanceof TelegramError) return { error: `Telegram said: ${err.message}` };
+    // Only server code may write publish_error (DB trigger), so the reason is stored with the secret key.
+    await createAdminClient().from("content_items").update({ publish_error: reason.slice(0, 500) }).eq("id", itemId);
+    refreshItem(projectId, itemId);
+    if (err instanceof TelegramError) return { error: reason };
     throw err;
   }
 }
@@ -287,8 +410,8 @@ async function checkPublishable(projectId: string, itemId: string) {
   if (item.status !== "approved") return { error: "Approve the post first." } as const;
   const body = item.body?.trim() ?? "";
   if (!body) return { error: "The post is empty." } as const;
-  const slots = body.match(/\[[^\]\n]{1,40}\]/g);
-  if (slots) return { error: `Fill these first: ${slots.join(" ")}` } as const;
+  const slots = slotError(body);
+  if (slots) return { error: slots } as const;
   const { data: channel } = item.channel_id
     ? await supabase.from("channels").select("platform, external_id").eq("id", item.channel_id).single()
     : { data: null };
@@ -299,6 +422,7 @@ async function checkPublishable(projectId: string, itemId: string) {
 }
 
 export async function schedulePost(projectId: string, itemId: string, when: string): Promise<Result> {
+  if (badIds(projectId, itemId)) return { error: "Invalid post." };
   const at = new Date(when);
   if (Number.isNaN(at.getTime())) return { error: "Pick a date and time." };
   if (at.getTime() < Date.now() + 60_000) return { error: "Pick a time at least a minute from now." };
@@ -306,16 +430,16 @@ export async function schedulePost(projectId: string, itemId: string, when: stri
   if ("error" in check) return { error: check.error };
   const { error } = await check.supabase
     .from("content_items")
-    .update({ status: "scheduled", scheduled_at: at.toISOString() })
+    .update({ status: "scheduled", scheduled_at: at.toISOString(), publish_error: null })
     .eq("id", itemId)
     .eq("status", "approved");
   if (error) return { error: error.message };
-  revalidatePath(itemPath(projectId, itemId));
-  revalidatePath(`/projects/${projectId}/plan`);
+  refreshItem(projectId, itemId);
   return {};
 }
 
 export async function cancelSchedule(projectId: string, itemId: string): Promise<Result> {
+  if (badIds(projectId, itemId)) return { error: "Invalid post." };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("content_items")
@@ -327,6 +451,6 @@ export async function cancelSchedule(projectId: string, itemId: string): Promise
     .select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "It's already being published." };
-  revalidatePath(itemPath(projectId, itemId));
+  refreshItem(projectId, itemId);
   return {};
 }

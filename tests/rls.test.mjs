@@ -79,6 +79,29 @@ try {
   const insertPublished = await b.client.from("content_items").insert({ project_id: projectB.data.id, title: "x", status: "published" });
   check("users cannot create an already-published post", Boolean(insertPublished.error));
 
+  const fakeError = await b.client.from("content_items").update({ publish_error: "fake" }).eq("id", itemB.data.id);
+  check("users cannot write a publish error", Boolean(fakeError.error));
+  await admin.from("content_items").update({ publish_error: "Telegram said: chat not found" }).eq("id", itemB.data.id);
+  const clearError = await b.client.from("content_items").update({ publish_error: null }).eq("id", itemB.data.id).select("publish_error");
+  check("editor can clear a publish error", !clearError.error && clearError.data?.[0]?.publish_error === null);
+  const insertWithError = await b.client.from("content_items").insert({ project_id: projectB.data.id, title: "x", publish_error: "x" });
+  check("users cannot create a post with a publish error", Boolean(insertWithError.error));
+
+  const itemA = await a.client.from("content_items").insert({ project_id: projectA.data.id, title: "A item" }).select().single();
+  check("A creates an item", !itemA.error);
+  const ruleFromItem = await b.client
+    .from("brand_rules")
+    .insert({ project_id: projectB.data.id, item_id: itemB.data.id, kind: "never", text: "No greetings", source: "edit", status: "proposed" })
+    .select("item_id")
+    .single();
+  check("B links a rule to its own item", !ruleFromItem.error && ruleFromItem.data?.item_id === itemB.data.id);
+  const crossRule = await b.client
+    .from("brand_rules")
+    .insert({ project_id: projectB.data.id, item_id: itemA.data.id, kind: "never", text: "x", source: "edit", status: "proposed" });
+  check("B's rule cannot point at A's item", Boolean(crossRule.error));
+  const peekRules = await a.client.from("brand_rules").select("id").eq("item_id", itemB.data.id);
+  check("A cannot see rules from B's item", peekRules.data?.length === 0);
+
   await admin.from("project_members").insert({ project_id: projectB.data.id, user_id: a.id, role: "reviewer" });
   await admin.from("content_items").update({ status: "in_review" }).eq("id", itemB.data.id);
 
