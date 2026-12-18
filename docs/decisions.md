@@ -4,6 +4,10 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Sat 19 Dec 2026 (hackathon day 2)
 
+- **02:15 · Publishing safety in the DB:** users can only move a post to `scheduled` from `approved`, and only server code can mark it `published` (trigger `guard_publish_workflow`); scheduled posts go out via pg_cron → `/api/cron/publish` every minute.
+- **02:15 · Home redesign (from research):** Uzbek greeting by time of day, count chips instead of big stat cards, today's queue with one action per row, approve-from-home, hatched empty days in a 7-day strip, month progress bar. Brand time = Tashkent (UTC+5) in one helper `src/lib/dates.ts` until a per-brand timezone setting exists.
+- **02:15 · Rules show their evidence:** proposed rules store the edit they came from (`brand_rules.evidence`) and can be accepted/dismissed on Brand brain too.
+- **02:15 · Pitch deck v1** drafted as a private Claude artifact (11 slides). Traction numbers and Saydly's one-liner left as placeholders for Sam.
 - **02:40 · Working mode:** for the app/dashboard, Claude acts independently (sensible decisions, no approval stops); Sam reviews and leaves feedback afterwards. Dashboard design research running (concepts + real products) → `research/design/dashboard-concepts.md`, `product-dashboards.md`.
 - **02:40 · Landing/login feedback done:** bigger buttons and inputs (default 40px, lg 48px), pointer cursor on all clickable items, hero highlight = dark pill + orange underline, logo scrolls to top, new logo mark (dark rounded square, white post bubble, orange spark) + favicon/icon/apple-icon, split login page with product panel.
 - **02:40 · Demo account:** `demo@postbrain.test` / `PostbrainDemo2026` (reserved .test domain, no personal data), holds the UzTech demo brand. Shared with Sam for testing.
