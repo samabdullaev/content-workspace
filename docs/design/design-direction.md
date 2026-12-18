@@ -1,4 +1,31 @@
-# Postbrain design direction: "Sticker Studio"
+# Postbrain design direction (v2: "Studio Pro")
+
+Sat 19 Dec 2026, 02:45. **v1 "Sticker Studio" was rejected as too childish** (rounded display font, tilted stickers, lime, praise stickers). v2 follows Sam's references: Tasklify (app), Active, Trickly, Deflexai, Ticketapp (landing). Status: proposed, on the design canvas for review.
+
+## Principles
+- Professional first: neutral warm greys, white panels, black buttons, crisp Inter Tight + Inter.
+- Playful only in details: soft coloured status and rubric pills, avatars, a gradient AI icon (orange → pink), one tilted "being dragged" card, an orange glow at the top of the landing page, the highlighted headline phrase.
+- Real product UI is the illustration (floating cards and a product shot), never stickers or mascots.
+
+## Tokens (v2)
+```
+frame #EFEEEA   panel #F8F7F5   card #FFFFFF   border #E7E5E0   landing bg #F6F5F2
+ink #111111 (primary buttons)   muted #6B6A66   accent orange #FF5A1F (small accents only)
+AI icon gradient #FF8A3D → #FF3D6E
+status:  Idea #F1F0ED/#4A4945 · Drafting #EFEAFE/#5B3FC4 · In review #FFEDE5/#B23D0C · Scheduled #E6F0FF/#1F57B8 · Published #E5F6EC/#18794E
+rubrics: Recap #FFF4D6/#7A5600 · Announce #FFE9EE/#A8264B · Events #E6F0FF/#1F57B8 · Article #EFEAFE/#5B3FC4 · Reminder #FFEDE5/#B23D0C · Tools #E5F6EC/#18794E
+fonts: Inter Tight 600–700 (headings), Inter 400–600 (UI). Both pass the Uzbek ʻ / Ўў Ққ Ғғ Ҳҳ check.
+radius: 10 (controls) · 14 (cards) · 18–22 (panels, bento) · pills full
+```
+
+## Layout
+- App (Tasklify): sidebar on the grey frame (brand switcher, search, grouped nav, user card) · main content in an inset rounded panel · breadcrumb top bar with avatars + black CTA · AI banner · stat cards · view tabs (Board, Calendar, List) · board columns with status pills.
+- Landing (Active/Trickly): glass nav · "New" pill · big Inter Tight headline with one tinted phrase · check row · black + white CTAs · floating product cards · product shot · first brands · bento features with mini UI · numbered how-it-works with orange rule · comparison table · pricing with dark middle card · FAQ grid · dark CTA band · giant gradient wordmark footer.
+
+---
+
+## Archive: v1 "Sticker Studio" (rejected)
+
 
 Sat 19 Dec 2026, 02:00. Synthesis of `research/design/` (landing, app, components, brand: ~120 references, most viewed as images). Status: **proposed, waiting for Sam's review on the design canvas.**
 

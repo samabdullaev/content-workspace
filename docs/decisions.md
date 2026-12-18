@@ -4,6 +4,8 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Sat 19 Dec 2026 (hackathon day 2)
 
+- **02:45 · Design v1 "Sticker Studio" rejected as too childish.** Sam wants professional with a playful touch. App reference: Tasklify (neutral, crisp, soft status pills). v2 "Studio Pro" on the canvas: Inter Tight + Inter, warm greys, black buttons, orange accent, gradient AI icon. See `design/design-direction.md`.
+
 - **01:20 · Visual directions A/B/C rejected** (Lapis, Paper & Ink, Graphite). New target: **playful but professional, not too formal**, for people who love SMM and design. Broad research running (landing, app UI, components, brand identity; 15–20 references each, incl. Dribbble/Behance/Pinterest) → `research/design/`.
 - **01:20 · Landing page needed:** simple, great-looking, shareable, with sign-up. Sam's references: light and airy SaaS pages with floating UI cards, pill badges, bento grids, highlighted headline words, giant footer wordmark; Honk-style playful pastel tiles.
 - **01:20 · Structure:** Sam delegates IA to Claude (`design/information-architecture.md` stands).
