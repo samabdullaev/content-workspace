@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:types": "npx supabase gen types --lang typescript --remote > src/lib/supabase/database.types.ts",
+    "db:types": "npx supabase gen types --lang typescript --remote > src/lib/supabase/database.types.ts.tmp && mv src/lib/supabase/database.types.ts.tmp src/lib/supabase/database.types.ts",
     "test:rls": "node --env-file=.env.local tests/rls.test.mjs"
   },
   "dependencies": {

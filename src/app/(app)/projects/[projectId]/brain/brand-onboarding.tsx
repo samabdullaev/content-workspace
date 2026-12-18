@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
-import { SCRATCH_QUESTIONS } from "@/lib/ai/prompts/brand";
+import { SCRATCH_QUESTIONS } from "@/lib/onboarding-questions";
 import { onboardBrand, type ActionState } from "./actions";
 
 function Submit({ pending, label }: { pending: boolean; label: string }) {

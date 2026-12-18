@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
-import { BRAND_SYSTEM, SCRATCH_QUESTIONS, brandDraftSchema, brandPrompt } from "@/lib/ai/prompts/brand";
+import { BRAND_SYSTEM, brandDraftSchema, brandPrompt } from "@/lib/ai/prompts/brand";
+import { SCRATCH_QUESTIONS } from "@/lib/onboarding-questions";
 import { PROJECT_TYPE_LABELS } from "@/lib/constants";
 import { Constants } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
