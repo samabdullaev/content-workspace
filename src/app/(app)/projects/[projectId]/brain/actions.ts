@@ -3,11 +3,21 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
-import { BRAND_SYSTEM, brandDraftSchema, brandPrompt } from "@/lib/ai/prompts/brand";
+import { loadBrandContext } from "@/lib/ai/context";
+import {
+  BRAND_SYSTEM,
+  brandDraftSchema,
+  brandPrompt,
+  VOICE_TEST_SYSTEM,
+  voiceTestPrompt,
+  voiceTestSchema,
+  type VoiceTest,
+} from "@/lib/ai/prompts/brand";
 import { SCRATCH_QUESTIONS } from "@/lib/onboarding-questions";
-import { PROJECT_TYPE_LABELS } from "@/lib/constants";
+import { LANGUAGE_LABELS, PROJECT_TYPE_LABELS } from "@/lib/constants";
 import { Constants } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
+import { TEXT_FIELDS, type Rule } from "./fields";
 
 export type ActionState = { error?: string; ok?: boolean };
 
@@ -21,9 +31,18 @@ async function requireUser() {
   return { supabase, userId };
 }
 
-function brainPath(projectId: string) {
-  return `/projects/${projectId}/brain`;
+// Home shows onboarding state and proposed rules, so it refreshes with the brain.
+function revalidateBrain(projectId: string) {
+  revalidatePath(`/projects/${projectId}/brain`);
+  revalidatePath(`/projects/${projectId}/home`);
 }
+
+function toState(error: unknown): ActionState {
+  if (error instanceof AiError) return { error: error.message };
+  throw error;
+}
+
+// ---------- onboarding ----------
 
 const onboardSchema = z.discriminatedUnion("path", [
   z.object({
@@ -56,7 +75,7 @@ export async function onboardBrand(projectId: string, _: ActionState, formData: 
       prompt = brandPrompt({ path: "import", ...base, about: parsed.data.about, posts: parsed.data.posts });
     } else {
       const answers = Object.fromEntries(
-        SCRATCH_QUESTIONS.map((q, i) => [q, String(formData.get(`q${i}`) ?? "").slice(0, 2000)]),
+        SCRATCH_QUESTIONS.map((q, i) => [q.question, String(formData.get(`q${i}`) ?? "").slice(0, 2000)]),
       );
       if (Object.values(answers).filter((a) => a.trim()).length < 3) {
         return { error: "Answer at least three questions so Postbrain has something to work with." };
@@ -80,100 +99,230 @@ export async function onboardBrand(projectId: string, _: ActionState, formData: 
       .eq("project_id", projectId);
     if (updateError) return { error: updateError.message };
 
+    // Rules start as proposals: the founder keeps the ones that sound like them on the next screen.
     if (rules.length > 0) {
       const { error: rulesError } = await supabase.from("brand_rules").insert(
-        rules.map((rule) => ({ project_id: projectId, kind: rule.kind, text: rule.text.slice(0, 500), source: "onboarding" as const })),
+        rules.map((rule) => ({
+          project_id: projectId,
+          kind: rule.kind,
+          text: rule.text.slice(0, 500),
+          source: "onboarding" as const,
+          status: "proposed" as const,
+        })),
       );
       if (rulesError) return { error: rulesError.message };
     }
 
-    revalidatePath(brainPath(projectId));
+    revalidateBrain(projectId);
     return { ok: true };
   } catch (error) {
-    if (error instanceof AiError) return { error: error.message };
-    throw error;
+    return toState(error);
   }
 }
 
-const TEXT_FIELDS = [
-  "message",
-  "essence",
-  "character",
-  "rational_benefits",
-  "emotional_benefits",
-  "attributes",
-  "usp",
-  "audience_demographics",
-  "audience_psychographics",
-  "audience_pains",
-  "audience_goals",
-  "main_goal",
-  "kpi",
-  "publishing_rhythm",
-] as const;
+const reviewSchema = z.array(z.uuid()).max(50);
 
-const profileSchema = z.object({
-  ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, z.string().max(4000)])),
-  values: z.string().max(2000),
-  languages: z.array(z.enum(Constants.public.Enums.content_language)).min(1, "Pick at least one language."),
+// Keeps the checked onboarding proposals (active) and dismisses the rest.
+export async function reviewOnboardingRules(projectId: string, keepIds: string[]): Promise<ActionState> {
+  const parsed = reviewSchema.safeParse(keepIds);
+  if (!parsed.success) return { error: "Something went wrong. Reload and try again." };
+  try {
+    const { supabase } = await requireUser();
+    if (parsed.data.length > 0) {
+      const { error } = await supabase
+        .from("brand_rules")
+        .update({ status: "active" })
+        .eq("project_id", projectId)
+        .eq("source", "onboarding")
+        .eq("status", "proposed")
+        .in("id", parsed.data);
+      if (error) return { error: error.message };
+    }
+    const { error } = await supabase
+      .from("brand_rules")
+      .update({ status: "dismissed" })
+      .eq("project_id", projectId)
+      .eq("source", "onboarding")
+      .eq("status", "proposed");
+    if (error) return { error: error.message };
+    revalidateBrain(projectId);
+    return { ok: true };
+  } catch (error) {
+    return toState(error);
+  }
+}
+
+// ---------- profile ----------
+
+const textValue = z
+  .string()
+  .max(4000, "Keep each field under 4,000 characters.")
+  .transform((v) => v.trim() || null);
+
+// Each section card sends only its own fields; anything else is rejected.
+const profilePatchSchema = z
+  .object({
+    ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, textValue.optional()])),
+    values: z
+      .array(z.string().trim().min(1).max(200, "Keep each value under 200 characters."))
+      .max(12, "Up to 12 values.")
+      .optional(),
+    languages: z.array(z.enum(Constants.public.Enums.content_language)).min(1, "Pick at least one language.").optional(),
+    voice_samples: z
+      .array(z.string().trim().min(1, "A sample can't be empty.").max(4000, "Keep each sample under 4,000 characters."))
+      .max(12, "Up to 12 samples.")
+      .optional(),
+  })
+  .strict();
+
+export async function saveBrandFields(projectId: string, patch: Record<string, unknown>): Promise<ActionState> {
+  const parsed = profilePatchSchema.safeParse(patch);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the fields and try again." };
+  if (Object.keys(parsed.data).length === 0) return { ok: true };
+
+  try {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.from("brand_profiles").update(parsed.data).eq("project_id", projectId);
+    if (error) return { error: error.message };
+    revalidateBrain(projectId);
+    return { ok: true };
+  } catch (error) {
+    return toState(error);
+  }
+}
+
+// ---------- rules ----------
+
+const ruleKind = z.enum(Constants.public.Enums.rule_kind);
+const ruleText = z.string().trim().min(3, "Write the rule.").max(500, "Keep a rule under 500 characters.");
+
+export async function addRule(projectId: string, input: { kind: string; text: string }): Promise<ActionState> {
+  const parsed = z.object({ kind: ruleKind, text: ruleText }).safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  try {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.from("brand_rules").insert({ project_id: projectId, ...parsed.data, source: "manual" });
+    if (error) return { error: error.message };
+    revalidateBrain(projectId);
+    return { ok: true };
+  } catch (error) {
+    return toState(error);
+  }
+}
+
+export async function updateRule(projectId: string, ruleId: string, patch: { kind?: string; text?: string }): Promise<ActionState> {
+  const parsed = z.object({ kind: ruleKind.optional(), text: ruleText.optional() }).strict().safeParse(patch);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  try {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.from("brand_rules").update(parsed.data).eq("id", ruleId).eq("project_id", projectId);
+    if (error) return { error: error.message };
+    revalidateBrain(projectId);
+    return { ok: true };
+  } catch (error) {
+    return toState(error);
+  }
+}
+
+const RULE_COLUMNS = "id, kind, text, source, status, evidence, item_id, created_at";
+
+// Returns the deleted row so "Undo" can put back exactly what was there.
+export async function deleteRule(projectId: string, ruleId: string): Promise<ActionState & { rule?: Rule }> {
+  try {
+    const { supabase } = await requireUser();
+    const { data, error } = await supabase
+      .from("brand_rules")
+      .delete()
+      .eq("id", ruleId)
+      .eq("project_id", projectId)
+      .select(RULE_COLUMNS)
+      .maybeSingle();
+    if (error) return { error: error.message };
+    if (!data) return { error: "That rule was already gone." };
+    revalidateBrain(projectId);
+    return { ok: true, rule: data };
+  } catch (error) {
+    return toState(error);
+  }
+}
+
+const restoreSchema = z.object({
+  id: z.uuid(),
+  kind: ruleKind,
+  text: z.string().min(1).max(500),
+  source: z.enum(Constants.public.Enums.rule_source),
+  status: z.enum(Constants.public.Enums.rule_status),
+  evidence: z.string().max(600).nullable(),
+  item_id: z.uuid().nullable(),
+  created_at: z.string(),
 });
 
-export async function saveBrandProfile(projectId: string, _: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = profileSchema.safeParse({
-    ...Object.fromEntries(TEXT_FIELDS.map((f) => [f, String(formData.get(f) ?? "")])),
-    values: String(formData.get("values") ?? ""),
-    languages: formData.getAll("languages"),
-  });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-
-  const { supabase } = await requireUser();
-  const { values, languages, ...text } = parsed.data as z.infer<typeof profileSchema> & Record<(typeof TEXT_FIELDS)[number], string>;
-  const { error } = await supabase
-    .from("brand_profiles")
-    .update({
-      ...text,
-      values: values.split("\n").map((v) => v.trim()).filter(Boolean),
-      languages,
-    })
-    .eq("project_id", projectId);
-  if (error) return { error: error.message };
-
-  revalidatePath(brainPath(projectId));
-  return { ok: true };
+// Undo for a delete: re-inserts the same row (same id and position).
+export async function restoreRule(projectId: string, rule: Rule): Promise<ActionState> {
+  const parsed = restoreSchema.safeParse(rule);
+  if (!parsed.success) return { error: "Couldn't restore the rule." };
+  try {
+    const { supabase } = await requireUser();
+    const { error } = await supabase.from("brand_rules").insert({ ...parsed.data, project_id: projectId });
+    if (error) return { error: error.message };
+    revalidateBrain(projectId);
+    return { ok: true };
+  } catch (error) {
+    return toState(error);
+  }
 }
 
-const ruleSchema = z.object({
-  kind: z.enum(Constants.public.Enums.rule_kind),
-  text: z.string().trim().min(3, "Write the rule.").max(500),
+export async function resolveRule(projectId: string, ruleId: string, accept: boolean): Promise<ActionState> {
+  try {
+    const { supabase } = await requireUser();
+    const { error } = await supabase
+      .from("brand_rules")
+      .update({ status: accept ? "active" : "dismissed" })
+      .eq("id", ruleId)
+      .eq("project_id", projectId)
+      .eq("status", "proposed");
+    if (error) return { error: error.message };
+    revalidateBrain(projectId);
+    return { ok: true };
+  } catch (error) {
+    return toState(error);
+  }
+}
+
+// ---------- test the voice ----------
+
+const voiceTestInput = z.object({
+  topic: z.string().trim().min(3, "Write a topic first.").max(500),
+  instruction: z.string().trim().max(300),
+  language: z.enum(Constants.public.Enums.content_language),
 });
 
-export async function addRule(projectId: string, _: ActionState, formData: FormData): Promise<ActionState> {
-  const parsed = ruleSchema.safeParse(Object.fromEntries(formData));
+export async function testVoice(
+  projectId: string,
+  input: { topic: string; instruction: string; language: string },
+): Promise<ActionState & { result?: VoiceTest }> {
+  const parsed = voiceTestInput.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-
-  const { supabase } = await requireUser();
-  const { error } = await supabase.from("brand_rules").insert({ project_id: projectId, ...parsed.data, source: "manual" });
-  if (error) return { error: error.message };
-
-  revalidatePath(brainPath(projectId));
-  return { ok: true };
-}
-
-export async function deleteRule(projectId: string, ruleId: string): Promise<void> {
-  const { supabase } = await requireUser();
-  const { error } = await supabase.from("brand_rules").delete().eq("id", ruleId).eq("project_id", projectId);
-  if (error) throw new Error(error.message);
-  revalidatePath(brainPath(projectId));
-}
-
-export async function resolveRule(projectId: string, ruleId: string, accept: boolean): Promise<void> {
-  const { supabase } = await requireUser();
-  const { error } = await supabase
-    .from("brand_rules")
-    .update({ status: accept ? "active" : "dismissed" })
-    .eq("id", ruleId)
-    .eq("project_id", projectId)
-    .eq("status", "proposed");
-  if (error) throw new Error(error.message);
-  revalidatePath(brainPath(projectId));
+  try {
+    const { userId } = await requireUser();
+    const context = await loadBrandContext(projectId);
+    const result = await generate({
+      action: "voice_test",
+      userId,
+      projectId,
+      system: VOICE_TEST_SYSTEM,
+      prompt: voiceTestPrompt({
+        brandContext: context.text,
+        topic: parsed.data.topic,
+        instruction: parsed.data.instruction,
+        language: LANGUAGE_LABELS[parsed.data.language],
+      }),
+      schema: voiceTestSchema,
+      effort: "low",
+      maxTokens: 4000,
+    });
+    return { ok: true, result };
+  } catch (error) {
+    return toState(error);
+  }
 }

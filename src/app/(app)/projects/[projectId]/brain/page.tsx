@@ -1,47 +1,66 @@
 import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DAILY_AI_LIMIT } from "@/lib/ai/client";
+import { loadBrandContext } from "@/lib/ai/context";
+import { AI_PHRASES } from "@/lib/ai/style";
 import { createClient } from "@/lib/supabase/server";
+import { BrainToolbar } from "./brain-tools";
 import { BrandOnboarding } from "./brand-onboarding";
-import { BrandProfileForm } from "./brand-profile-form";
-import { RulesList } from "./rules-list";
+import { BrandSections } from "./brand-profile-form";
+import { ProposedRules, RulesList } from "./rules-list";
+import { OnboardingRulesReview } from "./rules-review";
+
+// "Updated 2h ago" from brand_profiles.updated_at (set by the set_updated_at trigger).
+function updatedLabel(iso: string): string {
+  const now = Date.now();
+  const minutes = Math.round((now - new Date(iso).getTime()) / 60_000);
+  const rtf = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+  if (minutes < 1) return "Updated just now";
+  if (minutes < 60) return `Updated ${rtf.format(-minutes, "minute")}`;
+  const hours = Math.round(minutes / 60);
+  if (hours < 24) return `Updated ${rtf.format(-hours, "hour")}`;
+  return `Updated ${rtf.format(-Math.round(hours / 24), "day")}`;
+}
 
 async function Brain({ params }: Pick<PageProps<"/projects/[projectId]/brain">, "params">) {
   const { projectId } = await params;
   const supabase = await createClient();
-  const [profileRes, rulesRes] = await Promise.all([
-    supabase.from("brand_profiles").select("*").eq("project_id", projectId).single(),
+  // loadBrandContext is the single source for what the AI receives; its profile feeds the cards too.
+  const [context, rulesRes] = await Promise.all([
+    loadBrandContext(projectId),
     supabase
       .from("brand_rules")
-      .select("id, kind, text, source, status, evidence")
+      .select("id, kind, text, source, status, evidence, item_id, created_at")
       .eq("project_id", projectId)
       .in("status", ["active", "proposed"])
       .order("created_at", { ascending: true }),
   ]);
-  if (profileRes.error) throw new Error(profileRes.error.message);
   if (rulesRes.error) throw new Error(rulesRes.error.message);
 
-  const profile = profileRes.data;
-  if (!profile.onboarding_path) return <BrandOnboarding projectId={projectId} />;
+  const { profile } = context;
+  if (!context.onboarded) return <BrandOnboarding projectId={projectId} />;
+
+  const rules = rulesRes.data;
+  const onboardingProposals = rules.filter((r) => r.status === "proposed" && r.source === "onboarding");
+  const editProposals = rules.filter((r) => r.status === "proposed" && r.source !== "onboarding");
+  const active = rules.filter((r) => r.status === "active");
 
   return (
-    <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-      <BrandProfileForm projectId={projectId} profile={profile} />
-      <div className="flex flex-col gap-5 xl:sticky xl:top-5">
-        <RulesList projectId={projectId} rules={rulesRes.data} />
-        {profile.voice_samples.length > 0 ? (
-          <section className="rounded-2xl border bg-card p-5">
-            <h2 className="font-heading text-base font-semibold">Voice samples</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Your own posts. Drafts imitate these.</p>
-            <ul className="mt-3 flex flex-col gap-2">
-              {profile.voice_samples.map((sample, i) => (
-                <li key={i} className="rounded-xl bg-background p-3 text-sm leading-relaxed whitespace-pre-line">
-                  {sample}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
+    <div className="flex flex-col gap-5">
+      <BrainToolbar
+        projectId={projectId}
+        updatedLabel={updatedLabel(profile.updated_at)}
+        contextText={context.text}
+        aiPhrases={AI_PHRASES.map((p) => p.phrase)}
+        languages={profile.languages}
+        dailyLimit={DAILY_AI_LIMIT}
+      />
+      {onboardingProposals.length > 0 ? <OnboardingRulesReview projectId={projectId} rules={onboardingProposals} /> : null}
+      <ProposedRules projectId={projectId} rules={editProposals} />
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_400px]">
+        <BrandSections projectId={projectId} profile={profile} />
+        <RulesList projectId={projectId} rules={active} />
       </div>
     </div>
   );
