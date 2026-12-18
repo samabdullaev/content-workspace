@@ -2,10 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import { draftOptions, publishNow, schedulePost } from "../items/[itemId]/actions";
-import { proposeMonth } from "../plan/actions";
 
 type Result = { error?: string };
 
@@ -199,13 +197,5 @@ export async function scheduleFromHome(projectId: string, itemId: string, when: 
   if (badIds(projectId, itemId)) return { error: "Invalid post." };
   const result = await schedulePost(projectId, itemId, when);
   if (!result.error) refresh(projectId, itemId);
-  return result;
-}
-
-/** "Plan the rest of the month" from Home: proposes AI ideas for the brand's current month (reviewed on Plan). */
-export async function planRestOfMonth(projectId: string): Promise<{ error?: string; count?: number }> {
-  if (badIds(projectId)) return { error: "Invalid brand." };
-  const result = await proposeMonth(projectId, brandToday().slice(0, 7));
-  if (!result.error) revalidatePath(`/projects/${projectId}/home`);
   return result;
 }

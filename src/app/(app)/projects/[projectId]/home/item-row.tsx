@@ -10,7 +10,7 @@ import { PlatformMark } from "@/components/app/platform-mark";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
+import { PLATFORMS, RUBRIC_COLOR_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { approveItem, archiveItem, moveItems, publishFromHome, returnToReview, sendBackItem, unapproveItem, writeDrafts } from "./actions";
 import { MoveDialog, NotesPopover, ScheduleDialog } from "./row-popovers";
@@ -31,6 +31,26 @@ function primaryFor(item: HomeItem): Primary {
       return "publish";
     default:
       return "none";
+  }
+}
+
+/** The row's task in plain words, verb first. The primary button repeats the verb. */
+function taskFor(primary: Primary, item: HomeItem): string {
+  switch (primary) {
+    case "notes":
+      return "Add notes so Postbrain can write drafts";
+    case "drafts":
+      return "Write drafts from your notes";
+    case "pick":
+      return `Pick one of ${item.optionCount} drafts`;
+    case "open":
+      return "Finish editing the post";
+    case "approve":
+      return "Review and approve";
+    case "publish":
+      return item.channel ? `Publish to ${PLATFORMS[item.channel.platform].label}` : "Choose a channel, then publish";
+    case "none":
+      return item.reason;
   }
 }
 
@@ -159,15 +179,15 @@ export function ItemRow({ projectId, item, today }: { projectId: string; item: H
               <TooltipContent className="max-w-80">{item.title}</TooltipContent>
             </Tooltip>
             <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
-              {item.rubric && rubricBar ? (
-                <>
-                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: rubricBar }} />
-                  <span className="max-w-[40%] shrink-0 truncate">{item.rubric.name}</span>
-                  <span aria-hidden="true">·</span>
-                </>
-              ) : null}
-              <span className={cn("min-w-0 truncate", busy && "animate-pulse text-foreground")}>{busy ?? item.reason}</span>
+              <span className={cn("min-w-0 truncate text-[13px] text-foreground/80", busy && "animate-pulse text-foreground")}>{busy ?? taskFor(primary, item)}</span>
               {late > 0 ? <span className="shrink-0 font-medium text-brand-ink">· {late === 1 ? "1 day late" : `${late} days late`}</span> : null}
+              {item.rubric && rubricBar ? (
+                <span className="hidden min-w-0 shrink items-center gap-1.5 sm:flex">
+                  <span aria-hidden="true">·</span>
+                  <span aria-hidden="true" className="size-2 shrink-0 rounded-full" style={{ backgroundColor: rubricBar }} />
+                  <span className="truncate">{item.rubric.name}</span>
+                </span>
+              ) : null}
             </span>
           </div>
         </div>
@@ -264,7 +284,7 @@ function PrimaryAction({
     case "open":
       return (
         <Button size="sm" variant="outline" className={ACTION_SIZE} data-primary nativeButton={false} render={<Link href={editorHref} />}>
-          {primary === "pick" ? "Pick a draft" : "Open"}
+          {primary === "pick" ? "Pick a draft" : "Finish post"}
         </Button>
       );
     case "approve":
@@ -290,22 +310,4 @@ function PrimaryAction({
     case "none":
       return null;
   }
-}
-
-/** One line in "This week": day is shown by the parent; here platform · title · status. */
-export function WeekLine({ projectId, item }: { projectId: string; item: HomeItem }) {
-  const status = STATUS_STYLES[item.status];
-  return (
-    <li>
-      <Link href={`/projects/${projectId}/items/${item.id}`} className="flex min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-muted/50">
-        <PlatformMark platform={item.channel?.platform} channelName={item.channel?.name} size={16} />
-        <span className="min-w-0 flex-1 truncate text-sm" title={item.title}>
-          {item.title}
-        </span>
-        <span className="shrink-0 text-xs text-muted-foreground">
-          <span aria-hidden="true">{status.symbol}</span> {status.label}
-        </span>
-      </Link>
-    </li>
-  );
 }

@@ -27,11 +27,7 @@ export type ProposedRule = {
   evidence: string | null;
 };
 
-export type WeekDay = { iso: string; items: HomeItem[] };
-
-export type WeekCampaign = { id: string; name: string; day: string };
-
-/** Section 1 groups are disjoint: a post shows (and counts) once. */
+/** "To do today" groups are disjoint: a post shows (and counts) once. */
 export type NeedsYou = {
   late: HomeItem[];
   today: HomeItem[];
@@ -40,9 +36,22 @@ export type NeedsYou = {
   rules: ProposedRule[];
 };
 
-export type ThisWeek = {
-  /** Only the days (tomorrow … +7) that have posts. */
-  days: WeekDay[];
-  emptyDays: string[];
-  campaigns: WeekCampaign[];
+export type WeekCampaign = { id: string; name: string };
+
+/** One day of "This week" (today … today + 6). Empty days are kept so they can be filled. */
+export type WeekDay = { iso: string; items: HomeItem[]; campaigns: WeekCampaign[] };
+
+/** The brand's setup journey, computed from existing data. */
+export type SetupStep = { key: string; done: boolean; label: string; sentence: string };
+
+export type MonthStats = {
+  monthLabel: string;
+  planned: number;
+  /** Sum of active rubrics' per_month (same as Plan's "X of Y planned"). 0 = no goal set. */
+  target: number;
+  /** Same numbers as the Results page (published_at in this brand month). */
+  published: number;
+  withResults: number;
+  /** Active rules that came from edits or results, created this month. */
+  rulesLearned: number;
 };

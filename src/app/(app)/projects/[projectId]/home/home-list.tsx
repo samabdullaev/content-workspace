@@ -7,10 +7,11 @@ import { AiMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { RULE_KIND_STYLES } from "@/lib/constants";
+import { cn } from "@/lib/utils";
 import { resolveProposedRule } from "./actions";
-import { ItemRow, WeekLine } from "./item-row";
-import { AddIdeaPopover } from "./row-popovers";
-import type { HomeItem, NeedsYou, ProposedRule, ThisWeek } from "./types";
+import { ItemRow } from "./item-row";
+import { SectionTitle } from "./section-title";
+import type { HomeItem, NeedsYou, ProposedRule } from "./types";
 
 function isTyping(target: EventTarget | null) {
   const el = target as HTMLElement | null;
@@ -52,19 +53,10 @@ function useRowKeys(listRef: React.RefObject<HTMLElement | null>) {
   }, [listRef]);
 }
 
-function SectionLabel({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
-  return (
-    <div className="flex items-center justify-between gap-2 px-2">
-      <h2 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">{children}</h2>
-      {action}
-    </div>
-  );
-}
-
 function Group({ title, count, tone, children }: { title: string; count: number; tone?: "brand"; children: React.ReactNode }) {
   return (
     <section aria-label={title} className="flex flex-col">
-      <h3 className={tone === "brand" ? "px-2 py-1.5 text-[13px] font-semibold text-brand-ink" : "px-2 py-1.5 text-[13px] font-semibold"}>
+      <h3 className={cn("px-2 py-1.5 text-[13px] font-semibold", tone === "brand" ? "text-brand-ink" : "text-muted-foreground")}>
         {title} · {count}
       </h3>
       <ul className="flex flex-col">{children}</ul>
@@ -125,113 +117,38 @@ function RuleRow({ projectId, rule }: { projectId: string; rule: ProposedRule })
   );
 }
 
-function NeedsYouSection({ projectId, today, tomorrow, needs }: { projectId: string; today: string; tomorrow: string; needs: NeedsYou }) {
-  const empty = needs.late.length + needs.today.length + needs.review.length + needs.ready.length + needs.rules.length === 0;
+/** Left column: what needs the user today, most urgent first. J/K move between rows, Enter runs the row's main action. */
+export function TodoSection({ projectId, today, needs, helper }: { projectId: string; today: string; needs: NeedsYou; helper: string }) {
+  const listRef = useRef<HTMLElement>(null);
+  useRowKeys(listRef);
+  const noPosts = needs.late.length + needs.today.length + needs.review.length + needs.ready.length === 0;
   return (
-    <section aria-labelledby="needs-you" className="flex flex-col gap-2">
-      <SectionLabel>
-        <span id="needs-you">Needs you</span>
-      </SectionLabel>
-      {empty ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed px-3 py-3">
-          <p className="text-sm">Nothing needs you today.</p>
-          <AddIdeaPopover projectId={projectId} iso={tomorrow} label="Add idea for tomorrow" className="h-10 sm:h-8" />
+    <section ref={listRef} aria-labelledby="todo" className="flex min-w-0 flex-col gap-3 rounded-2xl border bg-card p-4 sm:p-5">
+      <SectionTitle id="todo" title="To do today" helper={helper} />
+      {noPosts ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/40 px-4 py-4">
+          <p className="text-sm font-medium">You&apos;re all caught up for today.</p>
+          <Button size="sm" variant="outline" className="h-10 sm:h-8" nativeButton={false} render={<Link href={`/projects/${projectId}/plan?view=calendar`} />}>
+            Plan the week
+          </Button>
         </div>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="-mx-2 flex flex-col gap-2">
           <ItemGroup projectId={projectId} title="Late" items={needs.late} today={today} tone="brand" />
-          <ItemGroup projectId={projectId} title="Today" items={needs.today} today={today} />
-          <ItemGroup projectId={projectId} title="Waiting for review" items={needs.review} today={today} />
+          <ItemGroup projectId={projectId} title="Today" items={needs.today} today={today} tone="brand" />
+          <ItemGroup projectId={projectId} title="Waiting for your review" items={needs.review} today={today} />
           <ItemGroup projectId={projectId} title="Ready to publish" items={needs.ready} today={today} />
-          {needs.rules.length ? (
-            <Group title="Rules from your edits" count={needs.rules.length}>
-              {needs.rules.map((r) => (
-                <RuleRow key={r.id} projectId={projectId} rule={r} />
-              ))}
-            </Group>
-          ) : null}
         </div>
       )}
-    </section>
-  );
-}
-
-// Dates are brand-day strings, so format them as UTC to avoid timezone drift.
-function weekdayDay(iso: string) {
-  return new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", timeZone: "UTC" });
-}
-
-function ThisWeekSection({ projectId, today, week }: { projectId: string; today: string; week: ThisWeek }) {
-  const base = `/projects/${projectId}`;
-  const k = week.emptyDays.length;
-  return (
-    <section aria-labelledby="this-week" className="flex flex-col gap-2">
-      <SectionLabel
-        action={
-          <Link href={`${base}/plan?view=calendar`} className="text-xs text-muted-foreground hover:text-foreground">
-            Open Plan →
-          </Link>
-        }
-      >
-        <span id="this-week">This week</span>
-      </SectionLabel>
-      {week.days.length ? (
-        <ul className="flex flex-col">
-          {week.days.map((day) => (
-            <li key={day.iso} className="flex min-w-0 flex-col sm:flex-row sm:items-start sm:gap-1">
-              <span className="px-2 pt-1.5 text-xs font-medium text-muted-foreground tabular-nums sm:w-16 sm:shrink-0">{weekdayDay(day.iso)}</span>
-              <ul className="flex min-w-0 flex-1 flex-col">
-                {day.items.map((item) => (
-                  <WeekLine key={item.id} projectId={projectId} item={item} />
-                ))}
-              </ul>
-            </li>
-          ))}
-        </ul>
+      {needs.rules.length ? (
+        <div className="-mx-2">
+          <Group title="New rules from your edits" count={needs.rules.length}>
+            {needs.rules.map((r) => (
+              <RuleRow key={r.id} projectId={projectId} rule={r} />
+            ))}
+          </Group>
+        </div>
       ) : null}
-      {week.campaigns.map((c) => (
-        <Link key={c.id} href={`${base}/campaigns`} className="flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted/50">
-          <span aria-hidden="true" className="w-4 shrink-0 text-center text-brand-ink">
-            ✦
-          </span>
-          <span className="min-w-0 truncate">
-            {c.name} starts {c.day === today ? "today" : weekdayDay(c.day)}
-          </span>
-        </Link>
-      ))}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 text-sm text-muted-foreground">
-        <span>
-          {k === 0
-            ? "Every day this week has a post."
-            : k === 7
-              ? "Nothing planned for the next 7 days."
-              : `${k} of 7 days have nothing planned.`}
-        </span>
-        {k > 0 ? <AddIdeaPopover projectId={projectId} iso={week.emptyDays[0]} label="Add idea" className="h-10 sm:h-8" /> : null}
-      </div>
     </section>
-  );
-}
-
-export function HomeSections({
-  projectId,
-  today,
-  tomorrow,
-  needs,
-  week,
-}: {
-  projectId: string;
-  today: string;
-  tomorrow: string;
-  needs: NeedsYou;
-  week: ThisWeek;
-}) {
-  const listRef = useRef<HTMLDivElement>(null);
-  useRowKeys(listRef);
-  return (
-    <div ref={listRef} className="flex min-w-0 flex-col gap-8">
-      <NeedsYouSection projectId={projectId} today={today} tomorrow={tomorrow} needs={needs} />
-      <ThisWeekSection projectId={projectId} today={today} week={week} />
-    </div>
   );
 }
