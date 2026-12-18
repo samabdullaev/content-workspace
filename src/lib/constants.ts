@@ -33,3 +33,47 @@ export const RULE_KIND_STYLES: Record<Enums["rule_kind"], { label: string; class
   always: { label: "Always", className: "bg-[#e5f6ec] text-[#18794e]" },
   style: { label: "Style", className: "bg-[#efeafe] text-[#5b3fc4]" },
 };
+
+export const RUBRIC_COLOR_STYLES: Record<Enums["rubric_color"], { label: string; className: string; swatch: string }> = {
+  butter: { label: "Butter", className: "bg-[#fff4d6] text-[#7a5600]", swatch: "#fff4d6" },
+  rose: { label: "Rose", className: "bg-[#ffe9ee] text-[#a8264b]", swatch: "#ffe9ee" },
+  sky: { label: "Sky", className: "bg-[#e6f0ff] text-[#1f57b8]", swatch: "#e6f0ff" },
+  lilac: { label: "Lilac", className: "bg-[#efeafe] text-[#5b3fc4]", swatch: "#efeafe" },
+  peach: { label: "Peach", className: "bg-[#ffede5] text-[#b23d0c]", swatch: "#ffede5" },
+  mint: { label: "Mint", className: "bg-[#e5f6ec] text-[#18794e]", swatch: "#e5f6ec" },
+};
+
+export const GOAL_LABELS: Record<Enums["content_goal"], string> = {
+  awareness: "Awareness",
+  reach: "Reach",
+  engagement: "Engagement",
+  trust: "Trust",
+  value: "Value",
+  traffic: "Traffic",
+  sales: "Sales",
+  community_growth: "Community growth",
+};
+
+export const FORMAT_LABELS: Record<Enums["content_format"], string> = {
+  post: "Post",
+  carousel: "Carousel",
+  reels: "Reels",
+  stories: "Stories",
+  video: "Video",
+  shorts: "Shorts",
+  article: "Article",
+  poll: "Poll",
+  poster: "Poster",
+  photo_dump: "Photo dump",
+  live: "Live",
+  forward: "Forward",
+};
+
+// Platform facts used for display and for deterministic draft checks.
+export const PLATFORMS: Record<Enums["platform"], { label: string; maxChars: number; publishes: boolean }> = {
+  telegram: { label: "Telegram", maxChars: 4096, publishes: true },
+  linkedin: { label: "LinkedIn", maxChars: 3000, publishes: false },
+  instagram: { label: "Instagram", maxChars: 2200, publishes: false },
+  youtube: { label: "YouTube", maxChars: 5000, publishes: false },
+  x: { label: "X", maxChars: 280, publishes: false },
+};

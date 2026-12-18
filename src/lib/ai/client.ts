@@ -17,25 +17,28 @@ function anthropic() {
   return client;
 }
 
-async function assertUnderDailyLimit(userId: string) {
-  const admin = createAdminClient();
-  const since = new Date();
-  since.setUTCHours(0, 0, 0, 0);
-  const { count, error } = await admin
-    .from("ai_usage")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .gte("created_at", since.toISOString());
-  if (error) throw new Error(`ai_usage count failed: ${error.message}`);
-  if ((count ?? 0) >= DAILY_AI_LIMIT) {
-    throw new AiError(`You've used today's ${DAILY_AI_LIMIT} AI actions. They reset at midnight UTC.`);
+// Reserve one action atomically (DB function locks per user), so parallel requests can't exceed the cap.
+async function reserveUsage(userId: string, projectId: string, action: string): Promise<number> {
+  const { data, error } = await createAdminClient().rpc("reserve_ai_usage", {
+    p_user_id: userId,
+    p_project_id: projectId,
+    p_action: action,
+    p_model: AI_MODEL,
+    p_daily_limit: DAILY_AI_LIMIT,
+  });
+  if (error) {
+    if (error.message.includes("daily_ai_limit_reached")) {
+      throw new AiError(`You've used today's ${DAILY_AI_LIMIT} AI actions. They reset at midnight UTC.`);
+    }
+    throw new Error(`reserve_ai_usage failed: ${error.message}`);
   }
+  return data;
 }
 
 type GenerateArgs<T extends z.ZodType> = {
   action: string;
   userId: string;
-  projectId: string | null;
+  projectId: string;
   system: string;
   prompt: string;
   schema: T;
@@ -54,29 +57,31 @@ export async function generate<T extends z.ZodType>({
   effort = "medium",
   maxTokens = 16000,
 }: GenerateArgs<T>): Promise<z.infer<T>> {
-  await assertUnderDailyLimit(userId);
+  const usageId = await reserveUsage(userId, projectId, action);
 
-  const response = await anthropic().beta.messages.parse({
-    model: AI_MODEL,
-    max_tokens: maxTokens,
-    betas: ["server-side-fallback-2026-07-01"],
-    fallbacks: "default",
-    system,
-    messages: [{ role: "user", content: prompt }],
-    output_config: { effort, format: betaZodOutputFormat(schema) },
-  });
+  let response;
+  try {
+    response = await anthropic().beta.messages.parse({
+      model: AI_MODEL,
+      max_tokens: maxTokens,
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system,
+      messages: [{ role: "user", content: prompt }],
+      output_config: { effort, format: betaZodOutputFormat(schema) },
+    });
+  } catch (error) {
+    if (error instanceof Anthropic.RateLimitError) throw new AiError("The AI is busy right now. Try again in a minute.");
+    if (error instanceof Anthropic.APIError) throw new AiError("The AI service had a problem. Please try again.");
+    throw error;
+  }
 
+  // The reserved row already counts toward the cap; fill in what the call actually used.
   const { error: logError } = await createAdminClient()
     .from("ai_usage")
-    .insert({
-      user_id: userId,
-      project_id: projectId,
-      action,
-      model: response.model,
-      input_tokens: response.usage.input_tokens,
-      output_tokens: response.usage.output_tokens,
-    });
-  if (logError) console.error("ai_usage insert failed:", logError.message);
+    .update({ model: response.model, input_tokens: response.usage.input_tokens, output_tokens: response.usage.output_tokens })
+    .eq("id", usageId);
+  if (logError) console.error("ai_usage update failed:", logError.message);
 
   if (response.stop_reason === "refusal") {
     throw new AiError("The AI declined this request. Try rewording your notes.");

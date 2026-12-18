@@ -271,14 +271,14 @@ isOneToOne: false
                   ]
                 },"rubrics": {
                   Row: {
-                    "active": boolean,"channel_id": string | null,"created_at": string,"default_framework": string | null,"description": string | null,"format": Database["public"]['Enums']["content_format"],"goal": Database["public"]['Enums']["content_goal"],"id": string,"name": string,"per_month": number,"project_id": string,"reference_urls": (string)[]
+                    "active": boolean,"channel_id": string | null,"color": Database["public"]['Enums']["rubric_color"],"created_at": string,"default_framework": string | null,"description": string | null,"format": Database["public"]['Enums']["content_format"],"goal": Database["public"]['Enums']["content_goal"],"id": string,"name": string,"per_month": number,"project_id": string,"reference_urls": (string)[]
                   }
                   ComputedFields: never
                   Insert: {
-                    "active"?: boolean,"channel_id"?: string | null,"created_at"?: string,"default_framework"?: string | null,"description"?: string | null,"format": Database["public"]['Enums']["content_format"],"goal": Database["public"]['Enums']["content_goal"],"id"?: string,"name": string,"per_month"?: number,"project_id": string,"reference_urls"?: (string)[]
+                    "active"?: boolean,"channel_id"?: string | null,"color"?: Database["public"]['Enums']["rubric_color"],"created_at"?: string,"default_framework"?: string | null,"description"?: string | null,"format": Database["public"]['Enums']["content_format"],"goal": Database["public"]['Enums']["content_goal"],"id"?: string,"name": string,"per_month"?: number,"project_id": string,"reference_urls"?: (string)[]
                   }
                   Update: {
-                    "active"?: boolean,"channel_id"?: string | null,"created_at"?: string,"default_framework"?: string | null,"description"?: string | null,"format"?: Database["public"]['Enums']["content_format"],"goal"?: Database["public"]['Enums']["content_goal"],"id"?: string,"name"?: string,"per_month"?: number,"project_id"?: string,"reference_urls"?: (string)[]
+                    "active"?: boolean,"channel_id"?: string | null,"color"?: Database["public"]['Enums']["rubric_color"],"created_at"?: string,"default_framework"?: string | null,"description"?: string | null,"format"?: Database["public"]['Enums']["content_format"],"goal"?: Database["public"]['Enums']["content_goal"],"id"?: string,"name"?: string,"per_month"?: number,"project_id"?: string,"reference_urls"?: (string)[]
                   }
                   Relationships: [
                     {
@@ -310,12 +310,15 @@ isOneToOne: false
 "is_project_owner":
 { Args: { "p_project_id": string }; Returns: boolean
                            },
+"reserve_ai_usage":
+{ Args: { "p_action": string,"p_daily_limit": number,"p_model": string,"p_project_id": string,"p_user_id": string }; Returns: number
+                           },
 "signup_count":
 { Args: Record<PropertyKey, never>; Returns: number
                            }
           }
           Enums: {
-            "campaign_status": "planned"|"done"|"cancelled","campaign_type": "event"|"launch"|"other","content_format": "post"|"carousel"|"reels"|"stories"|"video"|"shorts"|"article"|"poll"|"poster"|"photo_dump"|"live"|"forward","content_goal": "awareness"|"reach"|"engagement"|"trust"|"value"|"traffic"|"sales"|"community_growth","content_language": "en"|"uz"|"uz_cyrl"|"ru","idea_source": "team"|"audience_request"|"event_feedback"|"comments"|"trend"|"other_brand"|"analytics"|"ai_plan"|"campaign"|"capture_bot"|"mcp","item_status": "idea"|"drafting"|"in_review"|"approved"|"scheduled"|"published"|"archived","member_role": "owner"|"editor"|"reviewer","onboarding_path": "import"|"scratch","option_label": "typical"|"bold"|"rare","platform": "telegram"|"linkedin"|"instagram"|"youtube"|"x","project_type": "personal"|"startup"|"community"|"other","rule_kind": "never"|"always"|"style","rule_source": "onboarding"|"edit"|"manual","rule_status": "proposed"|"active"|"dismissed"
+            "campaign_status": "planned"|"done"|"cancelled","campaign_type": "event"|"launch"|"other","content_format": "post"|"carousel"|"reels"|"stories"|"video"|"shorts"|"article"|"poll"|"poster"|"photo_dump"|"live"|"forward","content_goal": "awareness"|"reach"|"engagement"|"trust"|"value"|"traffic"|"sales"|"community_growth","content_language": "en"|"uz"|"uz_cyrl"|"ru","idea_source": "team"|"audience_request"|"event_feedback"|"comments"|"trend"|"other_brand"|"analytics"|"ai_plan"|"campaign"|"capture_bot"|"mcp","item_status": "idea"|"drafting"|"in_review"|"approved"|"scheduled"|"published"|"archived","member_role": "owner"|"editor"|"reviewer","onboarding_path": "import"|"scratch","option_label": "typical"|"bold"|"rare","platform": "telegram"|"linkedin"|"instagram"|"youtube"|"x","project_type": "personal"|"startup"|"community"|"other","rubric_color": "butter"|"rose"|"sky"|"lilac"|"peach"|"mint","rule_kind": "never"|"always"|"style","rule_source": "onboarding"|"edit"|"manual","rule_status": "proposed"|"active"|"dismissed"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -435,7 +438,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "campaign_status": ["planned", "done", "cancelled"],"campaign_type": ["event", "launch", "other"],"content_format": ["post", "carousel", "reels", "stories", "video", "shorts", "article", "poll", "poster", "photo_dump", "live", "forward"],"content_goal": ["awareness", "reach", "engagement", "trust", "value", "traffic", "sales", "community_growth"],"content_language": ["en", "uz", "uz_cyrl", "ru"],"idea_source": ["team", "audience_request", "event_feedback", "comments", "trend", "other_brand", "analytics", "ai_plan", "campaign", "capture_bot", "mcp"],"item_status": ["idea", "drafting", "in_review", "approved", "scheduled", "published", "archived"],"member_role": ["owner", "editor", "reviewer"],"onboarding_path": ["import", "scratch"],"option_label": ["typical", "bold", "rare"],"platform": ["telegram", "linkedin", "instagram", "youtube", "x"],"project_type": ["personal", "startup", "community", "other"],"rule_kind": ["never", "always", "style"],"rule_source": ["onboarding", "edit", "manual"],"rule_status": ["proposed", "active", "dismissed"]
+            "campaign_status": ["planned", "done", "cancelled"],"campaign_type": ["event", "launch", "other"],"content_format": ["post", "carousel", "reels", "stories", "video", "shorts", "article", "poll", "poster", "photo_dump", "live", "forward"],"content_goal": ["awareness", "reach", "engagement", "trust", "value", "traffic", "sales", "community_growth"],"content_language": ["en", "uz", "uz_cyrl", "ru"],"idea_source": ["team", "audience_request", "event_feedback", "comments", "trend", "other_brand", "analytics", "ai_plan", "campaign", "capture_bot", "mcp"],"item_status": ["idea", "drafting", "in_review", "approved", "scheduled", "published", "archived"],"member_role": ["owner", "editor", "reviewer"],"onboarding_path": ["import", "scratch"],"option_label": ["typical", "bold", "rare"],"platform": ["telegram", "linkedin", "instagram", "youtube", "x"],"project_type": ["personal", "startup", "community", "other"],"rubric_color": ["butter", "rose", "sky", "lilac", "peach", "mint"],"rule_kind": ["never", "always", "style"],"rule_source": ["onboarding", "edit", "manual"],"rule_status": ["proposed", "active", "dismissed"]
           }
         }
 } as const
