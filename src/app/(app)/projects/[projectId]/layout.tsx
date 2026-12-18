@@ -1,0 +1,40 @@
+import { Suspense } from "react";
+import { AppSidebar } from "@/components/app/app-sidebar";
+import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { getProjectShell } from "@/lib/data/projects";
+
+async function Shell({ params, children }: { params: LayoutProps<"/projects/[projectId]">["params"]; children: React.ReactNode }) {
+  const { projectId } = await params;
+  const shell = await getProjectShell(projectId);
+
+  return (
+    <SidebarProvider className="bg-frame">
+      <AppSidebar {...shell} />
+      <SidebarInset className="border bg-panel md:peer-data-[variant=inset]:shadow-none">
+        <div className="flex items-center gap-2 px-4 pt-4 md:hidden">
+          <SidebarTrigger />
+          <span className="font-semibold">{shell.project.name}</span>
+        </div>
+        {children}
+      </SidebarInset>
+    </SidebarProvider>
+  );
+}
+
+function ShellSkeleton() {
+  return (
+    <div className="flex min-h-svh gap-2 bg-frame p-2">
+      <Skeleton className="hidden w-60 md:block" />
+      <Skeleton className="flex-1 rounded-xl" />
+    </div>
+  );
+}
+
+export default function ProjectLayout({ params, children }: LayoutProps<"/projects/[projectId]">) {
+  return (
+    <Suspense fallback={<ShellSkeleton />}>
+      <Shell params={params}>{children}</Shell>
+    </Suspense>
+  );
+}
