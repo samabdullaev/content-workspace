@@ -15,9 +15,9 @@ export const STATUS_STYLES: Record<Enums["item_status"], { label: string; symbol
   idea: { label: "Idea", symbol: "○", className: "bg-[#f1f0ed] text-[#4a4945]" },
   drafting: { label: "Drafting", symbol: "◔", className: "bg-[#efeafe] text-[#5b3fc4]" },
   in_review: { label: "In review", symbol: "◑", className: "bg-[#ffede5] text-[#b23d0c]" },
-  approved: { label: "Approved", symbol: "◕", className: "bg-[#fff4d6] text-[#7a5600]" },
-  scheduled: { label: "Scheduled", symbol: "◕", className: "bg-[#e6f0ff] text-[#1f57b8]" },
-  published: { label: "Published", symbol: "●", className: "bg-[#e5f6ec] text-[#18794e]" },
+  approved: { label: "Approved", symbol: "◕", className: "bg-[#e2f4f1] text-[#0f6b5f]" },
+  scheduled: { label: "Scheduled", symbol: "◷", className: "bg-[#e6f0ff] text-[#1f57b8]" },
+  published: { label: "Published", symbol: "✓", className: "bg-[#e5f6ec] text-[#18794e]" },
   archived: { label: "Archived", symbol: "–", className: "bg-[#f1f0ed] text-[#6b6a66]" },
 };
 
@@ -34,13 +34,13 @@ export const RULE_KIND_STYLES: Record<Enums["rule_kind"], { label: string; class
   style: { label: "Style", className: "bg-[#efeafe] text-[#5b3fc4]" },
 };
 
-export const RUBRIC_COLOR_STYLES: Record<Enums["rubric_color"], { label: string; className: string; swatch: string }> = {
-  butter: { label: "Butter", className: "bg-[#fff4d6] text-[#7a5600]", swatch: "#fff4d6" },
-  rose: { label: "Rose", className: "bg-[#ffe9ee] text-[#a8264b]", swatch: "#ffe9ee" },
-  sky: { label: "Sky", className: "bg-[#e6f0ff] text-[#1f57b8]", swatch: "#e6f0ff" },
-  lilac: { label: "Lilac", className: "bg-[#efeafe] text-[#5b3fc4]", swatch: "#efeafe" },
-  peach: { label: "Peach", className: "bg-[#ffede5] text-[#b23d0c]", swatch: "#ffede5" },
-  mint: { label: "Mint", className: "bg-[#e5f6ec] text-[#18794e]", swatch: "#e5f6ec" },
+export const RUBRIC_COLOR_STYLES: Record<Enums["rubric_color"], { label: string; className: string; swatch: string; bar: string }> = {
+  butter: { label: "Butter", className: "bg-[#fff4d6] text-[#7a5600]", swatch: "#fff4d6", bar: "#D99A00" },
+  rose: { label: "Rose", className: "bg-[#ffe9ee] text-[#a8264b]", swatch: "#ffe9ee", bar: "#D6336C" },
+  sky: { label: "Sky", className: "bg-[#e6f0ff] text-[#1f57b8]", swatch: "#e6f0ff", bar: "#2F6FE0" },
+  lilac: { label: "Lilac", className: "bg-[#efeafe] text-[#5b3fc4]", swatch: "#efeafe", bar: "#7B5CE6" },
+  peach: { label: "Peach", className: "bg-[#ffede5] text-[#b23d0c]", swatch: "#ffede5", bar: "#E8743B" },
+  mint: { label: "Mint", className: "bg-[#e5f6ec] text-[#18794e]", swatch: "#e5f6ec", bar: "#23A363" },
 };
 
 export const GOAL_LABELS: Record<Enums["content_goal"], string> = {
@@ -70,10 +70,10 @@ export const FORMAT_LABELS: Record<Enums["content_format"], string> = {
 };
 
 // Platform facts used for display and for deterministic draft checks.
-export const PLATFORMS: Record<Enums["platform"], { label: string; maxChars: number; publishes: boolean }> = {
-  telegram: { label: "Telegram", maxChars: 4096, publishes: true },
-  linkedin: { label: "LinkedIn", maxChars: 3000, publishes: false },
-  instagram: { label: "Instagram", maxChars: 2200, publishes: false },
-  youtube: { label: "YouTube", maxChars: 5000, publishes: false },
-  x: { label: "X", maxChars: 280, publishes: false },
+export const PLATFORMS: Record<Enums["platform"], { label: string; maxChars: number; publishes: boolean; color: string }> = {
+  telegram: { label: "Telegram", maxChars: 4096, publishes: true, color: "#1C8AC4" },
+  linkedin: { label: "LinkedIn", maxChars: 3000, publishes: false, color: "#0A66C2" },
+  instagram: { label: "Instagram", maxChars: 2200, publishes: false, color: "#D62976" },
+  youtube: { label: "YouTube", maxChars: 5000, publishes: false, color: "#E00000" },
+  x: { label: "X", maxChars: 280, publishes: false, color: "#111111" },
 };
