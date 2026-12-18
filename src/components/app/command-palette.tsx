@@ -21,6 +21,7 @@ import {
   type PaletteItem,
 } from "@/app/(app)/projects/[projectId]/palette-actions";
 import {
+  Command,
   CommandDialog,
   CommandEmpty,
   CommandGroup,
@@ -194,137 +195,140 @@ export function CommandPalette({
         title="Search and commands"
         description="Search posts, jump to a page or run a command"
       >
-        {mode === "new" ? (
-          <div className="p-1">
-            <CommandInput
-              autoFocus
-              placeholder="New post title, then Enter…"
-              value={query}
-              onValueChange={setQuery}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && query.trim() && !pending) createPost();
-                if (e.key === "Backspace" && !query) setMode("root");
-              }}
-            />
-            <p className="px-3 py-3 text-xs text-muted-foreground">
-              {pending
-                ? "Adding…"
-                : "It goes into your ideas and opens in the editor. Backspace on empty goes back."}
-            </p>
-          </div>
-        ) : (
-          <>
-            <CommandInput
-              placeholder="Search posts or type a command…"
-              value={query}
-              onValueChange={setQuery}
-            />
-            <CommandList className="max-h-[420px]">
-              <CommandEmpty>Nothing found.</CommandEmpty>
-              <CommandGroup heading="Actions">
-                <CommandItem
-                  onSelect={() => {
-                    setMode("new");
-                  }}
-                >
-                  <PlusIcon /> New post <CommandShortcut>C</CommandShortcut>
-                </CommandItem>
-                <CommandItem onSelect={() => go(`${base}/plan`)}>
-                  <SparklesIcon /> Plan the month with AI
-                </CommandItem>
-                <CommandItem
-                  onSelect={() => {
-                    setOpen(false);
-                    setHelpOpen(true);
-                  }}
-                >
-                  <KeyboardIcon /> Keyboard shortcuts{" "}
-                  <CommandShortcut>?</CommandShortcut>
-                </CommandItem>
-              </CommandGroup>
-              {results.length > 0 ? (
-                <>
-                  <CommandSeparator />
-                  <CommandGroup heading={query ? "Posts" : "Recent posts"}>
-                    {results.map((item) => {
-                      const status =
-                        STATUS_STYLES[
-                          item.status as keyof typeof STATUS_STYLES
-                        ];
-                      return (
-                        <CommandItem
-                          key={item.id}
-                          value={`post ${item.title} ${item.id}`}
-                          onSelect={() => go(`${base}/items/${item.id}`)}
-                        >
-                          <span
-                            className={cn(
-                              "shrink-0 rounded-full px-2 py-0.5 text-[11px]",
-                              status?.className,
-                            )}
+        <Command shouldFilter={mode === "root"} className="rounded-none">
+          {mode === "new" ? (
+            <div className="p-1">
+              <CommandInput
+                autoFocus
+                placeholder="New post title, then Enter…"
+                value={query}
+                onValueChange={setQuery}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && query.trim() && !pending)
+                    createPost();
+                  if (e.key === "Backspace" && !query) setMode("root");
+                }}
+              />
+              <p className="px-3 py-3 text-xs text-muted-foreground">
+                {pending
+                  ? "Adding…"
+                  : "It goes into your ideas and opens in the editor. Backspace on empty goes back."}
+              </p>
+            </div>
+          ) : (
+            <>
+              <CommandInput
+                placeholder="Search posts or type a command…"
+                value={query}
+                onValueChange={setQuery}
+              />
+              <CommandList className="max-h-[420px]">
+                <CommandEmpty>Nothing found.</CommandEmpty>
+                <CommandGroup heading="Actions">
+                  <CommandItem
+                    onSelect={() => {
+                      setMode("new");
+                    }}
+                  >
+                    <PlusIcon /> New post <CommandShortcut>C</CommandShortcut>
+                  </CommandItem>
+                  <CommandItem onSelect={() => go(`${base}/plan`)}>
+                    <SparklesIcon /> Plan the month with AI
+                  </CommandItem>
+                  <CommandItem
+                    onSelect={() => {
+                      setOpen(false);
+                      setHelpOpen(true);
+                    }}
+                  >
+                    <KeyboardIcon /> Keyboard shortcuts{" "}
+                    <CommandShortcut>?</CommandShortcut>
+                  </CommandItem>
+                </CommandGroup>
+                {results.length > 0 ? (
+                  <>
+                    <CommandSeparator />
+                    <CommandGroup heading={query ? "Posts" : "Recent posts"}>
+                      {results.map((item) => {
+                        const status =
+                          STATUS_STYLES[
+                            item.status as keyof typeof STATUS_STYLES
+                          ];
+                        return (
+                          <CommandItem
+                            key={item.id}
+                            value={`post ${item.title} ${item.id}`}
+                            onSelect={() => go(`${base}/items/${item.id}`)}
                           >
-                            {status?.label ?? item.status}
-                          </span>
-                          <span className="truncate">{item.title}</span>
-                          {item.planned_for ? (
-                            <CommandShortcut className="tracking-normal">
-                              {new Date(
-                                `${item.planned_for}T00:00:00Z`,
-                              ).toLocaleDateString("en-GB", {
-                                day: "numeric",
-                                month: "short",
-                                timeZone: "UTC",
-                              })}
-                            </CommandShortcut>
+                            <span
+                              className={cn(
+                                "shrink-0 rounded-full px-2 py-0.5 text-[11px]",
+                                status?.className,
+                              )}
+                            >
+                              {status?.label ?? item.status}
+                            </span>
+                            <span className="truncate">{item.title}</span>
+                            {item.planned_for ? (
+                              <CommandShortcut className="tracking-normal">
+                                {new Date(
+                                  `${item.planned_for}T00:00:00Z`,
+                                ).toLocaleDateString("en-GB", {
+                                  day: "numeric",
+                                  month: "short",
+                                  timeZone: "UTC",
+                                })}
+                              </CommandShortcut>
+                            ) : null}
+                          </CommandItem>
+                        );
+                      })}
+                    </CommandGroup>
+                  </>
+                ) : null}
+                <CommandSeparator />
+                <CommandGroup heading="Go to">
+                  {PAGES.map((p) => (
+                    <CommandItem
+                      key={p.segment}
+                      onSelect={() => go(`${base}/${p.segment}`)}
+                    >
+                      <p.icon /> {p.label}{" "}
+                      <CommandShortcut>{p.keys}</CommandShortcut>
+                    </CommandItem>
+                  ))}
+                  <CommandItem onSelect={() => go("/projects")}>
+                    <HouseIcon /> All brands
+                  </CommandItem>
+                </CommandGroup>
+                {brands.length > 1 ? (
+                  <>
+                    <CommandSeparator />
+                    <CommandGroup heading="Switch brand">
+                      {brands.map((b, i) => (
+                        <CommandItem
+                          key={b.id}
+                          value={`brand ${b.name}`}
+                          onSelect={() => switchBrand(b.id)}
+                        >
+                          {b.id === projectId ? (
+                            <CheckIcon />
+                          ) : (
+                            <span className="size-4" />
+                          )}{" "}
+                          {b.name}
+                          {i < 9 ? (
+                            <CommandShortcut>⌘{i + 1}</CommandShortcut>
                           ) : null}
                         </CommandItem>
-                      );
-                    })}
-                  </CommandGroup>
-                </>
-              ) : null}
-              <CommandSeparator />
-              <CommandGroup heading="Go to">
-                {PAGES.map((p) => (
-                  <CommandItem
-                    key={p.segment}
-                    onSelect={() => go(`${base}/${p.segment}`)}
-                  >
-                    <p.icon /> {p.label}{" "}
-                    <CommandShortcut>{p.keys}</CommandShortcut>
-                  </CommandItem>
-                ))}
-                <CommandItem onSelect={() => go("/projects")}>
-                  <HouseIcon /> All brands
-                </CommandItem>
-              </CommandGroup>
-              {brands.length > 1 ? (
-                <>
-                  <CommandSeparator />
-                  <CommandGroup heading="Switch brand">
-                    {brands.map((b, i) => (
-                      <CommandItem
-                        key={b.id}
-                        value={`brand ${b.name}`}
-                        onSelect={() => switchBrand(b.id)}
-                      >
-                        {b.id === projectId ? (
-                          <CheckIcon />
-                        ) : (
-                          <span className="size-4" />
-                        )}{" "}
-                        {b.name}
-                        {i < 9 ? (
-                          <CommandShortcut>⌘{i + 1}</CommandShortcut>
-                        ) : null}
-                      </CommandItem>
-                    ))}
-                  </CommandGroup>
-                </>
-              ) : null}
-            </CommandList>
-          </>
-        )}
+                      ))}
+                    </CommandGroup>
+                  </>
+                ) : null}
+              </CommandList>
+            </>
+          )}
+        </Command>
       </CommandDialog>
 
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
