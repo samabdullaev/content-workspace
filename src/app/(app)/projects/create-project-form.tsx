@@ -1,42 +1,86 @@
 "use client";
 
-import { SelectField } from "@/components/app/controls/select-field";
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { PROJECT_TYPE_LABELS } from "@/lib/constants";
+import type { Database } from "@/lib/supabase/database.types";
+import { cn } from "@/lib/utils";
 import { createProject, type CreateProjectState } from "./actions";
 
-export function CreateProjectForm() {
-  const [state, formAction, pending] = useActionState<CreateProjectState, FormData>(
-    createProject,
-    {},
-  );
-  const formRef = useRef<HTMLFormElement>(null);
+type ProjectType = Database["public"]["Enums"]["project_type"];
 
-  useEffect(() => {
-    if (state.ok) formRef.current?.reset();
-  }, [state]);
+// Starter rubric themes per brand type (mvp-spec §7.2), so the choice explains itself.
+const TYPE_HINTS: Record<ProjectType, string> = {
+  personal: "Lessons, opinions, behind the scenes",
+  startup: "Build in public, launches, customer stories",
+  community: "Events, reminders, recaps",
+  other: "Start blank and shape it yourself",
+};
+
+export function CreateBrandForm({ onCancel, autoFocus = true }: { onCancel?: () => void; autoFocus?: boolean }) {
+  const [state, formAction, pending] = useActionState<CreateProjectState, FormData>(createProject, {});
+  const [name, setName] = useState("");
+  const [type, setType] = useState<ProjectType | null>(null);
+  const ready = name.trim().length > 0 && type !== null;
 
   return (
-    <form ref={formRef} action={formAction} className="flex flex-col gap-4 sm:flex-row sm:items-end">
-      <div className="flex flex-1 flex-col gap-2">
-        <Label htmlFor="project-name">Project name</Label>
-        <Input id="project-name" name="name" placeholder="e.g. UzTech" required maxLength={80} />
-      </div>
+    <form action={formAction} className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="project-type">Type</Label>
-        <SelectField id="project-type" name="type" defaultValue="startup" className="sm:w-44" options={Object.entries(PROJECT_TYPE_LABELS).map(([value, label]) => ({ value, label }))} />
+        <Label htmlFor="brand-name">Brand name</Label>
+        <Input
+          id="brand-name"
+          name="name"
+          placeholder="e.g. UzTech"
+          required
+          maxLength={80}
+          autoFocus={autoFocus}
+          autoComplete="off"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
       </div>
-      <Button type="submit" disabled={pending}>
-        {pending ? "Creating…" : "Create project"}
-      </Button>
+
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">What kind of brand is it?</legend>
+        <input type="hidden" name="type" value={type ?? ""} />
+        <RadioGroup value={type} onValueChange={(v) => setType(v as ProjectType)} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {(Object.keys(PROJECT_TYPE_LABELS) as ProjectType[]).map((value) => (
+            <Label
+              key={value}
+              className={cn(
+                "flex min-h-11 cursor-pointer items-start gap-3 rounded-xl border bg-card p-3 font-normal transition-colors hover:border-foreground/25",
+                "has-data-checked:border-foreground has-data-checked:bg-panel has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+              )}
+            >
+              <RadioGroupItem value={value} className="mt-0.5" />
+              <span className="flex flex-col gap-0.5">
+                <span className="text-sm font-semibold">{PROJECT_TYPE_LABELS[value]}</span>
+                <span className="text-xs leading-snug text-muted-foreground">{TYPE_HINTS[value]}</span>
+              </span>
+            </Label>
+          ))}
+        </RadioGroup>
+      </fieldset>
+
       {state.error ? (
-        <p role="alert" className="text-sm text-destructive sm:basis-full">
+        <p role="alert" className="text-sm text-destructive">
           {state.error}
         </p>
       ) : null}
+
+      <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+        {onCancel ? (
+          <Button type="button" variant="outline" onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : null}
+        <Button type="submit" disabled={!ready || pending}>
+          {pending ? "Creating…" : "Create and set up voice"}
+        </Button>
+      </div>
     </form>
   );
 }

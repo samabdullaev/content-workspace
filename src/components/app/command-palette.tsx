@@ -1,0 +1,355 @@
+"use client";
+
+import {
+  CalendarDaysIcon,
+  CheckIcon,
+  FlagIcon,
+  HouseIcon,
+  KeyboardIcon,
+  ListTreeIcon,
+  PlusIcon,
+  SendIcon,
+  SettingsIcon,
+  SparklesIcon,
+} from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useState, useTransition } from "react";
+import { toast } from "sonner";
+import {
+  quickCreatePost,
+  searchPosts,
+  type PaletteItem,
+} from "@/app/(app)/projects/[projectId]/palette-actions";
+import {
+  CommandDialog,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandSeparator,
+  CommandShortcut,
+} from "@/components/ui/command";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { STATUS_STYLES } from "@/lib/constants";
+import { cn } from "@/lib/utils";
+
+type Brand = { id: string; name: string };
+
+const PAGES = [
+  { segment: "home", label: "Home", keys: "G H", icon: HouseIcon },
+  { segment: "plan", label: "Plan", keys: "G P", icon: CalendarDaysIcon },
+  { segment: "campaigns", label: "Campaigns", keys: "G C", icon: FlagIcon },
+  { segment: "brain", label: "Brand brain", keys: "G B", icon: SparklesIcon },
+  { segment: "rubrics", label: "Rubrics", keys: "G R", icon: ListTreeIcon },
+  { segment: "channels", label: "Channels", keys: "G T", icon: SendIcon },
+  { segment: "settings", label: "Settings", keys: "G S", icon: SettingsIcon },
+] as const;
+
+const SHORTCUTS: { keys: string; label: string }[] = [
+  { keys: "⌘ K", label: "Search and commands" },
+  { keys: "C", label: "New post" },
+  {
+    keys: "G then H / P / C / B / R / T / S",
+    label:
+      "Go to Home, Plan, Campaigns, Brand brain, Rubrics, Channels, Settings",
+  },
+  { keys: "⌘ 1–9", label: "Switch brand" },
+  { keys: "⌘ B", label: "Show or hide the sidebar" },
+  { keys: "?", label: "This list" },
+];
+
+function isTyping(target: EventTarget | null) {
+  const el = target as HTMLElement | null;
+  return Boolean(
+    el &&
+    (el.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) ||
+      el.closest("[role=dialog]")),
+  );
+}
+
+export function CommandPalette({
+  projectId,
+  brands,
+  trigger = true,
+}: {
+  projectId: string;
+  brands: Brand[];
+  trigger?: boolean;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [open, setOpen] = useState(false);
+  const [mode, setMode] = useState<"root" | "new">("root");
+  const [query, setQuery] = useState("");
+  const [results, setResults] = useState<PaletteItem[]>([]);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [pending, startTransition] = useTransition();
+  const gPressed = useRef(0);
+
+  const base = `/projects/${projectId}`;
+  const segment = pathname.split("/")[3] ?? "home";
+
+  const go = (href: string) => {
+    setOpen(false);
+    router.push(href);
+  };
+  // Switching brand keeps you on the same page (a post id doesn't carry over, so the editor falls back to Plan).
+  const switchBrand = (id: string) =>
+    go(`/projects/${id}/${segment === "items" ? "plan" : segment}`);
+
+  const openPalette = (nextMode: "root" | "new" = "root") => {
+    setMode(nextMode);
+    setQuery("");
+    setOpen(true);
+  };
+
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      const mod = e.metaKey || e.ctrlKey;
+      if (mod && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setMode("root");
+        setQuery("");
+        setOpen((o) => !o);
+        return;
+      }
+      if (mod && /^[1-9]$/.test(e.key)) {
+        const brand = brands[Number(e.key) - 1];
+        if (brand) {
+          e.preventDefault();
+          router.push(
+            `/projects/${brand.id}/${segment === "items" ? "plan" : segment}`,
+          );
+        }
+        return;
+      }
+      if (mod || e.altKey || isTyping(e.target)) return;
+      if (Date.now() - gPressed.current < 1000) {
+        const page = PAGES.find((p) => p.keys.endsWith(e.key.toUpperCase()));
+        gPressed.current = 0;
+        if (page) {
+          e.preventDefault();
+          router.push(`${base}/${page.segment}`);
+        }
+        return;
+      }
+      if (e.key === "g") gPressed.current = Date.now();
+      else if (e.key === "c") {
+        e.preventDefault();
+        setMode("new");
+        setQuery("");
+        setOpen(true);
+      } else if (e.key === "?") setHelpOpen(true);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [base, brands, router, segment]);
+
+  // Live post search, debounced.
+  useEffect(() => {
+    if (!open || mode !== "root") return;
+    const t = setTimeout(() => {
+      searchPosts(projectId, query).then(setResults, () => setResults([]));
+    }, 150);
+    return () => clearTimeout(t);
+  }, [open, mode, query, projectId]);
+
+  const createPost = () =>
+    startTransition(async () => {
+      const res = await quickCreatePost(projectId, query);
+      if (res.error || !res.id) {
+        toast.error(res.error ?? "Couldn't add the post.");
+        return;
+      }
+      toast.success("Post added to your ideas");
+      go(`${base}/items/${res.id}`);
+    });
+
+  return (
+    <>
+      {trigger ? (
+        <button
+          type="button"
+          onClick={() => openPalette()}
+          className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border bg-white/60 px-2.5 text-sm text-muted-foreground transition-colors hover:bg-white hover:text-foreground"
+        >
+          <span className="flex-1 text-left">Search or jump to…</span>
+          <kbd className="rounded border bg-card px-1.5 font-sans text-[11px]">
+            ⌘K
+          </kbd>
+        </button>
+      ) : null}
+
+      <CommandDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Search and commands"
+        description="Search posts, jump to a page or run a command"
+      >
+        {mode === "new" ? (
+          <div className="p-1">
+            <CommandInput
+              autoFocus
+              placeholder="New post title, then Enter…"
+              value={query}
+              onValueChange={setQuery}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && query.trim() && !pending) createPost();
+                if (e.key === "Backspace" && !query) setMode("root");
+              }}
+            />
+            <p className="px-3 py-3 text-xs text-muted-foreground">
+              {pending
+                ? "Adding…"
+                : "It goes into your ideas and opens in the editor. Backspace on empty goes back."}
+            </p>
+          </div>
+        ) : (
+          <>
+            <CommandInput
+              placeholder="Search posts or type a command…"
+              value={query}
+              onValueChange={setQuery}
+            />
+            <CommandList className="max-h-[420px]">
+              <CommandEmpty>Nothing found.</CommandEmpty>
+              <CommandGroup heading="Actions">
+                <CommandItem
+                  onSelect={() => {
+                    setMode("new");
+                  }}
+                >
+                  <PlusIcon /> New post <CommandShortcut>C</CommandShortcut>
+                </CommandItem>
+                <CommandItem onSelect={() => go(`${base}/plan`)}>
+                  <SparklesIcon /> Plan the month with AI
+                </CommandItem>
+                <CommandItem
+                  onSelect={() => {
+                    setOpen(false);
+                    setHelpOpen(true);
+                  }}
+                >
+                  <KeyboardIcon /> Keyboard shortcuts{" "}
+                  <CommandShortcut>?</CommandShortcut>
+                </CommandItem>
+              </CommandGroup>
+              {results.length > 0 ? (
+                <>
+                  <CommandSeparator />
+                  <CommandGroup heading={query ? "Posts" : "Recent posts"}>
+                    {results.map((item) => {
+                      const status =
+                        STATUS_STYLES[
+                          item.status as keyof typeof STATUS_STYLES
+                        ];
+                      return (
+                        <CommandItem
+                          key={item.id}
+                          value={`post ${item.title} ${item.id}`}
+                          onSelect={() => go(`${base}/items/${item.id}`)}
+                        >
+                          <span
+                            className={cn(
+                              "shrink-0 rounded-full px-2 py-0.5 text-[11px]",
+                              status?.className,
+                            )}
+                          >
+                            {status?.label ?? item.status}
+                          </span>
+                          <span className="truncate">{item.title}</span>
+                          {item.planned_for ? (
+                            <CommandShortcut className="tracking-normal">
+                              {new Date(
+                                `${item.planned_for}T00:00:00Z`,
+                              ).toLocaleDateString("en-GB", {
+                                day: "numeric",
+                                month: "short",
+                                timeZone: "UTC",
+                              })}
+                            </CommandShortcut>
+                          ) : null}
+                        </CommandItem>
+                      );
+                    })}
+                  </CommandGroup>
+                </>
+              ) : null}
+              <CommandSeparator />
+              <CommandGroup heading="Go to">
+                {PAGES.map((p) => (
+                  <CommandItem
+                    key={p.segment}
+                    onSelect={() => go(`${base}/${p.segment}`)}
+                  >
+                    <p.icon /> {p.label}{" "}
+                    <CommandShortcut>{p.keys}</CommandShortcut>
+                  </CommandItem>
+                ))}
+                <CommandItem onSelect={() => go("/projects")}>
+                  <HouseIcon /> All brands
+                </CommandItem>
+              </CommandGroup>
+              {brands.length > 1 ? (
+                <>
+                  <CommandSeparator />
+                  <CommandGroup heading="Switch brand">
+                    {brands.map((b, i) => (
+                      <CommandItem
+                        key={b.id}
+                        value={`brand ${b.name}`}
+                        onSelect={() => switchBrand(b.id)}
+                      >
+                        {b.id === projectId ? (
+                          <CheckIcon />
+                        ) : (
+                          <span className="size-4" />
+                        )}{" "}
+                        {b.name}
+                        {i < 9 ? (
+                          <CommandShortcut>⌘{i + 1}</CommandShortcut>
+                        ) : null}
+                      </CommandItem>
+                    ))}
+                  </CommandGroup>
+                </>
+              ) : null}
+            </CommandList>
+          </>
+        )}
+      </CommandDialog>
+
+      <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Keyboard shortcuts</DialogTitle>
+            <DialogDescription>
+              Shortcuts work when you aren&apos;t typing in a field.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="flex flex-col divide-y text-sm">
+            {SHORTCUTS.map((s) => (
+              <li
+                key={s.keys}
+                className="flex items-center justify-between gap-4 py-2"
+              >
+                <span className="text-muted-foreground">{s.label}</span>
+                <kbd className="shrink-0 rounded border bg-muted px-1.5 font-sans text-xs">
+                  {s.keys}
+                </kbd>
+              </li>
+            ))}
+          </ul>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}

@@ -1,5 +1,7 @@
 "use client";
 
+import { CommandPalette } from "@/components/app/command-palette";
+import { CheckIcon, ChevronsUpDownIcon, LayoutGridIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "@/app/login/actions";
@@ -67,9 +69,28 @@ function initial(name: string) {
   return name.trim().charAt(0).toUpperCase() || "P";
 }
 
-export function AppSidebar({ project, projects, user }: ProjectShell) {
+type AppSidebarProps = Omit<ProjectShell, "project"> & {
+  /** The brand being worked on, or null on All brands. */
+  project: ProjectShell["project"] | null;
+};
+
+function BrandSquare({ name, size = "md" }: { name: string; size?: "sm" | "md" }) {
+  return (
+    <span
+      className={
+        size === "md"
+          ? "flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-linear-to-br from-[#ffb547] to-brand font-heading font-bold text-white"
+          : "flex size-6 shrink-0 items-center justify-center rounded-md bg-linear-to-br from-[#ffb547] to-brand text-xs font-semibold text-white"
+      }
+    >
+      {initial(name)}
+    </span>
+  );
+}
+
+export function AppSidebar({ project, projects, user }: AppSidebarProps) {
   const pathname = usePathname();
-  const base = `/projects/${project.id}`;
+  const base = project ? `/projects/${project.id}` : null;
 
   return (
     <Sidebar variant="inset" collapsible="offcanvas">
@@ -78,35 +99,82 @@ export function AppSidebar({ project, projects, user }: ProjectShell) {
           <DropdownMenuTrigger
             render={
               <SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-linear-to-br from-[#ffb547] to-brand font-heading font-bold text-white">
-                  {initial(project.name)}
-                </span>
+                {project ? (
+                  <BrandSquare name={project.name} />
+                ) : (
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-foreground text-white">
+                    <LayoutGridIcon className="size-4" />
+                  </span>
+                )}
                 <span className="grid flex-1 text-left leading-tight">
-                  <span className="truncate font-semibold">{project.name}</span>
-                  <span className="truncate text-xs text-muted-foreground">{PROJECT_TYPE_LABELS[project.type]}</span>
+                  <span className="truncate font-semibold">{project ? project.name : "All brands"}</span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {project ? PROJECT_TYPE_LABELS[project.type] : `${projects.length} brand${projects.length === 1 ? "" : "s"}`}
+                  </span>
                 </span>
-                <span aria-hidden="true" className="text-muted-foreground">⇅</span>
+                <ChevronsUpDownIcon className="text-muted-foreground" />
               </SidebarMenuButton>
             }
           />
           <DropdownMenuContent align="start" className="w-60">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Your brands</DropdownMenuLabel>
-              {projects.map((p) => (
-                <DropdownMenuItem key={p.id} render={<Link href={`/projects/${p.id}/home`} />}>
-                  <span className="flex size-6 items-center justify-center rounded-md bg-muted text-xs font-semibold">{initial(p.name)}</span>
-                  <span className="truncate">{p.name}</span>
-                  {p.id === project.id ? <span className="ml-auto text-xs text-muted-foreground">Current</span> : null}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuGroup>
+            <DropdownMenuItem render={<Link href="/projects" />}>
+              <span className="flex size-6 items-center justify-center rounded-md bg-foreground text-white">
+                <LayoutGridIcon className="size-3.5" />
+              </span>
+              <span>All brands</span>
+              {project ? null : <CheckIcon className="ml-auto" aria-label="Current" />}
+            </DropdownMenuItem>
+            {projects.length > 0 ? (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Brands</DropdownMenuLabel>
+                  {projects.map((p) => (
+                    <DropdownMenuItem key={p.id} render={<Link href={`/projects/${p.id}/home`} />}>
+                      <BrandSquare name={p.name} size="sm" />
+                      <span className="truncate">{p.name}</span>
+                      {p.id === project?.id ? <CheckIcon className="ml-auto" aria-label="Current" /> : null}
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuGroup>
+              </>
+            ) : null}
             <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href="/projects" />}>+ New brand</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href="/projects?new=1" />}>
+              <PlusIcon /> New brand
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        {project ? <CommandPalette projectId={project.id} brands={projects} /> : null}
       </SidebarHeader>
       <SidebarContent>
-        {GROUPS.map((group) => (
+        {base ? null : (
+          <SidebarGroup>
+            <SidebarGroupLabel>Brands</SidebarGroupLabel>
+            <SidebarMenu>
+              {projects.map((p, i) => (
+                <SidebarMenuItem key={p.id}>
+                  <SidebarMenuButton render={<Link href={`/projects/${p.id}/home`} />}>
+                    <BrandSquare name={p.name} size="sm" />
+                    <span className="truncate">{p.name}</span>
+                    {i < 9 ? (
+                      <kbd className="ml-auto rounded-[5px] border bg-white px-1.5 font-sans text-[11px] text-muted-foreground" title={`Press ${i + 1}`}>
+                        {i + 1}
+                      </kbd>
+                    ) : null}
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+              <SidebarMenuItem>
+                <SidebarMenuButton className="text-muted-foreground" render={<Link href="/projects?new=1" />}>
+                  <PlusIcon />
+                  <span>New brand</span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarGroup>
+        )}
+        {base && GROUPS.map((group) => (
           <SidebarGroup key={group.label}>
             <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
             <SidebarMenu>
@@ -131,14 +199,16 @@ export function AppSidebar({ project, projects, user }: ProjectShell) {
         ))}
       </SidebarContent>
       <SidebarFooter>
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton isActive={pathname === `${base}/settings`} render={<Link href={`${base}/settings`} />}>
-              <Icon name="settings" />
-              <span>Settings</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        {base ? (
+          <SidebarMenu>
+            <SidebarMenuItem>
+              <SidebarMenuButton isActive={pathname === `${base}/settings`} render={<Link href={`${base}/settings`} />}>
+                <Icon name="settings" />
+                <span>Settings</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
+        ) : null}
         <DropdownMenu>
           <DropdownMenuTrigger
             render={

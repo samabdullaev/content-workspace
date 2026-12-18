@@ -8,31 +8,161 @@ import { createClient } from "@/lib/supabase/server";
 
 export type CreateProjectState = { error?: string; ok?: boolean };
 
-const schema = z.object({
-  name: z.string().trim().min(1, "Give the project a name.").max(80),
-  type: z.enum(Constants.public.Enums.project_type),
-});
+const SESSION_EXPIRED = "Your session expired. Sign in again.";
 
-export async function createProject(
-  _: CreateProjectState,
-  formData: FormData,
-): Promise<CreateProjectState> {
-  const parsed = schema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-
+async function session() {
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
-  const userId = claims?.claims.sub;
-  if (!userId) return { error: "Your session expired. Sign in again." };
+  return { supabase, userId: claims?.claims.sub ?? null };
+}
+
+function revalidateBrand(projectId: string, itemId?: string) {
+  revalidatePath("/projects");
+  revalidatePath(`/projects/${projectId}/home`);
+  revalidatePath(`/projects/${projectId}/plan`);
+  if (itemId) revalidatePath(`/projects/${projectId}/items/${itemId}`);
+}
+
+const createSchema = z.object({
+  name: z.string().trim().min(1, "Give the brand a name.").max(80, "Keep the name under 80 characters."),
+  type: z.enum(Constants.public.Enums.project_type, { error: "Pick what kind of brand this is." }),
+});
+
+export async function createProject(_: CreateProjectState, formData: FormData): Promise<CreateProjectState> {
+  const parsed = createSchema.safeParse({ name: formData.get("name") ?? "", type: formData.get("type") || undefined });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+
+  const { supabase, userId } = await session();
+  if (!userId) return { error: SESSION_EXPIRED };
 
   const { data: project, error } = await supabase
     .from("projects")
     .insert({ name: parsed.data.name, type: parsed.data.type, owner_id: userId })
     .select("id")
     .single();
-  if (error) return { error: error.message };
+  if (error) {
+    console.error("createProject failed", error);
+    return { error: "Couldn't create the brand. Try again." };
+  }
 
   revalidatePath("/projects");
   // First stop for a new brand: teach Postbrain who it is.
   redirect(`/projects/${project.id}/brain`);
+}
+
+// ---------------------------------------------------------------------------
+// Quick capture: drop a raw idea into a brand. Owners and editors only (RLS: can_edit_project).
+// ---------------------------------------------------------------------------
+
+const captureSchema = z.object({
+  projectId: z.uuid(),
+  text: z.string().trim().min(1, "Type an idea first.").max(20_000, "That's too long for one idea."),
+  rubricId: z.uuid().nullable(),
+});
+
+export type CaptureResult = { error?: string; id?: string };
+
+function titleFrom(text: string) {
+  const firstLine = text.split("\n").find((l) => l.trim())?.trim() ?? text.trim();
+  return firstLine.length > 200 ? `${firstLine.slice(0, 199)}…` : firstLine;
+}
+
+export async function captureIdea(input: z.input<typeof captureSchema>): Promise<CaptureResult> {
+  const parsed = captureSchema.safeParse(input);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const { projectId, text, rubricId } = parsed.data;
+
+  const { supabase, userId } = await session();
+  if (!userId) return { error: SESSION_EXPIRED };
+
+  const { data: member } = await supabase
+    .from("project_members")
+    .select("role")
+    .eq("project_id", projectId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!member || member.role === "reviewer") return { error: "You can review posts in this brand, but not add them." };
+
+  let channelId: string | null = null;
+  if (rubricId) {
+    const { data: rubric } = await supabase
+      .from("rubrics")
+      .select("channel_id")
+      .eq("id", rubricId)
+      .eq("project_id", projectId)
+      .eq("active", true)
+      .maybeSingle();
+    if (!rubric) return { error: "That rubric isn't available any more. Pick another." };
+    channelId = rubric.channel_id;
+  }
+
+  const { data: item, error } = await supabase
+    .from("content_items")
+    .insert({
+      project_id: projectId,
+      title: titleFrom(text),
+      raw_input: text,
+      status: "idea",
+      source: "team",
+      rubric_id: rubricId,
+      channel_id: channelId,
+      created_by: userId,
+    })
+    .select("id")
+    .single();
+  if (error) {
+    console.error("captureIdea failed", error);
+    return { error: "Couldn't save. Try again." };
+  }
+
+  revalidateBrand(projectId);
+  return { id: item.id };
+}
+
+/** Undo a capture: only your own, still-untouched idea. */
+export async function undoCapture(itemId: string): Promise<{ error?: string }> {
+  if (!z.uuid().safeParse(itemId).success) return { error: "Nothing to undo." };
+  const { supabase, userId } = await session();
+  if (!userId) return { error: SESSION_EXPIRED };
+
+  const { data, error } = await supabase
+    .from("content_items")
+    .delete()
+    .eq("id", itemId)
+    .eq("created_by", userId)
+    .eq("status", "idea")
+    .select("project_id");
+  if (error) {
+    console.error("undoCapture failed", error);
+    return { error: "Couldn't undo. Delete it from the plan instead." };
+  }
+  if (!data.length) return { error: "That idea has already moved on, so it wasn't removed." };
+
+  revalidateBrand(data[0].project_id);
+  return {};
+}
+
+// ---------------------------------------------------------------------------
+// Approve from All brands. Any member may approve (reviewers too); the DB guard enforces the transition.
+// ---------------------------------------------------------------------------
+
+export async function approveItem(itemId: string): Promise<{ error?: string }> {
+  if (!z.uuid().safeParse(itemId).success) return { error: "Post not found." };
+  const { supabase, userId } = await session();
+  if (!userId) return { error: SESSION_EXPIRED };
+
+  const { data, error } = await supabase
+    .from("content_items")
+    .update({ status: "approved" })
+    .eq("id", itemId)
+    .eq("status", "in_review")
+    .select("project_id");
+  if (error) {
+    console.error("approveItem failed", error);
+    return { error: "Couldn't approve. Try again." };
+  }
+  if (!data.length) return { error: "This post is no longer waiting for review." };
+
+  revalidateBrand(data[0].project_id, itemId);
+  return {};
 }

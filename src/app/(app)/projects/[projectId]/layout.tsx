@@ -14,7 +14,7 @@ async function Shell({ params, children }: { params: LayoutProps<"/projects/[pro
       <SidebarInset className="min-w-0 border bg-panel md:peer-data-[variant=inset]:shadow-none">
         <div className="flex items-center gap-2 px-4 pt-4 md:hidden">
           <SidebarTrigger />
-          <span className="font-semibold">{shell.project.name}</span>
+          <span className="min-w-0 flex-1 truncate font-semibold">{shell.project.name}</span>
         </div>
         {children}
       </SidebarInset>
