@@ -35,6 +35,8 @@ import {
   setMemberRole,
   setProjectType,
 } from "./actions";
+import { ReviewLinks, type ActiveReviewLink } from "./review-links";
+import { TeamInvites, type PendingInvite } from "./team-invites";
 
 type Enums = Database["public"]["Enums"];
 type Project = { id: string; name: string; type: Enums["project_type"] };
@@ -465,18 +467,23 @@ export function SettingsView({
   languages,
   userId,
   myRole,
+  invites,
+  reviewLinks,
 }: {
   project: Project;
   members: Member[];
   languages: Enums["content_language"][];
   userId: string;
   myRole: Enums["member_role"];
+  invites: PendingInvite[];
+  reviewLinks: ActiveReviewLink[];
 }) {
   const canEdit = myRole === "owner" || myRole === "editor";
   const isOwner = myRole === "owner";
   const nav = [
     { id: "general", label: "General" },
     { id: "team", label: "Team" },
+    ...(canEdit ? [{ id: "review", label: "Client review" }] : []),
     ...(isOwner ? [{ id: "danger", label: "Danger zone" }] : []),
   ];
   return (
@@ -547,10 +554,28 @@ export function SettingsView({
               />
             ))}
           </ul>
-          <p className="px-5 py-3 text-xs text-muted-foreground">
-            Invites are coming soon.
-          </p>
+          {isOwner ? (
+            <TeamInvites
+              projectId={project.id}
+              brandName={project.name}
+              invites={invites}
+            />
+          ) : (
+            <p className="px-5 py-3 text-xs text-muted-foreground">
+              Only the owner can invite people.
+            </p>
+          )}
         </Section>
+
+        {canEdit ? (
+          <Section
+            id="review"
+            title="Client review"
+            description="No-login links for clients to approve posts."
+          >
+            <ReviewLinks projectId={project.id} links={reviewLinks} />
+          </Section>
+        ) : null}
 
         {isOwner ? (
           <Section id="danger" title="Danger zone" danger>

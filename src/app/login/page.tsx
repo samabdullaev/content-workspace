@@ -18,7 +18,7 @@ function LoginTabs({ tab, next }: { tab: "sign-up" | "sign-in"; next?: string })
         <TabsTrigger value="sign-in">Sign in</TabsTrigger>
       </TabsList>
       <TabsContent value="sign-up">
-        <AuthForm mode="sign-up" />
+        <AuthForm mode="sign-up" next={next} />
       </TabsContent>
       <TabsContent value="sign-in">
         <AuthForm mode="sign-in" next={next} />

@@ -1,5 +1,8 @@
 "use client";
 
+import { ActivityList } from "@/components/collab/activity-list";
+import { CommentsPanel } from "@/components/collab/comments-panel";
+import { ShareForReviewButton } from "@/components/collab/share-for-review-button";
 import { QueueButton } from "@/components/app/queue-button";
 import { BrainCheck } from "./ai/brain-check";
 import { HookLab } from "./ai/hook-lab";
@@ -966,8 +969,8 @@ export function ItemEditor({
               aria-label="Final post"
               className="flex scroll-mt-4 flex-col gap-3"
             >
-              <div className="flex items-center justify-between gap-2">
-                <h2 className="text-sm font-semibold">Final post</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="shrink-0 text-sm font-semibold whitespace-nowrap">Final post</h2>
                 {textEditable ? (
                   <span
                     role="tablist"
@@ -997,7 +1000,8 @@ export function ItemEditor({
                   <FormatToolbar fieldId="body" onChange={changeBody} />
                 ) : null}
                 {editable && !showPreview ? (
-                  <span className="flex flex-wrap items-center gap-1">
+                  <span className="order-last flex basis-full flex-wrap items-center gap-1 border-t pt-2">
+                    <span className="mr-1 text-xs text-muted-foreground">AI tools</span>
                     <RewriteMenu
                       projectId={projectId}
                       itemId={item.id}
@@ -1306,6 +1310,19 @@ export function ItemEditor({
                 channel={channel}
                 postUrl={url ?? item.published_url}
               />
+            </section>
+            {status === "in_review" || status === "approved" ? (
+              <section className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
+                <h2 className="text-sm font-semibold">Get a client&apos;s OK</h2>
+                <p className="text-xs text-muted-foreground">Share a link: they can approve or ask for changes without an account.</p>
+                <ShareForReviewButton projectId={projectId} itemId={item.id} canShare={canEdit} />
+              </section>
+            ) : null}
+            <section className="rounded-2xl border bg-card p-4">
+              <CommentsPanel projectId={projectId} itemId={item.id} />
+            </section>
+            <section className="rounded-2xl border bg-card p-4">
+              <ActivityList projectId={projectId} itemId={item.id} refreshKey={item.status} />
             </section>
           </aside>
         ) : null}

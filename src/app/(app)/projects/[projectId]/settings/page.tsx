@@ -9,7 +9,8 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub ?? "";
-  const [project, members, brand] = await Promise.all([
+  const now = new Date().toISOString();
+  const [project, members, brand, invites, reviewLinks] = await Promise.all([
     supabase.from("projects").select("id, name, type").eq("id", projectId).single(),
     // Members can read the team (members_select) and their teammates' profiles (profiles_select).
     supabase
@@ -18,10 +19,29 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
       .eq("project_id", projectId)
       .order("created_at", { ascending: true }),
     supabase.from("brand_profiles").select("languages").eq("project_id", projectId).maybeSingle(),
+    // Owners only (RLS); other roles get an empty list. Token hashes are not readable at all.
+    supabase
+      .from("project_invites")
+      .select("id, role, created_at, expires_at")
+      .eq("project_id", projectId)
+      .is("used_at", null)
+      .is("revoked_at", null)
+      .gt("expires_at", now)
+      .order("created_at", { ascending: false }),
+    // Owners and editors only (RLS).
+    supabase
+      .from("review_links")
+      .select("id, item_id, period_start, period_end, created_at, expires_at, last_used_at, item:content_items(title)")
+      .eq("project_id", projectId)
+      .is("revoked_at", null)
+      .gt("expires_at", now)
+      .order("created_at", { ascending: false }),
   ]);
   if (project.error) throw new Error(project.error.message);
   if (members.error) throw new Error(members.error.message);
   if (brand.error) throw new Error(brand.error.message);
+  if (invites.error) throw new Error(invites.error.message);
+  if (reviewLinks.error) throw new Error(reviewLinks.error.message);
 
   const myRole = members.data.find((m) => m.user_id === userId)?.role ?? "reviewer";
   return (
@@ -31,6 +51,21 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
       languages={brand.data?.languages ?? []}
       userId={userId}
       myRole={myRole}
+      invites={invites.data.map((i) => ({
+        id: i.id,
+        role: i.role === "editor" ? "editor" : "reviewer",
+        createdAt: i.created_at,
+        expiresAt: i.expires_at,
+      }))}
+      reviewLinks={reviewLinks.data.map((l) => ({
+        id: l.id,
+        itemTitle: l.item?.title ?? null,
+        periodStart: l.period_start,
+        periodEnd: l.period_end,
+        createdAt: l.created_at,
+        expiresAt: l.expires_at,
+        lastUsedAt: l.last_used_at,
+      }))}
     />
   );
 }
@@ -38,7 +73,7 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
 export default function SettingsPage({ params }: PageProps<"/projects/[projectId]/settings">) {
   return (
     <PageBody>
-      <PageHeader title="Settings" description="The brand's name and type, who has access, and the danger zone." />
+      <PageHeader title="Settings" description="The brand's name and type, who has access, review links, and the danger zone." />
       <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
         <Settings params={params} />
       </Suspense>

@@ -15,9 +15,10 @@ const signUpFields = credentials.extend({
   fullName: z.string().trim().min(1, "Enter your name.").max(80),
 });
 
-// Only app pages under /projects. The returned value itself is checked, after URL normalisation,
-// so inputs like "/.//evil.com" (which normalise to "//evil.com") fall back.
-const SAFE_NEXT = /^\/projects(\/[A-Za-z0-9._~\-/]*)?$/;
+// Only app pages under /projects, or an invite link (/join/ + a 43-char base64url token, nothing after).
+// The returned value itself is checked, after URL normalisation, so inputs like "/.//evil.com"
+// (which normalise to "//evil.com") fall back.
+const SAFE_NEXT = /^(?:\/projects(\/[A-Za-z0-9._~\-/]*)?|\/join\/[A-Za-z0-9_-]{43})$/;
 
 function safeNext(value: FormDataEntryValue | null): string {
   const fallback = "/projects";
@@ -57,7 +58,7 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
   if (!data.session) {
     return { error: "Check your inbox to confirm your email, then sign in." };
   }
-  redirect("/projects");
+  redirect(safeNext(formData.get("next")));
 }
 
 export async function signOut() {

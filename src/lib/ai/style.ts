@@ -42,7 +42,7 @@ export function findAiPhrases(text: string): string[] {
 
 // Visible placeholders the AI leaves for missing facts, like [vaqt] or [speaker name].
 // One definition for the editor checks and the publish guards.
-const SLOT_PATTERN = /\[[^\]\n]{1,40}\]/g;
+const SLOT_PATTERN = /\[[^\]\n]{1,40}\](?!\()/g; // [slot], but not the text of a [link](url)
 
 export type Slot = { text: string; index: number };
 
