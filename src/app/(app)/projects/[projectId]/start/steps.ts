@@ -28,6 +28,8 @@ export type SetupState = {
   canEdit: boolean;
   brand: {
     onboarded: boolean;
+    /** Built from the six questions ("Launching something new"): no posts yet, so the first post introduces the brand. */
+    startingFresh: boolean;
     character: string | null;
     audience: string | null;
     language: Enums["content_language"];

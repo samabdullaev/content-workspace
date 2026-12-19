@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
@@ -8,7 +9,7 @@ import { brandToday } from "@/lib/dates";
 import { FIRST_IDEAS_SYSTEM, firstIdeasSchema } from "@/lib/onboarding/prompts";
 import { TelegramPreviewError, fetchChannelPreview, parseChannelHandle, type ChannelPreview } from "@/lib/onboarding/telegram-preview";
 import { createClient } from "@/lib/supabase/server";
-import { draftOptions, publishNow, schedulePost } from "../items/[itemId]/actions";
+import { draftOptions, learnFromEdit, publishNow, schedulePost } from "../items/[itemId]/actions";
 import { importChannelHistory } from "./history-actions";
 
 // Thin wrappers for the guided setup. Brand onboarding, rules, channels, rubrics, drafts, learning
@@ -199,6 +200,28 @@ export async function startFirstPost(projectId: string, input: z.input<typeof fi
     const drafted = await draftOptions(projectId, item.id, rawInput);
     // The post exists either way; the client opens it and can retry the drafts.
     return { itemId: item.id, error: drafted.error };
+  });
+}
+
+// ---------- 5b. Learn from the first edit, without making the founder wait ----------
+
+/**
+ * Comparing the edit with the draft takes ~25 s of AI time. It runs after the response (the founder moves on to
+ * approve right away); the setup screens refresh until the proposed rules appear. Same learnFromEdit as the editor.
+ */
+export async function learnFromFirstEditLater(projectId: string, itemId: string): Promise<Result> {
+  return guarded(async () => {
+    await requireEditor(projectId);
+    if (!uuid.safeParse(itemId).success) return { error: "Post not found." };
+    after(async () => {
+      try {
+        const result = await learnFromEdit(projectId, itemId);
+        if (result.error) console.error("start: learning from the first edit failed", result.error);
+      } catch (error) {
+        console.error("start: learning from the first edit failed", error);
+      }
+    });
+    return {};
   });
 }
 

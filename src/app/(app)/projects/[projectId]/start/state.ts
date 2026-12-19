@@ -82,6 +82,7 @@ export async function loadSetupState(projectId: string, requestedItem: string | 
     canEdit: membership.data?.role === "owner" || membership.data?.role === "editor",
     brand: {
       onboarded: Boolean(p.onboarding_path),
+      startingFresh: p.onboarding_path === "scratch",
       character: p.character,
       audience: p.audience_demographics,
       language: p.languages[0] ?? "en",

@@ -12,7 +12,7 @@ import { moveStatus } from "../items/[itemId]/actions";
 import { TelegramWizard, type WizardTarget } from "../channels/telegram-wizard";
 import { publishFirstPost } from "./actions";
 import { ErrorLine, StepFrame, useStartNav } from "./step-frame";
-import { PostPreview } from "./step-post";
+import { LearnedFromEdit, PostPreview } from "./step-post";
 import type { SetupState } from "./steps";
 
 export function StepPublish({ state }: { state: SetupState }) {
@@ -67,6 +67,7 @@ export function StepPublish({ state }: { state: SetupState }) {
         }
       >
         <PostPreview body={post.body} />
+        <LearnedFromEdit projectId={projectId} post={post} />
         <ErrorLine message={error} />
       </StepFrame>
     );
@@ -81,6 +82,7 @@ export function StepPublish({ state }: { state: SetupState }) {
         actions={<Button type="button" onClick={() => go("month")}>Next: plan the month</Button>}
       >
         <PostPreview body={post.body} />
+        <LearnedFromEdit projectId={projectId} post={post} />
       </StepFrame>
     );
   }
@@ -166,6 +168,7 @@ function PublishPanel({ state, post }: { state: SetupState; post: NonNullable<Se
       }
     >
       <PostPreview body={post.body} />
+      <LearnedFromEdit projectId={projectId} post={post} />
 
       {connected.length > 1 ? (
         <div className="flex flex-col gap-1.5 sm:max-w-xs">

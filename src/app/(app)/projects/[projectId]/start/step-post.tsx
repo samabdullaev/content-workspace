@@ -2,7 +2,7 @@
 
 import { ArrowRightIcon, PencilLineIcon, SparklesIcon } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { SelectField } from "@/components/app/controls/select-field";
 import { AiMark } from "@/components/brand/logo";
@@ -12,15 +12,15 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { PLATFORMS, RUBRIC_COLOR_STYLES, RULE_KIND_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { chooseOption, draftOptions, learnFromEdit, moveStatus, updateItem } from "../items/[itemId]/actions";
+import { chooseOption, draftOptions, moveStatus, updateItem } from "../items/[itemId]/actions";
+import { OPTION_STYLES } from "../items/[itemId]/editor-utils";
 import { RuleSuggestions } from "../items/[itemId]/rule-suggestions";
-import { startFirstPost, suggestFirstIdeas, type StartIdea } from "./actions";
+import { learnFromFirstEditLater, startFirstPost, suggestFirstIdeas, type StartIdea } from "./actions";
 import { ChoiceCard, ErrorLine, StepFrame, Thinking, useStartNav } from "./step-frame";
 import type { SetupState, StepId } from "./steps";
 
 type Post = NonNullable<SetupState["post"]>;
 
-const OPTION_LABELS = { typical: "Safe", bold: "Bold", rare: "Unexpected", agent: "Your AI" } as const;
 
 export function StepPost({ state, done }: { state: SetupState; done: Record<StepId, boolean> }) {
   const [fresh, setFresh] = useState(false);
@@ -72,11 +72,21 @@ export function StepPost({ state, done }: { state: SetupState; done: Record<Step
 
 const OWN = -1;
 
+/** A brand with no posts yet opens its channel by introducing itself, before any series post. No AI call needed. */
+function introIdea(state: SetupState): StartIdea {
+  return {
+    title: `Introducing ${state.projectName}`,
+    angle: "The first post on a new channel: what the brand does and for whom, why it started, and what people can expect to see here.",
+    rubricId: null,
+  };
+}
+
 function IdeaPicker({ state, hasPosts }: { state: SetupState; hasPosts: boolean }) {
   const { projectId, channels, rubrics } = state;
   const { go } = useStartNav(projectId);
-  const [ideas, setIdeas] = useState<StartIdea[] | null>(null);
-  const [picked, setPicked] = useState<number | null>(null);
+  const fresh = state.brand.startingFresh;
+  const [ideas, setIdeas] = useState<StartIdea[] | null>(() => (fresh ? [introIdea(state)] : null));
+  const [picked, setPicked] = useState<number | null>(fresh ? 0 : null);
   const [ownTitle, setOwnTitle] = useState("");
   const [notes, setNotes] = useState("");
   const [channelId, setChannelId] = useState(() => (channels.find((c) => c.platform === "telegram") ?? channels[0])?.id ?? "");
@@ -89,8 +99,8 @@ function IdeaPicker({ state, hasPosts }: { state: SetupState; hasPosts: boolean 
     startLoading(async () => {
       const result = await suggestFirstIdeas(projectId);
       if (result.error || !result.ideas) return setError(result.error ?? "No ideas came back. Try again.");
-      setIdeas(result.ideas);
-      setPicked(null);
+      // The intro stays first for a new brand; the AI ideas join it.
+      setIdeas(fresh ? [introIdea(state), ...result.ideas] : result.ideas);
     });
   }
 
@@ -124,7 +134,11 @@ function IdeaPicker({ state, hasPosts }: { state: SetupState; hasPosts: boolean 
     <StepFrame
       step="post"
       title="Your first post"
-      description="Pick an idea for this week, add a line of real detail, and Postbrain writes three drafts in your voice."
+      description={
+        fresh
+          ? "A new channel starts by saying who you are. Add a line of real detail, and Postbrain writes three drafts in your voice."
+          : "Pick an idea for this week, add a line of real detail, and Postbrain writes three drafts in your voice."
+      }
       actions={
         picked !== null ? (
           <>
@@ -132,7 +146,13 @@ function IdeaPicker({ state, hasPosts }: { state: SetupState; hasPosts: boolean 
               <SparklesIcon />
               {writing ? "Writing three drafts…" : "Write 3 drafts"}
             </Button>
-            {writing ? <Thinking text="Safe, bold and unexpected. Usually 20–40 seconds." /> : null}
+            {writing ? (
+              <Thinking text="Typical, bold and rare. Usually 20–40 seconds." />
+            ) : fresh && ideas?.length === 1 ? (
+              <Button type="button" variant="outline" onClick={load} disabled={loading}>
+                {loading ? "Thinking…" : "Other ideas"}
+              </Button>
+            ) : null}
           </>
         ) : !ideas ? (
           <>
@@ -197,7 +217,11 @@ function IdeaPicker({ state, hasPosts }: { state: SetupState; hasPosts: boolean 
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
               maxLength={2000}
-              placeholder="What happened, a number, a name, a quote. Postbrain never invents facts; it leaves [slots] instead."
+              placeholder={
+                fresh && picked === 0
+                  ? "Why you started, and one real detail: a moment, a number, a first customer. Postbrain never invents facts; it leaves [slots] instead."
+                  : "What happened, a number, a name, a quote. Postbrain never invents facts; it leaves [slots] instead."
+              }
               className="min-h-20 bg-card"
               disabled={writing}
             />
@@ -296,7 +320,7 @@ function PickDraft({ state, post, onFresh }: { state: SetupState; post: Post; on
       <div role="radiogroup" aria-label="Drafts" className="grid gap-3 lg:grid-cols-3">
         {post.options.map((o) => (
           <ChoiceCard key={o.id} selected={picked === o.id} onSelect={() => setPicked(o.id)} disabled={pending}>
-            <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{OPTION_LABELS[o.label]}</span>
+            <span className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{OPTION_STYLES[o.label].label}</span>
             <span className="max-h-72 overflow-y-auto text-sm leading-relaxed break-words whitespace-pre-line">{o.body}</span>
           </ChoiceCard>
         ))}
@@ -308,65 +332,36 @@ function PickDraft({ state, post, onFresh }: { state: SetupState; post: Post; on
 
 // ---------- edit → learn → send for approval ----------
 
-type Learned = { proposed: number; note?: string };
+function learningKey(itemId: string) {
+  return `postbrain:start:learning:${itemId}`;
+}
+
+/** How long the screens keep refreshing for rules after the edit was sent (learning usually takes ~25 s). */
+const LEARN_WAIT_MS = 90_000;
 
 function EditDraft({ state, post }: { state: SetupState; post: Post }) {
   const { projectId } = state;
-  const { go, refresh } = useStartNav(projectId);
+  const { go } = useStartNav(projectId);
   const [body, setBody] = useState(post.body ?? "");
-  const [learned, setLearned] = useState<Learned | null>(null);
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
-  const [stage, setStage] = useState<"saving" | "learning" | "sending" | null>(null);
+  const chosen = post.options.find((o) => o.chosen);
 
-  const proposed = post.rules.filter((r) => r.status === "proposed");
-  const answered = post.rules.filter((r) => r.status !== "proposed");
-  const hasLearned = learned !== null || post.rules.length > 0;
-
-  async function save() {
-    if (body === (post.body ?? "")) return true;
-    const result = await updateItem(projectId, post.id, { body });
-    if (result.error) {
-      setError(result.error);
-      return false;
-    }
-    return true;
-  }
-
-  function doneEditing() {
-    setError(undefined);
-    startTransition(async () => {
-      setStage("saving");
-      if (!(await save())) return setStage(null);
-      setStage("learning");
-      const result = await learnFromEdit(projectId, post.id);
-      setStage(null);
-      if (result.error) {
-        setLearned({ proposed: 0, note: `Couldn't learn from this edit: ${result.error}` });
-        return;
-      }
-      setLearned({
-        proposed: result.proposed ?? 0,
-        note:
-          result.skipped === "No edits to learn from yet."
-            ? "You kept the draft as it was, so there's nothing new to learn. Change a line the way you'd say it, and Postbrain picks up the pattern."
-            : result.skipped ?? (result.proposed ? undefined : "Your edit matched what Postbrain already knows. Nice."),
-      });
-      refresh();
-    });
-  }
-
+  // One step: save, start learning from the edit in the background, move on to approve. The rules show up there.
   function sendForApproval() {
     setError(undefined);
     startTransition(async () => {
-      setStage("sending");
-      if (!(await save())) return setStage(null);
+      if (body !== (post.body ?? "")) {
+        const saved = await updateItem(projectId, post.id, { body });
+        if (saved.error) return setError(saved.error);
+      }
+      if (chosen && body.trim() !== chosen.body.trim()) {
+        const learning = await learnFromFirstEditLater(projectId, post.id);
+        if (!learning.error) window.sessionStorage.setItem(learningKey(post.id), String(Date.now()));
+      }
       if (post.status !== "in_review") {
-        const result = await moveStatus(projectId, post.id, post.status, "in_review");
-        if (result.error) {
-          setStage(null);
-          return setError(result.error);
-        }
+        const moved = await moveStatus(projectId, post.id, post.status, "in_review");
+        if (moved.error) return setError(moved.error);
       }
       go("publish", post.id);
     });
@@ -376,27 +371,17 @@ function EditDraft({ state, post }: { state: SetupState; post: Post }) {
     <StepFrame
       step="post"
       title="Make it yours"
-      description="Change what you'd say differently: a word, an opener, a line. Postbrain watches what you change and turns it into a rule."
+      description="Change what you'd say differently: a word, an opener, a line. Postbrain compares your version with its draft and turns what you changed into rules."
       actions={
-        hasLearned ? (
-          <>
-            <Button type="button" onClick={sendForApproval} disabled={pending || !body.trim()}>
-              {stage === "sending" ? "Sending…" : "Send for approval"}
-              <ArrowRightIcon />
-            </Button>
-            <Button variant="outline" nativeButton={false} render={<Link href={`/projects/${projectId}/items/${post.id}`} />}>
-              Open full editor
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button type="button" onClick={doneEditing} disabled={pending || !body.trim()}>
-              {stage === "learning" ? "Learning from your edit…" : stage === "saving" ? "Saving…" : "Done editing"}
-              <ArrowRightIcon />
-            </Button>
-            {stage === "learning" ? <Thinking text="Comparing your version with the draft…" /> : null}
-          </>
-        )
+        <>
+          <Button type="button" onClick={sendForApproval} disabled={pending || !body.trim()}>
+            {pending ? "Saving…" : "Done, send for approval"}
+            <ArrowRightIcon />
+          </Button>
+          <Button variant="outline" nativeButton={false} render={<Link href={`/projects/${projectId}/items/${post.id}`} />}>
+            Open full editor
+          </Button>
+        </>
       }
     >
       <div className="flex flex-col gap-1.5">
@@ -412,35 +397,75 @@ function EditDraft({ state, post }: { state: SetupState; post: Post }) {
         <p className="text-xs text-muted-foreground tabular-nums">{body.length} characters · [square brackets] are facts for you to fill in</p>
       </div>
       <ErrorLine message={error} />
-
-      {hasLearned ? (
-        <section aria-label="What Postbrain learned" className="flex flex-col gap-3 rounded-2xl bg-brand-soft/40 p-4">
-          <h3 className="flex items-center gap-2 font-heading text-base font-semibold">
-            <AiMark className="size-6" />
-            {proposed.length + answered.length > 0 ? "Postbrain learned from your edit" : "Postbrain is listening"}
-          </h3>
-          {learned?.note ? <p className="text-sm text-muted-foreground">{learned.note}</p> : null}
-          {proposed.length > 0 ? (
-            <>
-              <p className="text-sm text-muted-foreground">Keep the ones that sound like you. Every future draft follows them.</p>
-              <RuleSuggestions projectId={projectId} itemId={post.id} rules={proposed} />
-            </>
-          ) : null}
-          {answered.length > 0 ? (
-            <ul className="flex flex-col gap-1.5">
-              {answered.map((r) => (
-                <li key={r.id} className="flex items-start gap-2 text-sm">
-                  <span className={cn("mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", RULE_KIND_STYLES[r.kind].className)}>
-                    {RULE_KIND_STYLES[r.kind].label}
-                  </span>
-                  <span className={cn("min-w-0 break-words", r.status === "dismissed" && "text-muted-foreground line-through")}>{r.text}</span>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </section>
-      ) : null}
     </StepFrame>
+  );
+}
+
+/**
+ * What Postbrain learned from the first edit. Learning runs in the background after "send for approval", so this
+ * refreshes the page every few seconds until the proposed rules arrive (or ~90 s pass).
+ */
+export function LearnedFromEdit({ projectId, post }: { projectId: string; post: Post }) {
+  const { refresh } = useStartNav(projectId);
+  const [waiting, setWaiting] = useState(false);
+  const proposed = post.rules.filter((r) => r.status === "proposed");
+  const answered = post.rules.filter((r) => r.status !== "proposed");
+  const hasRules = post.rules.length > 0;
+
+  useEffect(() => {
+    const started = Number(window.sessionStorage.getItem(learningKey(post.id)) ?? 0);
+    const left = started + LEARN_WAIT_MS - Date.now();
+    if (hasRules || left <= 0) {
+      window.sessionStorage.removeItem(learningKey(post.id));
+      // Reading browser storage is a sync with an external system, so it belongs in an effect.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setWaiting(false);
+      return;
+    }
+    setWaiting(true);
+    const tick = window.setInterval(refresh, 4000);
+    const stop = window.setTimeout(() => {
+      window.clearInterval(tick);
+      window.sessionStorage.removeItem(learningKey(post.id));
+      setWaiting(false);
+    }, left);
+    return () => {
+      window.clearInterval(tick);
+      window.clearTimeout(stop);
+    };
+  }, [hasRules, post.id, refresh]);
+
+  if (!hasRules && !waiting) return null;
+
+  return (
+    <section aria-label="What Postbrain learned" className="flex flex-col gap-3 rounded-2xl bg-brand-soft/40 p-4">
+      <h3 className="flex items-center gap-2 font-heading text-base font-semibold">
+        <AiMark className="size-6" />
+        {hasRules ? "Postbrain learned from your edit" : "Postbrain is learning from your edit"}
+      </h3>
+      {!hasRules ? <Thinking text="Comparing your version with its draft. You can approve meanwhile." /> : null}
+      {proposed.length > 0 ? (
+        <>
+          <p className="text-sm text-muted-foreground">Keep the ones that sound like you. Every future draft follows them.</p>
+          <RuleSuggestions projectId={projectId} itemId={post.id} rules={proposed} />
+        </>
+      ) : null}
+      {answered.length > 0 ? (
+        <ul className="flex flex-col gap-1.5">
+          {answered.map((r) => (
+            <li key={r.id} className="flex items-start gap-2 text-sm">
+              <span className={cn("mt-0.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium", RULE_KIND_STYLES[r.kind].className)}>
+                {RULE_KIND_STYLES[r.kind].label}
+              </span>
+              <span className={cn("min-w-0 break-words", r.status === "dismissed" && "text-muted-foreground line-through")}>
+                {r.status === "dismissed" ? <span className="sr-only">Dismissed: </span> : null}
+                {r.text}
+              </span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
   );
 }
 
