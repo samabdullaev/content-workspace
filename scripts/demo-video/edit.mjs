@@ -42,7 +42,7 @@ const labelPng = join(dir, "label.png");
 
 const parts = segments.map((s, i) => {
   const base = `[s${i}]trim=start=${s.from.toFixed(3)}:end=${s.to.toFixed(3)},setpts=(PTS-STARTPTS)/${s.speed.toFixed(3)},scale=1280:800`;
-  return s.label ? `${base}[b${i}];[b${i}][l${i}]overlay=W-w-24:H-h-24[v${i}]` : `${base}[v${i}]`;
+  return s.label ? `${base}[b${i}];[b${i}][l${i}]overlay=W-w-24:H-h-24:shortest=1[v${i}]` : `${base}[v${i}]`;
 });
 // An input can feed only one filter: split the video once per segment and the label once per wait.
 const waits = segments.filter((s) => s.label).length;
@@ -50,5 +50,5 @@ const splitVideo = `[0:v]split=${segments.length}${segments.map((_, i) => `[s${i
 const splitLabel = waits > 0 ? `;[1:v]split=${waits}${segments.flatMap((s, i) => (s.label ? [`[l${i}]`] : [])).join("")}` : "";
 const filter = `${splitVideo}${splitLabel};${parts.join(";")};${segments.map((_, i) => `[v${i}]`).join("")}concat=n=${segments.length}:v=1:a=0,fps=30,format=yuv420p[out]`;
 const output = join(dir, `postbrain-demo-${LANG}.mp4`);
-execFileSync("ffmpeg", ["-y", "-i", raw, "-loop", "1", "-i", labelPng, "-filter_complex", filter, "-shortest", "-map", "[out]", "-c:v", "libx264", "-crf", "20", "-preset", "slow", "-movflags", "+faststart", output], { stdio: "inherit" });
+execFileSync("ffmpeg", ["-y", "-i", raw, "-loop", "1", "-t", String(Math.ceil(duration)), "-i", labelPng, "-filter_complex", filter, "-map", "[out]", "-c:v", "libx264", "-crf", "20", "-preset", "veryfast", "-movflags", "+faststart", output], { stdio: "inherit" });
 console.log(`${output}: ${segments.length} segments`);
