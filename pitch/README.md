@@ -6,6 +6,7 @@ This folder is for talking about Postbrain. It is not for building it. No code h
 |---|---|
 | `01-deadlines.md` | You need to know what's next and when. Check it every few hours. |
 | `02-talk-tracks.md` | Someone asks "what are you building?" Versions run from 1 sentence to 4 minutes. |
+| `11-quick-demo.md` | **A 90-second tour, or a new brand live in about 3 minutes, if mentors ask to see it.** |
 | `10-checkpoint-1-talk.md` | **Checkpoint 1 (Sat 15:09, Table D): the 7-minute talk, no demo, tailored to the mentors.** |
 | `09-checkpoint-1-pitch.md` | **Checkpoint 1: the slide-by-slide 10-minute script.** |
 | `03-checkpoints.md` | Before Checkpoint 1 (Sat 14:00–17:00) and Checkpoint 2 (Sun 10:00–13:00). |
