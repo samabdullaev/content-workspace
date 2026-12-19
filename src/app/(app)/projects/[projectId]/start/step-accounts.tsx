@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { ArrowRightIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { PlatformMark } from "@/components/app/platform-mark";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -26,6 +27,7 @@ const MAX_PASTE = 5;
 export function StepAccounts({ state }: { state: SetupState }) {
   const { projectId } = state;
   const { refresh } = useStartNav(projectId);
+  const t = useT();
   const router = useRouter();
   // Reached from Channels → "Import history" (it isn't a setup step any more), so it returns there.
   const backToChannels = () => router.push(`/projects/${projectId}/channels`);
@@ -43,23 +45,23 @@ export function StepAccounts({ state }: { state: SetupState }) {
   return (
     <StepFrame
       step="accounts"
-      title="Do you already post somewhere?"
-      description="Add your accounts and Postbrain reads your last 12 months of posts: what you post, how you write, and what gets the most views. Drafts then sound like you from day one."
+      title={t("Do you already post somewhere?")}
+      description={t("Add your accounts and Postbrain reads your last 12 months of posts: what you post, how you write, and what gets the most views. Drafts then sound like you from day one.")}
       onSkip={run ? undefined : () => backToChannels()}
       actions={
         run && !formOpen ? (
           <>
             <Button type="button" onClick={() => backToChannels()} disabled={isActive(run)}>
-              Continue
+              {t("Continue")}
               <ArrowRightIcon />
             </Button>
             {!isActive(run) ? (
               <Button type="button" variant="ghost" onClick={() => setFormOpen(true)}>
-                <RefreshCwIcon /> Add or re-read accounts
+                <RefreshCwIcon /> {t("Add or re-read accounts")}
               </Button>
             ) : (
               <Button type="button" variant="ghost" onClick={() => backToChannels()}>
-                Continue while it reads
+                {t("Continue while it reads")}
               </Button>
             )}
           </>
@@ -88,6 +90,7 @@ function AccountsForm({ state, onStarted, onCancel }: { state: SetupState; onSta
   });
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
+  const t = useT();
 
   // Pre-fill the Telegram channel read in "About your brand" (kept in this tab's storage).
   useEffect(() => {
@@ -136,19 +139,19 @@ function AccountsForm({ state, onStarted, onCancel }: { state: SetupState; onSta
       }}
     >
       <div className="grid gap-4 md:grid-cols-2">
-        <Field label="Telegram channel" htmlFor="acc-telegram" hint="Public channel. We read up to 12 months (600 posts).">
+        <Field label={t("Telegram channel")} htmlFor="acc-telegram" hint={t("Public channel. We read up to 12 months (600 posts).")}>
           <div className="flex items-center gap-2">
             <PlatformMark platform="telegram" size={22} />
             <Input id="acc-telegram" value={telegram} onChange={(e) => setTelegram(e.target.value)} maxLength={200} placeholder="@yourchannel" autoComplete="off" />
           </div>
         </Field>
-        <Field label="YouTube channel" htmlFor="acc-youtube" hint="youtube.com/@name or youtube.com/channel/UC…">
+        <Field label={t("YouTube channel")} htmlFor="acc-youtube" hint={t("youtube.com/@name or youtube.com/channel/UC…")}>
           <div className="flex items-center gap-2">
             <PlatformMark platform="youtube" size={22} />
             <Input id="acc-youtube" value={youtube} onChange={(e) => setYoutube(e.target.value)} maxLength={300} placeholder="youtube.com/@yourbrand" autoComplete="off" />
           </div>
         </Field>
-        <Field label="Website" htmlFor="acc-website" hint="We read the home and About pages to learn what you offer.">
+        <Field label={t("Website")} htmlFor="acc-website" hint={t("We read the home and About pages to learn what you offer.")}>
           <div className="flex items-center gap-2">
             <AccountIcon platform="website" size={22} />
             <Input id="acc-website" value={website} onChange={(e) => setWebsite(e.target.value)} maxLength={300} placeholder="yourbrand.uz" autoComplete="off" inputMode="url" />
@@ -158,10 +161,9 @@ function AccountsForm({ state, onStarted, onCancel }: { state: SetupState; onSta
 
       <div className="flex flex-col gap-3">
         <div className="flex flex-col gap-1">
-          <p className="text-sm font-medium">Instagram, LinkedIn or X?</p>
+          <p className="text-sm font-medium">{t("Instagram, LinkedIn or X?")}</p>
           <p className="text-xs text-muted-foreground">
-            These platforms don&apos;t let apps read posts without their approval, so we can&apos;t import them. Paste 3–5 of your best posts instead and we&apos;ll learn
-            from those.
+            {t("These platforms don't let apps read posts without their approval, so we can't import them. Paste 3–5 of your best posts instead and we'll learn from those.")}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -183,7 +185,7 @@ function AccountsForm({ state, onStarted, onCancel }: { state: SetupState; onSta
         {PASTE.filter((p) => open[p.id]).map((p) => (
           <fieldset key={p.id} className="flex flex-col gap-3 rounded-xl border p-3">
             <legend className="px-1 text-sm font-medium">{p.label}</legend>
-            <Field label="Handle or link" htmlFor={`acc-${p.id}`} hint="Optional. Adds it to your channels.">
+            <Field label={t("Handle or link")} htmlFor={`acc-${p.id}`} hint={t("Optional. Adds it to your channels.")}>
               <Input
                 id={`acc-${p.id}`}
                 value={profiles[p.id]}
@@ -197,13 +199,13 @@ function AccountsForm({ state, onStarted, onCancel }: { state: SetupState; onSta
               <div key={n} className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-2">
                   <label htmlFor={`acc-${p.id}-post-${n}`} className="text-sm">
-                    Post {n + 1}
+                    {t("Post {number}", { number: n + 1 })}
                   </label>
                   <Button
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    aria-label={`Remove post ${n + 1}`}
+                    aria-label={t("Remove post {number}", { number: n + 1 })}
                     onClick={() => setPasted((v) => ({ ...v, [p.id]: v[p.id].filter((_, k) => k !== n) }))}
                   >
                     <XIcon />
@@ -212,16 +214,16 @@ function AccountsForm({ state, onStarted, onCancel }: { state: SetupState; onSta
                 <Textarea
                   id={`acc-${p.id}-post-${n}`}
                   value={text}
-                  onChange={(e) => setPasted((v) => ({ ...v, [p.id]: v[p.id].map((t, k) => (k === n ? e.target.value : t)) }))}
+                  onChange={(e) => setPasted((v) => ({ ...v, [p.id]: v[p.id].map((post, k) => (k === n ? e.target.value : post)) }))}
                   maxLength={4000}
                   className="min-h-24"
-                  placeholder="Paste the full post text"
+                  placeholder={t("Paste the full post text")}
                 />
               </div>
             ))}
             {pasted[p.id].length < MAX_PASTE ? (
               <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setPasted((v) => ({ ...v, [p.id]: [...v[p.id], ""] }))}>
-                <PlusIcon /> Paste a{pasted[p.id].length > 0 ? "nother" : ""} post
+                <PlusIcon /> {pasted[p.id].length > 0 ? t("Paste another post") : t("Paste a post")}
               </Button>
             ) : null}
           </fieldset>
@@ -231,14 +233,14 @@ function AccountsForm({ state, onStarted, onCancel }: { state: SetupState; onSta
       <ErrorLine message={error} />
       <div className="flex flex-wrap items-center gap-2">
         <Button type="submit" disabled={pending || !hasAny}>
-          {pending ? "Starting…" : "Read my accounts"}
+          {pending ? t("Starting…") : t("Read my accounts")}
         </Button>
         {onCancel ? (
           <Button type="button" variant="ghost" onClick={onCancel} disabled={pending}>
-            Cancel
+            {t("Cancel")}
           </Button>
         ) : null}
-        <p className="text-xs text-muted-foreground">Takes about a minute. Uses AI credits from your plan.</p>
+        <p className="text-xs text-muted-foreground">{t("Takes about a minute. Uses AI credits from your plan.")}</p>
       </div>
     </form>
   );

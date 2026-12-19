@@ -2,6 +2,8 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/translate";
 import { Constants } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -40,30 +42,30 @@ function channelsPath(projectId: string) {
 // Owners and editors manage channels. RLS enforces this on writes; the Telegram calls below
 // don't touch the database, so they check it here first.
 async function requireEditor(projectId: string) {
-  const supabase = await createClient();
+  const [supabase, t] = await Promise.all([createClient(), getT()]);
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
-  if (!userId) return { error: "Your session expired. Sign in again." } as const;
+  if (!userId) return { error: t("Your session expired. Sign in again.") } as const;
   const { data: membership } = await supabase
     .from("project_members")
     .select("role")
     .eq("project_id", projectId)
     .eq("user_id", userId)
     .maybeSingle();
-  if (!membership || membership.role === "reviewer") return { error: "Only owners and editors can manage channels." } as const;
+  if (!membership || membership.role === "reviewer") return { error: t("Only owners and editors can manage channels.") } as const;
   return { supabase, userId } as const;
 }
 
-function telegramMessage(err: TelegramError, username: string) {
+function telegramMessage(err: TelegramError, username: string, t: T) {
   if (/not found|invalid/i.test(err.message)) {
-    return `Telegram can't find ${username}. Check the spelling and that the channel is public.`;
+    return t("Telegram can't find {username}. Check the spelling and that the channel is public.", { username });
   }
-  return `Telegram said: ${err.message}`;
+  return t("Telegram said: {message}", { message: err.message });
 }
 
 export async function addChannel(projectId: string, _: AddChannelState, formData: FormData): Promise<AddChannelState> {
   const parsed = channelSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: parsed.error.issues[0] && (await getT())(parsed.error.issues[0].message) };
 
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -85,9 +87,10 @@ export async function addChannel(projectId: string, _: AddChannelState, formData
 
 // Edit keeps the row (and its Telegram binding). A connected channel's handle is set by verification.
 export async function updateChannel(projectId: string, channelId: string, _: ActionState, formData: FormData): Promise<ActionState> {
-  if (!idSchema.safeParse(channelId).success) return { error: "Channel not found." };
+  const t = await getT();
+  if (!idSchema.safeParse(channelId).success) return { error: t("Channel not found.") };
   const parsed = editSchema.safeParse({ handle: "", ...Object.fromEntries(formData) });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: parsed.error.issues[0] && t(parsed.error.issues[0].message) };
 
   const supabase = await createClient();
   const { data: channel, error: readError } = await supabase
@@ -96,7 +99,7 @@ export async function updateChannel(projectId: string, channelId: string, _: Act
     .eq("id", channelId)
     .eq("project_id", projectId)
     .single();
-  if (readError) return { error: "Channel not found." };
+  if (readError) return { error: t("Channel not found.") };
 
   const { name, language, role, handle, instructions } = parsed.data;
   const { data, error } = await supabase
@@ -111,18 +114,19 @@ export async function updateChannel(projectId: string, channelId: string, _: Act
     .eq("project_id", projectId)
     .select("id");
   if (error) return { error: error.message };
-  if (data.length === 0) return { error: "You can't edit this channel." };
+  if (data.length === 0) return { error: t("You can't edit this channel.") };
 
   revalidatePath(channelsPath(projectId));
   return { ok: true };
 }
 
 export async function deleteChannel(projectId: string, channelId: string): Promise<ActionState> {
-  if (!idSchema.safeParse(channelId).success) return { error: "Channel not found." };
+  const t = await getT();
+  if (!idSchema.safeParse(channelId).success) return { error: t("Channel not found.") };
   const supabase = await createClient();
   const { data, error } = await supabase.from("channels").delete().eq("id", channelId).eq("project_id", projectId).select("id");
   if (error) return { error: error.message };
-  if (data.length === 0) return { error: "You can't remove this channel." };
+  if (data.length === 0) return { error: t("You can't remove this channel.") };
   revalidatePath(channelsPath(projectId));
   return { ok: true };
 }
@@ -133,19 +137,20 @@ export type ChannelPreview = { title: string; username: string; members: number 
 
 /** Step 1: find a public channel by @username or t.me link. Read-only. */
 export async function lookupChannel(projectId: string, input: string): Promise<{ error?: string; preview?: ChannelPreview }> {
+  const t = await getT();
   const access = await requireEditor(projectId);
   if ("error" in access) return { error: access.error };
   const username = normaliseChannelUsername(String(input ?? "").slice(0, 200));
-  if (!username) return { error: "Enter the channel's public @username or t.me link, for example @UzTechUK." };
+  if (!username) return { error: t("Enter the channel's public @username or t.me link, for example @UzTechUK.") };
 
   try {
     const chat = await getChat(username);
-    if (chat.type === "group" || chat.type === "supergroup") return { error: "That's a group, not a channel. Use a public Telegram channel." };
-    if (chat.type !== "channel") return { error: "That's not a channel. Use a public Telegram channel." };
+    if (chat.type === "group" || chat.type === "supergroup") return { error: t("That's a group, not a channel. Use a public Telegram channel.") };
+    if (chat.type !== "channel") return { error: t("That's not a channel. Use a public Telegram channel.") };
     const members = await getChatMemberCount(chat.id).catch(() => null);
     return { preview: { title: chat.title ?? username, username: `@${chat.username ?? username.slice(1)}`, members } };
   } catch (err) {
-    if (err instanceof TelegramError) return { error: telegramMessage(err, username) };
+    if (err instanceof TelegramError) return { error: telegramMessage(err, username, t) };
     throw err;
   }
 }
@@ -154,10 +159,11 @@ export type BotStatus = "ok" | "missing" | "cannot_post";
 
 /** Step 2: is the bot an admin of the channel with the right to post? Read-only. */
 export async function checkBotAdmin(projectId: string, input: string): Promise<{ error?: string; status?: BotStatus }> {
+  const t = await getT();
   const access = await requireEditor(projectId);
   if ("error" in access) return { error: access.error };
   const username = normaliseChannelUsername(String(input ?? "").slice(0, 200));
-  if (!username) return { error: "Find the channel first." };
+  if (!username) return { error: t("Find the channel first.") };
 
   try {
     const [bot, chat] = await Promise.all([getBot(), getChat(username)]);
@@ -170,7 +176,7 @@ export async function checkBotAdmin(projectId: string, input: string): Promise<{
     if (member.can_post_messages === false) return { status: "cannot_post" };
     return { status: "ok" };
   } catch (err) {
-    if (err instanceof TelegramError) return { error: telegramMessage(err, username) };
+    if (err instanceof TelegramError) return { error: telegramMessage(err, username, t) };
     throw err;
   }
 }
@@ -185,9 +191,10 @@ export async function verifyAndConnect(
   channelId: string,
   input: string,
 ): Promise<{ error?: string; step?: 1 | 2 | 3; ok?: boolean; title?: string }> {
-  if (!idSchema.safeParse(channelId).success) return { error: "Channel not found.", step: 1 };
+  const t = await getT();
+  if (!idSchema.safeParse(channelId).success) return { error: t("Channel not found."), step: 1 };
   const username = normaliseChannelUsername(String(input ?? "").slice(0, 200));
-  if (!username) return { error: "Enter the channel's public @username, for example @UzTechUK.", step: 1 };
+  if (!username) return { error: t("Enter the channel's public @username, for example @UzTechUK."), step: 1 };
 
   const access = await requireEditor(projectId);
   if ("error" in access) return { error: access.error };
@@ -197,24 +204,24 @@ export async function verifyAndConnect(
     .eq("id", channelId)
     .eq("project_id", projectId)
     .single();
-  if (error || channel.platform !== "telegram") return { error: "Channel not found.", step: 1 };
+  if (error || channel.platform !== "telegram") return { error: t("Channel not found."), step: 1 };
 
   try {
     const [bot, chat] = await Promise.all([getBot(), getChat(username)]);
-    if (chat.type !== "channel") return { error: "That's not a channel. Use a public Telegram channel.", step: 1 };
+    if (chat.type !== "channel") return { error: t("That's not a channel. Use a public Telegram channel."), step: 1 };
     const member = await getChatMember(chat.id, bot.id).catch((err: unknown) => {
       if (err instanceof TelegramError && /inaccessible|not found|not enough rights/i.test(err.message)) return null;
       throw err;
     });
     if (!member || member.status !== "administrator") {
-      return { error: `@${bot.username} isn't an admin of ${username} yet.`, step: 2 };
+      return { error: t("@{bot} isn't an admin of {username} yet.", { bot: bot.username, username }), step: 2 };
     }
     if (member.can_post_messages === false) {
-      return { error: `@${bot.username} is in the channel but can't post. Turn on Post messages.`, step: 2 };
+      return { error: t("@{bot} is in the channel but can't post. Turn on Post messages.", { bot: bot.username }), step: 2 };
     }
     const code = verificationCode(channelId);
     if (!chat.description?.includes(code)) {
-      return { error: `The code isn't in the channel description yet. Paste ${code}, save, then check again.`, step: 3 };
+      return { error: t("The code isn't in the channel description yet. Paste {code}, save, then check again.", { code }), step: 3 };
     }
     // Access was checked above with the user's own client (RLS); the binding itself is written by
     // the server, because signed-in users can't set external_id directly (DB trigger).
@@ -227,14 +234,15 @@ export async function verifyAndConnect(
     revalidatePath(channelsPath(projectId));
     return { ok: true, title: chat.title ?? username };
   } catch (err) {
-    if (err instanceof TelegramError) return { error: telegramMessage(err, username), step: 1 };
+    if (err instanceof TelegramError) return { error: telegramMessage(err, username, t), step: 1 };
     throw err;
   }
 }
 
 /** Opt-in test post after connecting. It is visible to the channel's subscribers. */
 export async function sendTestMessage(projectId: string, channelId: string): Promise<ActionState> {
-  if (!idSchema.safeParse(channelId).success) return { error: "Channel not found." };
+  const t = await getT();
+  if (!idSchema.safeParse(channelId).success) return { error: t("Channel not found.") };
   const access = await requireEditor(projectId);
   if ("error" in access) return { error: access.error };
   const { data: channel, error } = await access.supabase
@@ -243,12 +251,12 @@ export async function sendTestMessage(projectId: string, channelId: string): Pro
     .eq("id", channelId)
     .eq("project_id", projectId)
     .single();
-  if (error || channel.platform !== "telegram" || !channel.external_id) return { error: "Connect the channel first." };
+  if (error || channel.platform !== "telegram" || !channel.external_id) return { error: t("Connect the channel first.") };
   try {
     await sendMessage(channel.external_id, "✓ Postbrain is connected. Scheduled posts will appear here.");
     return { ok: true };
   } catch (err) {
-    if (err instanceof TelegramError) return { error: `Telegram said: ${err.message}` };
+    if (err instanceof TelegramError) return { error: t("Telegram said: {message}", { message: err.message }) };
     throw err;
   }
 }

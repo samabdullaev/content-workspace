@@ -4,6 +4,8 @@ import { Suspense } from "react";
 import { AiMark, TelegramMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { STATUS_STYLES } from "@/lib/constants";
+import type { Locale } from "@/lib/i18n/config";
+import { makeT, type T } from "@/lib/i18n/translate";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { cn } from "@/lib/utils";
 
@@ -36,7 +38,7 @@ function FloatCard({ className, children, wide = false }: { className: string; c
   );
 }
 
-async function SignupCount() {
+async function SignupCount({ locale }: { locale: Locale }) {
   // The count changes with every sign-up, so it is read per request, not at build time.
   await connection();
   const supabase = createAnonClient();
@@ -48,7 +50,7 @@ async function SignupCount() {
   }
   // Below 10 the number reads as weak social proof, so it stays hidden.
   if (data < 10) return null;
-  return <> · {data} founders already signed up</>;
+  return <> · {makeT(locale)("{count} founders already signed up", { count: data })}</>;
 }
 
 const BOARD = [
@@ -58,7 +60,7 @@ const BOARD = [
   { status: "scheduled", rubric: "RECAP", rubricClass: "bg-[#fff4d6] text-[#7a5600]", title: "AI agents night: what we learned", date: "Mon 10:00" },
 ] as const;
 
-function ProductShot() {
+function ProductShot({ t }: { t: T }) {
   return (
     <div className="mx-auto mt-16 max-w-5xl rounded-3xl border bg-[#eceae5] p-2.5">
       <div className="flex overflow-hidden rounded-2xl bg-frame text-left">
@@ -69,16 +71,16 @@ function ProductShot() {
           </div>
           {["Calendar", "Campaigns", "Results", "Brain", "Pillars"].map((item) => (
             <span key={item} className={cn("rounded-lg px-2 py-1.5", item === "Calendar" ? "bg-white font-semibold" : "text-[#3a3935]")}>
-              {item}
+              {t(item)}
             </span>
           ))}
         </div>
         <div className="m-2.5 flex min-w-0 flex-1 flex-col gap-3.5 rounded-xl border bg-panel p-4 sm:ml-0">
-          <div className="font-heading text-lg font-semibold">December plan</div>
+          <div className="font-heading text-lg font-semibold">{t("December plan")}</div>
           <div className="flex items-center gap-2.5 rounded-lg bg-[#efede9] px-2.5 py-2 text-[13px]">
             <AiMark />
             <span>
-              <b>5 new ideas</b> <span className="text-muted-foreground">from your pillars</span>
+              <b>{t("5 new ideas")}</b> <span className="text-muted-foreground">{t("from your pillars")}</span>
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
@@ -87,12 +89,12 @@ function ProductShot() {
               return (
                 <div key={card.title} className="flex min-w-0 flex-col gap-2">
                   <span className={cn("self-start rounded-full px-2.5 py-0.5 text-xs font-medium", status.className)}>
-                    {status.symbol} {status.label}
+                    {status.symbol} {t(status.label)}
                   </span>
                   <div className="flex flex-col gap-1.5 rounded-lg border bg-card p-2.5">
                     <span className={cn("self-start rounded-full px-2 py-0.5 text-[11px] font-medium", card.rubricClass)}>{card.rubric}</span>
                     <span className="text-[12.5px] font-semibold">{card.title}</span>
-                    <span className="text-[11px] text-muted-foreground">{card.date}</span>
+                    <span className="text-[11px] text-muted-foreground">{t(card.date)}</span>
                   </div>
                 </div>
               );
@@ -104,7 +106,8 @@ function ProductShot() {
   );
 }
 
-export function Hero() {
+export function Hero({ locale }: { locale: Locale }) {
+  const t = makeT(locale);
   return (
     <section className="relative mx-auto max-w-6xl px-4 pt-20 pb-24 text-center sm:px-6">
       <FloatCard wide className="top-32 -left-16 w-56">
@@ -112,7 +115,7 @@ export function Hero() {
           <TelegramMark />
           <div>
             <div className="text-[13px] font-semibold">UzTech UK</div>
-            <div className="text-[11.5px] text-muted-foreground">Posted · Mon 10:00</div>
+            <div className="text-[11.5px] text-muted-foreground">{t("Posted · Mon 10:00")}</div>
           </div>
         </div>
         <p className="mt-2.5 text-[13px] leading-snug">40 kishi. 3 soat. Stullar yetmadi.</p>
@@ -120,69 +123,68 @@ export function Hero() {
       <FloatCard wide className="top-28 -right-16 w-56">
         <div className="flex items-center gap-2 text-xs font-semibold text-brand-ink">
           <AiMark />
-          New voice rule
+          {t("New voice rule")}
         </div>
-        <p className="mt-2.5 mb-3 text-[13.5px] leading-snug font-medium">Never open with a greeting. Start with the number.</p>
+        <p className="mt-2.5 mb-3 text-[13.5px] leading-snug font-medium">{t("Never open with a greeting. Start with the number.")}</p>
         <div className="flex gap-1.5 text-xs">
-          <span className="flex-1 rounded-lg bg-foreground py-1.5 text-center text-white">Save rule</span>
-          <span className="flex-1 rounded-lg border py-1.5 text-center">Dismiss</span>
+          <span className="flex-1 rounded-lg bg-foreground py-1.5 text-center text-white">{t("Save rule")}</span>
+          <span className="flex-1 rounded-lg border py-1.5 text-center">{t("Dismiss")}</span>
         </div>
       </FloatCard>
       <FloatCard className="top-[21rem] left-10 w-48">
-        <div className="text-xs text-muted-foreground">December</div>
-        <div className="font-heading text-2xl font-semibold">18 posts</div>
+        <div className="text-xs text-muted-foreground">{t("December")}</div>
+        <div className="font-heading text-2xl font-semibold">{t("{count} posts", { count: 18 })}</div>
         <div className="mt-2 flex flex-wrap gap-1">
-          <span className="rounded-full bg-[#fff4d6] px-2 py-0.5 text-[11px] text-[#7a5600]">Recap ×4</span>
-          <span className="rounded-full bg-[#e6f0ff] px-2 py-0.5 text-[11px] text-[#1f57b8]">Events ×4</span>
+          <span className="rounded-full bg-[#fff4d6] px-2 py-0.5 text-[11px] text-[#7a5600]">{t("Recap")} ×4</span>
+          <span className="rounded-full bg-[#e6f0ff] px-2 py-0.5 text-[11px] text-[#1f57b8]">{t("Events")} ×4</span>
         </div>
       </FloatCard>
       <FloatCard className="top-[21rem] right-10 w-48">
-        <div className="text-xs text-muted-foreground">3 drafts ready</div>
+        <div className="text-xs text-muted-foreground">{t("{count} drafts ready", { count: 3 })}</div>
         <div className="mt-2 flex flex-col gap-1 text-[12.5px]">
-          <span className="rounded-md bg-background px-2 py-1">Typical</span>
-          <span className="rounded-md bg-foreground px-2 py-1 text-white">Bold ✓</span>
-          <span className="rounded-md bg-background px-2 py-1">Rare</span>
+          <span className="rounded-md bg-background px-2 py-1">{t("Typical")}</span>
+          <span className="rounded-md bg-foreground px-2 py-1 text-white">{t("Bold")} ✓</span>
+          <span className="rounded-md bg-background px-2 py-1">{t("Rare")}</span>
         </div>
       </FloatCard>
 
       <span className="inline-flex items-center gap-2 rounded-full border bg-card py-1 pr-3 pl-1 text-[13px] text-[#3a3935]">
-        <span className="rounded-full bg-foreground px-2 py-0.5 text-xs text-white">New</span>
-        Writes in English and Oʻzbekcha
+        <span className="rounded-full bg-foreground px-2 py-0.5 text-xs text-white">{t("New")}</span>
+        {t("Writes in English and Oʻzbekcha")}
       </span>
       <h1 className="mx-auto mt-5 max-w-3xl font-heading text-4xl leading-[1.05] font-semibold tracking-tight sm:text-6xl">
-        Content that sounds like your brand,{" "}
+        {t("Content that sounds like your brand,")}{" "}
         <span className="relative inline-block whitespace-nowrap">
-          <span className="relative z-10 rounded-2xl bg-foreground px-3.5 text-white">every time</span>
+          <span className="relative z-10 rounded-2xl bg-foreground px-3.5 text-white">{t("every time")}</span>
           <svg aria-hidden="true" viewBox="0 0 220 18" preserveAspectRatio="none" className="absolute -bottom-4 left-2 h-4 w-[calc(100%-1rem)] text-brand">
             <path d="M3 12 C 50 3, 100 16, 150 7 S 205 5, 217 11" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
           </svg>
         </span>
       </h1>
       <p className="mx-auto mt-5 max-w-xl text-lg leading-relaxed text-muted-foreground">
-        Postbrain plans your month, drafts each post in your brand&apos;s voice and learns from every edit you make. Then it
-        publishes to Telegram.
+        {t("Postbrain plans your month, drafts each post in your brand's voice and learns from every edit you make. Then it publishes to Telegram.")}
       </p>
       <div className="mt-5 flex flex-wrap justify-center gap-4">
-        <Check>Learns from your edits</Check>
-        <Check>English and Uzbek</Check>
-        <Check>Posts to Telegram</Check>
+        <Check>{t("Learns from your edits")}</Check>
+        <Check>{t("English and Uzbek")}</Check>
+        <Check>{t("Posts to Telegram")}</Check>
       </div>
       <div className="mt-8 flex flex-wrap justify-center gap-2.5">
         <Button size="lg" nativeButton={false} render={<Link href="/login" />}>
-          Start free ↘
+          {t("Start free")} ↘
         </Button>
         <Button size="lg" variant="outline" nativeButton={false} render={<a href="#how" />}>
-          See how it works
+          {t("See how it works")}
         </Button>
       </div>
       <p className="mt-3.5 text-[13px] text-muted-foreground">
-        Free during beta. No card needed
+        {t("Free during beta. No card needed")}
         <Suspense fallback={null}>
-          <SignupCount />
+          <SignupCount locale={locale} />
         </Suspense>
         .
       </p>
-      <ProductShot />
+      <ProductShot t={t} />
     </section>
   );
 }

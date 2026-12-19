@@ -4,6 +4,7 @@ import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { DatePicker } from "@/components/app/controls/date-picker";
 import { SelectField } from "@/components/app/controls/select-field";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -24,11 +25,12 @@ function QuickAddForm({ projectId, rubrics, defaultDate, defaultRubric }: { proj
   const [slotNote, setSlotNote] = useState<string>();
   const [finding, startFinding] = useTransition();
   const channelId = rubrics.find((r) => r.id === rubricId)?.channel_id ?? null;
+  const t = useT();
 
   // Fills the date with the rubric's channel's next free posting time (the same rule as Add to queue).
   function fillNextSlot() {
     if (!channelId) {
-      setError("Pick a pillar with a channel to find its next free slot.");
+      setError(t("Pick a pillar with a channel to find its next free slot."));
       return;
     }
     startFinding(async () => {
@@ -39,7 +41,7 @@ function QuickAddForm({ projectId, rubrics, defaultDate, defaultRubric }: { proj
         return;
       }
       setDate(result.slot.day);
-      setSlotNote(`Next free slot: ${result.slot.label}`);
+      setSlotNote(t("Next free slot: {slot}", { slot: result.slot.label }));
     });
   }
   const inputRef = useRef<HTMLInputElement>(null);
@@ -47,7 +49,7 @@ function QuickAddForm({ projectId, rubrics, defaultDate, defaultRubric }: { proj
   function save() {
     const text = title.trim();
     if (!text) {
-      setError("Give the post a title.");
+      setError(t("Give the post a title."));
       return;
     }
     startTransition(async () => {
@@ -59,7 +61,7 @@ function QuickAddForm({ projectId, rubrics, defaultDate, defaultRubric }: { proj
       }
       setTitle("");
       setAdded((n) => n + 1);
-      toast.success(date ? `Added to ${formatDay(date, true)}` : "Added · no date yet");
+      toast.success(date ? t("Added to {day}", { day: formatDay(date, true) }) : t("Added · no date yet"));
       inputRef.current?.focus();
     });
   }
@@ -77,37 +79,37 @@ function QuickAddForm({ projectId, rubrics, defaultDate, defaultRubric }: { proj
         autoFocus
         value={title}
         onChange={(e) => setTitle(e.target.value)}
-        placeholder="What's the post about?"
-        aria-label="New post title"
+        placeholder={t("What's the post about?")}
+        aria-label={t("New post title")}
         maxLength={200}
         disabled={pending}
       />
       <div className="flex gap-2">
         <SelectField
-          aria-label="Pillar"
+          aria-label={t("Pillar")}
           value={rubricId}
           onValueChange={setRubricId}
-          placeholder="No pillar"
+          placeholder={t("No pillar")}
           className="min-w-0 flex-1"
           options={[
-            { value: "", label: "No pillar" },
+            { value: "", label: t("No pillar") },
             ...rubrics.map((r) => ({ value: r.id, label: r.name, dotClassName: cn(RUBRIC_COLOR_STYLES[r.color].className, "ring-1 ring-foreground/15") })),
           ]}
         />
         <DatePicker
-          aria-label="Planned date"
+          aria-label={t("Planned date")}
           value={date}
           onChange={(d) => {
             setDate(d);
             setSlotNote(undefined);
           }}
-          placeholder="No date"
+          placeholder={t("No date")}
           className="w-40"
         />
       </div>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <Button type="button" variant="ghost" size="xs" className="-ml-1 text-foreground/75" disabled={finding || pending} onClick={fillNextSlot}>
-          {finding ? "Finding a slot…" : "Plan for next free slot"}
+          {finding ? t("Finding a slot…") : t("Plan for next free slot")}
         </Button>
         {slotNote ? <span className="text-xs text-muted-foreground">{slotNote}</span> : null}
       </div>
@@ -117,9 +119,9 @@ function QuickAddForm({ projectId, rubrics, defaultDate, defaultRubric }: { proj
         </p>
       ) : null}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">{added > 0 ? `${added} added · keep going` : "Enter to add · Esc to close"}</span>
+        <span className="text-xs text-muted-foreground">{added > 0 ? t("{count} added · keep going", { count: added }) : t("Enter to add · Esc to close")}</span>
         <Button type="submit" size="sm" disabled={pending}>
-          {pending ? "Adding…" : "Add idea"}
+          {pending ? t("Adding…") : t("Add idea")}
         </Button>
       </div>
     </form>
@@ -146,11 +148,12 @@ export function QuickAdd({
   trigger: React.ReactElement;
   align?: "start" | "end" | "center";
 }) {
+  const t = useT();
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger render={trigger} />
       <PopoverContent align={align} className="w-[23rem] p-3">
-        <p className="text-sm font-semibold">{defaultDate ? `New idea for ${formatDay(defaultDate, true)}` : "New idea"}</p>
+        <p className="text-sm font-semibold">{defaultDate ? t("New idea for {day}", { day: formatDay(defaultDate, true) }) : t("New idea")}</p>
         <QuickAddForm projectId={projectId} rubrics={rubrics} defaultDate={defaultDate} defaultRubric={defaultRubric} />
       </PopoverContent>
     </Popover>

@@ -1,3 +1,6 @@
+"use client";
+
+import { useT } from "@/components/i18n/i18n-provider";
 import { PLATFORMS } from "@/lib/constants";
 import type { Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
@@ -44,12 +47,13 @@ export function PlatformMark({
   size?: number;
   className?: string;
 }) {
+  const t = useT();
   if (!platform) {
     return (
       <span
         role="img"
-        aria-label="No channel: can't publish yet"
-        title="No channel: can't publish yet"
+        aria-label={t("No channel: can't publish yet")}
+        title={t("No channel: can't publish yet")}
         className={cn("inline-block shrink-0 rounded-full border border-dashed border-muted-foreground/60", className)}
         style={{ width: size, height: size }}
       />

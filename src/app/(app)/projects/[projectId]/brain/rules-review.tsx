@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { AiMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { RULE_KIND_STYLES } from "@/lib/constants";
@@ -13,6 +14,7 @@ import type { Rule } from "./fields";
 
 // Right after onboarding: the rules Postbrain found arrive as proposals, all checked.
 export function OnboardingRulesReview({ projectId, rules }: { projectId: string; rules: Rule[] }) {
+  const t = useT();
   const router = useRouter();
   const [kept, setKept] = useState(() => new Set(rules.map((r) => r.id)));
   const [error, setError] = useState<string | null>(null);
@@ -34,22 +36,25 @@ export function OnboardingRulesReview({ projectId, rules }: { projectId: string;
         setError(res.error);
         return;
       }
-      toast.success(ids.length > 0 ? `Kept ${ids.length} ${ids.length === 1 ? "rule" : "rules"}. Your brand brain is ready.` : "Your brand brain is ready.", {
-        action: { label: "Go to Plan", onClick: () => router.push(`/projects/${projectId}/plan`) },
+      const message = ids.length > 0
+        ? t(ids.length === 1 ? "Kept {count} rule. Your brand brain is ready." : "Kept {count} rules. Your brand brain is ready.", { count: ids.length })
+        : t("Your brand brain is ready.");
+      toast.success(message, {
+        action: { label: t("Go to Plan"), onClick: () => router.push(`/projects/${projectId}/plan`) },
       });
     });
   }
 
   const n = kept.size;
   return (
-    <section aria-label="Review rules" className="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
+    <section aria-label={t("Review rules")} className="rounded-2xl border bg-card p-4 shadow-sm sm:p-6">
       <div className="flex items-start gap-3">
         <AiMark className="size-8 shrink-0" />
         <div className="min-w-0">
           <h2 className="font-heading text-lg font-semibold">
-            Postbrain found {rules.length} {rules.length === 1 ? "rule" : "rules"}
+            {t(rules.length === 1 ? "Postbrain found {count} rule" : "Postbrain found {count} rules", { count: rules.length })}
           </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Keep the ones that sound like you. Unchecked rules are dropped; you can add your own any time.</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">{t("Keep the ones that sound like you. Unchecked rules are dropped; you can add your own any time.")}</p>
         </div>
       </div>
       <ul className="mt-4 grid gap-2 md:grid-cols-2">
@@ -66,7 +71,7 @@ export function OnboardingRulesReview({ projectId, rules }: { projectId: string;
               >
                 <Checkbox checked={on} onCheckedChange={(c) => toggle(rule.id, c)} className="mt-0.5" />
                 <span className="min-w-0 flex-1 text-sm leading-relaxed break-words">
-                  <span className={cn("mr-2 inline-flex rounded-full px-2 py-0.5 text-xs font-medium", style.className)}>{style.label}</span>
+                  <span className={cn("mr-2 inline-flex rounded-full px-2 py-0.5 text-xs font-medium", style.className)}>{t(style.label)}</span>
                   {rule.text}
                 </span>
               </label>
@@ -81,10 +86,10 @@ export function OnboardingRulesReview({ projectId, rules }: { projectId: string;
       ) : null}
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <Button onClick={submit} disabled={pending}>
-          {pending ? "Saving…" : n > 0 ? `Keep ${n} ${n === 1 ? "rule" : "rules"}` : "Drop all and continue"}
+          {pending ? t("Saving…") : n > 0 ? t(n === 1 ? "Keep {count} rule" : "Keep {count} rules", { count: n }) : t("Drop all and continue")}
         </Button>
         <Button variant="ghost" onClick={() => setKept(n === rules.length ? new Set() : new Set(rules.map((r) => r.id)))} disabled={pending}>
-          {n === rules.length ? "Uncheck all" : "Check all"}
+          {n === rules.length ? t("Uncheck all") : t("Check all")}
         </Button>
       </div>
     </section>

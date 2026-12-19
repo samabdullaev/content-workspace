@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { DateTimePicker } from "@/components/app/controls/date-time-picker";
 import { SelectField } from "@/components/app/controls/select-field";
 import { TelegramMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { moveStatus } from "../items/[itemId]/actions";
 import { TelegramWizard, type WizardTarget } from "../channels/telegram-wizard";
@@ -20,6 +21,7 @@ import type { SetupState } from "./steps";
 export function StepPublish({ state }: { state: SetupState }) {
   const { projectId, post } = state;
   const { go, refresh } = useStartNav(projectId);
+  const t = useT();
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
@@ -27,15 +29,14 @@ export function StepPublish({ state }: { state: SetupState }) {
     return (
       <StepFrame
         step="publish"
-        title="Approve & publish"
-        description={post ? `“${post.title}” is still being edited.` : "Write your first post, then approve it here."}
+        title={t("Approve & publish")}
+        description={post ? t("“{title}” is still being edited.", { title: post.title ?? "" }) : t("Write your first post, then approve it here.")}
         actions={
           <Button type="button" onClick={() => go("post", post?.id)}>
-            {post ? "Back to the post" : "Write your first post"}
+            {post ? t("Back to the post") : t("Write your first post")}
           </Button>
         }
         onSkip={state.counts.approved > 0 ? () => go("month") : undefined}
-        skipLabel="Skip for now"
       >
         {null}
       </StepFrame>
@@ -57,16 +58,16 @@ export function StepPublish({ state }: { state: SetupState }) {
     return (
       <StepFrame
         step="publish"
-        title="Read it once more, then approve"
-        description="Approving locks in this version. Only approved posts can go out."
+        title={t("Read it once more, then approve")}
+        description={t("Approving locks in this version. Only approved posts can go out.")}
         actions={
           <>
             <Button type="button" onClick={() => move("approved")} disabled={pending}>
               <CheckIcon />
-              {pending ? "Approving…" : "Approve"}
+              {pending ? t("Approving…") : t("Approve")}
             </Button>
             <Button type="button" variant="outline" onClick={() => move("drafting")} disabled={pending}>
-              Back to editing
+              {t("Back to editing")}
             </Button>
           </>
         }
@@ -82,9 +83,9 @@ export function StepPublish({ state }: { state: SetupState }) {
     return (
       <StepFrame
         step="publish"
-        title={post.status === "published" ? "Your first post is live" : "Your first post is scheduled"}
+        title={post.status === "published" ? t("Your first post is live") : t("Your first post is scheduled")}
         description={`“${post.title}”`}
-        actions={<Button type="button" onClick={() => go("month")}>Next: plan the month</Button>}
+        actions={<Button type="button" onClick={() => go("month")}>{t("Next: plan the month")}</Button>}
       >
         <PostPreview body={post.body} />
         <LearnedFromEdit projectId={projectId} post={post} />
@@ -98,6 +99,7 @@ export function StepPublish({ state }: { state: SetupState }) {
 function PublishPanel({ state, post }: { state: SetupState; post: NonNullable<SetupState["post"]> }) {
   const { projectId, channels } = state;
   const { go, refresh } = useStartNav(projectId);
+  const t = useT();
   const connected = channels.filter((c) => c.platform === "telegram" && c.external_id);
   const [picked, setChannelId] = useState("");
   // The post's own channel if it's connected, else the first connected one (also right after connecting in the wizard).
@@ -117,10 +119,10 @@ function PublishPanel({ state, post }: { state: SetupState; post: NonNullable<Se
     startTransition(async () => {
       const result = await publishFirstPost(projectId, { itemId: post.id, channelId, when: at });
       if (result.error) return setError(result.error);
-      if (at) toast.success(`Scheduled for ${target?.name ?? "Telegram"}`);
+      if (at) toast.success(t("Scheduled for {channel}", { channel: target?.name ?? "Telegram" }));
       else
-        toast.success(`Published to ${target?.name ?? "Telegram"}`, {
-          action: result.url ? { label: "View", onClick: () => window.open(result.url, "_blank", "noopener,noreferrer") } : undefined,
+        toast.success(t("Published to {channel}", { channel: target?.name ?? "Telegram" }), {
+          action: result.url ? { label: t("View"), onClick: () => window.open(result.url, "_blank", "noopener,noreferrer") } : undefined,
         });
       go("month");
     });
@@ -129,34 +131,33 @@ function PublishPanel({ state, post }: { state: SetupState; post: NonNullable<Se
   return (
     <StepFrame
       step="publish"
-      title="Approved. Ship it?"
+      title={t("Approved. Ship it?")}
       description={
         connected.length > 0
-          ? "Publish to Telegram now, or pick a time and Postbrain sends it for you."
-          : "Connect your Telegram channel and Postbrain can publish this for you. Or finish now and publish later."
+          ? t("Publish to Telegram now, or pick a time and Postbrain sends it for you.")
+          : t("Connect your Telegram channel and Postbrain can publish this for you. Or finish now and publish later.")
       }
       onSkip={() => go("month")}
-      skipLabel="Skip for now"
       actions={
         connected.length > 0 ? (
           scheduling ? (
             <>
               <Button type="button" onClick={() => when && publish(when)} disabled={!when || pending}>
                 <CalendarClockIcon />
-                {pending ? "Scheduling…" : "Schedule"}
+                {pending ? t("Scheduling…") : t("Schedule")}
               </Button>
               <Button type="button" variant="outline" onClick={() => setScheduling(false)} disabled={pending}>
-                Cancel
+                {t("Cancel")}
               </Button>
             </>
           ) : (
             <>
               <Button type="button" onClick={() => publish(null)} disabled={!channelId || pending}>
                 <SendIcon />
-                {pending ? "Publishing…" : "Publish now"}
+                {pending ? t("Publishing…") : t("Publish now")}
               </Button>
               <Button type="button" variant="outline" onClick={() => setScheduling(true)} disabled={pending}>
-                <CalendarClockIcon /> Schedule
+                <CalendarClockIcon /> {t("Schedule")}
               </Button>
             </>
           )
@@ -167,7 +168,7 @@ function PublishPanel({ state, post }: { state: SetupState; post: NonNullable<Se
               setWizard(unconnected ? { kind: "connect", channelId: unconnected.id, handle: unconnected.handle, name: unconnected.name } : { kind: "create" })
             }
           >
-            <TelegramMark className="size-5" /> Connect Telegram to publish
+            <TelegramMark className="size-5" /> {t("Connect Telegram to publish")}
           </Button>
         ) : undefined
       }
@@ -178,10 +179,10 @@ function PublishPanel({ state, post }: { state: SetupState; post: NonNullable<Se
       {connected.length > 1 ? (
         <div className="flex flex-col gap-1.5 sm:max-w-xs">
           <span className="text-sm font-medium" id="start-publish-channel">
-            Publish to
+            {t("Publish to")}
           </span>
           <SelectField
-            aria-label="Publish to"
+            aria-label={t("Publish to")}
             value={channelId}
             onValueChange={setChannelId}
             options={connected.map((c) => ({ value: c.id, label: c.handle ? `${c.name} · ${c.handle}` : c.name }))}
@@ -190,14 +191,14 @@ function PublishPanel({ state, post }: { state: SetupState; post: NonNullable<Se
         </div>
       ) : target ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">
-          <TelegramMark className="size-5" /> Goes to <span className="font-medium text-foreground">{target.name}</span>
+          <TelegramMark className="size-5" /> {t("Goes to")} <span className="font-medium text-foreground">{target.name}</span>
           {target.handle ? <span>{target.handle}</span> : null}
         </p>
       ) : null}
 
       {scheduling ? (
         <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium">When</span>
+          <span className="text-sm font-medium">{t("When")}</span>
           <div className="max-w-full overflow-x-auto">
             <DateTimePicker onChange={setWhen} />
           </div>
@@ -205,13 +206,13 @@ function PublishPanel({ state, post }: { state: SetupState; post: NonNullable<Se
       ) : null}
 
       {!state.telegram && connected.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Connecting Telegram is unavailable right now. Your post is approved and waits on the Calendar.</p>
+        <p className="text-sm text-muted-foreground">{t("Connecting Telegram is unavailable right now. Your post is approved and waits on the Calendar.")}</p>
       ) : null}
 
       <ErrorLine message={error} />
-      {error && /Fill these first/.test(error) ? (
+      {error && (error.startsWith("Fill these first") || error.startsWith(t("Fill these first: {slots}").split("{slots}")[0])) ? (
         <Link href={`/projects/${projectId}/items/${post.id}`} className="text-sm font-medium underline-offset-4 hover:underline">
-          Open the post to fill them in
+          {t("Open the post to fill them in")}
         </Link>
       ) : null}
 

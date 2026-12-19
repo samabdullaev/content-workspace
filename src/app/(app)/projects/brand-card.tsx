@@ -5,16 +5,17 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PROJECT_TYPE_LABELS, RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
 import { type BrandPulse, dayLabel } from "@/lib/data/brand-pulse";
+import type { T } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
 import { BrandTile, Kbd } from "./brand-bits";
 
 const DAY_MS = 86_400_000;
 
-function daysAgo(iso: string, today: string) {
+function daysAgo(iso: string, today: string, t: T) {
   const days = Math.round((Date.parse(`${today}T00:00:00Z`) - Date.parse(`${iso}T00:00:00Z`)) / DAY_MS);
-  if (days <= 0) return "today";
-  if (days === 1) return "yesterday";
-  return `${days} days ago`;
+  if (days <= 0) return t("today");
+  if (days === 1) return t("yesterday");
+  return t("{count} days ago", { count: days });
 }
 
 function CountChip({ value, label, href, urgent }: { value: number; label: string; href: string; urgent?: boolean }) {
@@ -33,7 +34,7 @@ function CountChip({ value, label, href, urgent }: { value: number; label: strin
   );
 }
 
-export function BrandCard({ pulse, today }: { pulse: BrandPulse; today: string }) {
+export function BrandCard({ pulse, today, t }: { pulse: BrandPulse; today: string; t: T }) {
   const { brand, counts, nextPost, month, weeks } = pulse;
   const base = `/projects/${brand.id}`;
   const digit = brand.index < 9 ? String(brand.index + 1) : null;
@@ -53,45 +54,45 @@ export function BrandCard({ pulse, today }: { pulse: BrandPulse; today: string }
             {brand.name}
           </Link>
           <span className="truncate text-xs text-muted-foreground">
-            {PROJECT_TYPE_LABELS[brand.type]}
-            {brand.role === "reviewer" ? " · Reviewer" : brand.role === "editor" ? " · Editor" : ""}
+            {t(PROJECT_TYPE_LABELS[brand.type])}
+            {brand.role === "reviewer" ? ` · ${t("Reviewer")}` : brand.role === "editor" ? ` · ${t("Editor")}` : ""}
           </span>
         </div>
         {digit ? (
-          <span className="hidden sm:inline-flex" title={`Press ${digit} to open`}>
+          <span className="hidden sm:inline-flex" title={t("Press {key} to open", { key: digit })}>
             <Kbd>{digit}</Kbd>
           </span>
         ) : null}
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
-              <Button variant="ghost" size="icon-sm" className="relative z-10 max-sm:size-10" aria-label={`${brand.name} menu`}>
+              <Button variant="ghost" size="icon-sm" className="relative z-10 max-sm:size-10" aria-label={t("{name} menu", { name: brand.name })}>
                 <EllipsisIcon />
               </Button>
             }
           />
           <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem render={<Link href={`${base}/plan`} />}>Calendar</DropdownMenuItem>
-            <DropdownMenuItem render={<Link href={`${base}/plan`} />}>Plan</DropdownMenuItem>
-            <DropdownMenuItem render={<Link href={`${base}/brain`} />}>Brand brain</DropdownMenuItem>
-            <DropdownMenuItem render={<Link href={`${base}/channels`} />}>Channels</DropdownMenuItem>
-            <DropdownMenuItem render={<Link href={`${base}/settings/general`} />}>Settings</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={`${base}/plan`} />}>{t("Calendar")}</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={`${base}/plan`} />}>{t("Plan")}</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={`${base}/brain`} />}>{t("Brand brain")}</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={`${base}/channels`} />}>{t("Channels")}</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={`${base}/settings/general`} />}>{t("Settings")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
 
       {/* Next post */}
       <div className="flex flex-col gap-1">
-        <span className="text-xs text-muted-foreground">Next post</span>
+        <span className="text-xs text-muted-foreground">{t("Next post")}</span>
         {nextPost ? (
           <Link
             href={`${base}/items/${nextPost.id}`}
             className="relative z-10 flex min-w-0 flex-col gap-1 rounded-lg hover:opacity-80 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           >
             <span className={cn("text-sm", nextPost.date === today ? "font-medium text-brand-ink" : "font-medium")}>
-              {nextPost.date === today ? "Today" : dayLabel(nextPost.date, { weekday: "short", day: "numeric", month: "short" })}
+              {nextPost.date === today ? t("Today") : dayLabel(nextPost.date, { weekday: "short", day: "numeric", month: "short" })}
               {nextPost.time ? ` · ${nextPost.time}` : ""}
-              <span className="font-normal text-muted-foreground"> · {STATUS_STYLES[nextPost.status].label}</span>
+              <span className="font-normal text-muted-foreground"> · {t(STATUS_STYLES[nextPost.status].label)}</span>
             </span>
             <span className="flex min-w-0 items-center gap-2">
               {nextPost.rubric ? (
@@ -104,7 +105,7 @@ export function BrandCard({ pulse, today }: { pulse: BrandPulse; today: string }
           </Link>
         ) : (
           <Link href={`${base}/plan`} className="relative z-10 text-sm text-muted-foreground hover:text-foreground">
-            No post planned. Plan with AI →
+            {t("No post planned. Plan with AI →")}
           </Link>
         )}
       </div>
@@ -112,21 +113,21 @@ export function BrandCard({ pulse, today }: { pulse: BrandPulse; today: string }
       {/* Counts: only non-zero */}
       {counts.due + counts.inReview + counts.ready + counts.scheduled + counts.ideas > 0 ? (
         <div className="flex flex-wrap gap-1.5">
-          <CountChip value={counts.due} label="due" href={`${base}/plan`} urgent />
-          <CountChip value={counts.inReview} label="in review" href={`${base}/plan?status=in_review`} />
-          <CountChip value={counts.ready} label="ready" href={`${base}/plan?status=approved`} />
-          <CountChip value={counts.scheduled} label="scheduled" href={`${base}/plan?status=scheduled`} />
-          <CountChip value={counts.ideas} label={counts.ideas === 1 ? "idea" : "ideas"} href={`${base}/plan?status=idea`} />
+          <CountChip value={counts.due} label={t("due")} href={`${base}/plan`} urgent />
+          <CountChip value={counts.inReview} label={t("in review")} href={`${base}/plan?status=in_review`} />
+          <CountChip value={counts.ready} label={t("ready")} href={`${base}/plan?status=approved`} />
+          <CountChip value={counts.scheduled} label={t("scheduled")} href={`${base}/plan?status=scheduled`} />
+          <CountChip value={counts.ideas} label={t(counts.ideas === 1 ? "idea" : "ideas")} href={`${base}/plan?status=idea`} />
         </div>
       ) : null}
 
       {/* Month coverage */}
       <div className="flex flex-col gap-1.5 max-sm:hidden">
         <span className="flex justify-between text-xs text-muted-foreground">
-          <span>This month</span>
+          <span>{t("This month")}</span>
           <span>
-            {month.hasTarget ? `${month.planned} of ${month.target} planned` : "No monthly target yet"}
-            {month.published ? ` · ${month.published} published` : ""}
+            {month.hasTarget ? t("{planned} of {target} planned", { planned: month.planned, target: month.target }) : t("No monthly target yet")}
+            {month.published ? ` · ${t("{count} published", { count: month.published })}` : ""}
           </span>
         </span>
         <div className="flex h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
@@ -138,7 +139,7 @@ export function BrandCard({ pulse, today }: { pulse: BrandPulse; today: string }
 
       {/* Consistency: last 8 weeks */}
       <div className="flex flex-col gap-1.5">
-        <div className="flex gap-1" role="img" aria-label={`Posted in ${pulse.postedWeeks} of the last 8 weeks`}>
+        <div className="flex gap-1" role="img" aria-label={t("Posted in {count} of the last 8 weeks", { count: pulse.postedWeeks })}>
           {weeks.map((w) => (
             <Tooltip key={w.start}>
               <TooltipTrigger
@@ -153,15 +154,15 @@ export function BrandCard({ pulse, today }: { pulse: BrandPulse; today: string }
               />
               <TooltipContent>
                 {dayLabel(w.start, { day: "numeric", month: "short" })} – {dayLabel(w.end, { day: "numeric", month: "short" })}:{" "}
-                {w.count ? `${w.count} published` : "nothing published"}
+                {w.count ? t("{count} published", { count: w.count }) : t("nothing published")}
               </TooltipContent>
             </Tooltip>
           ))}
         </div>
         <span className="text-xs text-muted-foreground">
           {pulse.lastPublished
-            ? `Posted ${pulse.postedWeeks} of the last 8 weeks · last post ${daysAgo(pulse.lastPublished, today)}`
-            : "Nothing published yet"}
+            ? t("Posted {count} of the last 8 weeks · last post {when}", { count: pulse.postedWeeks, when: daysAgo(pulse.lastPublished, today, t) })
+            : t("Nothing published yet")}
         </span>
       </div>
 
@@ -171,10 +172,8 @@ export function BrandCard({ pulse, today }: { pulse: BrandPulse; today: string }
           href={pulse.setup.next.href}
           className="relative z-10 -mx-1 mt-auto flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-xs hover:border-foreground/25 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none max-sm:min-h-11"
         >
-          <span className="font-medium">
-            Setup {pulse.setup.done} of {pulse.setup.total}
-          </span>
-          <span className="truncate text-muted-foreground">Next: {pulse.setup.next.label} →</span>
+          <span className="font-medium">{t("Setup {done} of {total}", { done: pulse.setup.done, total: pulse.setup.total })}</span>
+          <span className="truncate text-muted-foreground">{t("Next: {step} →", { step: t(pulse.setup.next.label) })}</span>
         </Link>
       ) : null}
     </article>

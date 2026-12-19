@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback } from "react";
 import { AiMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { STEPS, startHref, type StepId } from "./steps";
@@ -15,7 +16,7 @@ export function StepFrame({
   children,
   actions,
   onSkip,
-  skipLabel = "Skip for now",
+  skipLabel,
 }: {
   step: StepId;
   title: string;
@@ -27,13 +28,14 @@ export function StepFrame({
 }) {
   const index = STEPS.findIndex((s) => s.id === step);
   const meta = STEPS[index];
+  const t = useT();
   return (
     <section aria-labelledby={`step-${step}`} className="flex min-w-0 flex-col gap-5 rounded-2xl border bg-card p-4 sm:p-6">
       <div className="flex flex-col gap-1">
         {meta ? (
           <p className="text-xs text-muted-foreground">
-            Step {index + 1} of {STEPS.length}
-            {meta.optional ? " · optional" : ""}
+            {t("Step {step} of {total}", { step: index + 1, total: STEPS.length })}
+            {meta.optional ? ` · ${t("optional")}` : ""}
           </p>
         ) : null}
         <h2 id={`step-${step}`} className="font-heading text-xl font-semibold tracking-tight">
@@ -47,7 +49,7 @@ export function StepFrame({
           {actions}
           {onSkip ? (
             <Button type="button" variant="ghost" className="ml-auto text-muted-foreground" onClick={onSkip}>
-              {skipLabel}
+              {skipLabel ?? t("Skip for now")}
             </Button>
           ) : null}
         </div>

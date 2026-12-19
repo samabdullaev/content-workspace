@@ -3,6 +3,7 @@ import { PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadWorkspace } from "@/lib/data/brand-pulse";
 import { loadMyPlan, loadPlanTable, loadUsageThisMonth } from "@/lib/data/credits";
+import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { APP_URL } from "@/lib/telegram-bot";
 import { ConnectPanel, KeysView } from "./agents/agents-view";
@@ -60,13 +61,13 @@ async function PlanAndCredits() {
   const { userId } = await loadWorkspace();
   const supabase = await createClient();
   const plan = await loadMyPlan(supabase);
-  const [usage, table] = await Promise.all([loadUsageThisMonth(supabase, userId, plan.resets_at), loadPlanTable()]);
+  const [usage, table, t] = await Promise.all([loadUsageThisMonth(supabase, userId, plan.resets_at), loadPlanTable(), getT()]);
   return (
     <>
-      <CurrentPlan plan={plan} />
-      <UsageThisMonth usage={usage} />
-      <PlanTable current={plan.plan} plans={table.plans} />
-      <CreditWeights weights={table.weights} />
+      <CurrentPlan plan={plan} t={t} />
+      <UsageThisMonth usage={usage} t={t} />
+      <PlanTable current={plan.plan} plans={table.plans} t={t} />
+      <CreditWeights weights={table.weights} t={t} />
     </>
   );
 }

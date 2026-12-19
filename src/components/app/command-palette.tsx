@@ -54,6 +54,7 @@ import {
 import { NEW_POST_EVENT } from "@/components/app/new-post-dialog";
 import { accountHref, type AccountSection } from "@/components/app/settings-nav";
 import { STATUS_STYLES } from "@/lib/constants";
+import { useT } from "@/components/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 
 type Brand = { id: string; name: string };
@@ -125,6 +126,7 @@ export function CommandPalette({
 }) {
   const router = useRouter();
   const pathname = usePathname();
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [mode, setMode] = useState<"root" | "new">("root");
   const [query, setQuery] = useState("");
@@ -205,20 +207,20 @@ export function CommandPalette({
   // Live post search, debounced.
   useEffect(() => {
     if (!open || mode !== "root") return;
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       searchPosts(projectId, query).then(setResults, () => setResults([]));
     }, 150);
-    return () => clearTimeout(t);
+    return () => clearTimeout(timer);
   }, [open, mode, query, projectId]);
 
   const createPost = () =>
     startTransition(async () => {
       const res = await quickCreatePost(projectId, query);
       if (res.error || !res.id) {
-        toast.error(res.error ?? "Couldn't add the post.");
+        toast.error(res.error ?? t("Couldn't add the post."));
         return;
       }
-      toast.success("Post added to your ideas");
+      toast.success(t("Post added to your ideas"));
       go(`${base}/items/${res.id}`);
     });
 
@@ -228,11 +230,11 @@ export function CommandPalette({
         <button
           type="button"
           onClick={() => openPalette()}
-          aria-label="Search or jump to (⌘K)"
+          aria-label={t("Search or jump to (⌘K)")}
           className="flex h-9 w-full cursor-pointer items-center gap-2 rounded-lg border bg-white/60 px-2.5 text-sm text-muted-foreground transition-colors hover:bg-white hover:text-foreground group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
         >
           <SearchIcon className="hidden size-4 group-data-[collapsible=icon]:block" />
-          <span className="flex-1 text-left group-data-[collapsible=icon]:hidden">Search or jump to…</span>
+          <span className="flex-1 text-left group-data-[collapsible=icon]:hidden">{t("Search or jump to…")}</span>
           <kbd className="rounded border bg-card px-1.5 font-sans text-[11px] group-data-[collapsible=icon]:hidden">
             ⌘K
           </kbd>
@@ -242,15 +244,15 @@ export function CommandPalette({
       <CommandDialog
         open={open}
         onOpenChange={setOpen}
-        title="Search and commands"
-        description="Search posts, jump to a page or run a command"
+        title={t("Search and commands")}
+        description={t("Search posts, jump to a page or run a command")}
       >
         <Command shouldFilter={mode === "root"} className="rounded-none">
           {mode === "new" ? (
             <div className="p-1">
               <CommandInput
                 autoFocus
-                placeholder="New post title, then Enter…"
+                placeholder={t("New post title, then Enter…")}
                 value={query}
                 onValueChange={setQuery}
                 onKeyDown={(e) => {
@@ -261,29 +263,29 @@ export function CommandPalette({
               />
               <p className="px-3 py-3 text-xs text-muted-foreground">
                 {pending
-                  ? "Adding…"
-                  : "It goes into your ideas and opens in the editor. Backspace on empty goes back."}
+                  ? t("Adding…")
+                  : t("It goes into your ideas and opens in the editor. Backspace on empty goes back.")}
               </p>
             </div>
           ) : (
             <>
               <CommandInput
-                placeholder="Search posts or type a command…"
+                placeholder={t("Search posts or type a command…")}
                 value={query}
                 onValueChange={setQuery}
               />
               <CommandList className="max-h-[420px]">
-                <CommandEmpty>Nothing found.</CommandEmpty>
-                <CommandGroup heading="Actions">
+                <CommandEmpty>{t("Nothing found.")}</CommandEmpty>
+                <CommandGroup heading={t("Actions")}>
                   <CommandItem
                     onSelect={() => {
                       setMode("new");
                     }}
                   >
-                    <PlusIcon /> New post <CommandShortcut>C</CommandShortcut>
+                    <PlusIcon /> {t("New post")} <CommandShortcut>C</CommandShortcut>
                   </CommandItem>
                   <CommandItem onSelect={() => go(`${base}/plan`)}>
-                    <SparklesIcon /> Plan the month with AI
+                    <SparklesIcon /> {t("Plan the month with AI")}
                   </CommandItem>
                   <CommandItem
                     onSelect={() => {
@@ -291,14 +293,14 @@ export function CommandPalette({
                       setHelpOpen(true);
                     }}
                   >
-                    <KeyboardIcon /> Keyboard shortcuts{" "}
+                    <KeyboardIcon /> {t("Keyboard shortcuts")}{" "}
                     <CommandShortcut>?</CommandShortcut>
                   </CommandItem>
                 </CommandGroup>
                 {results.length > 0 ? (
                   <>
                     <CommandSeparator />
-                    <CommandGroup heading={query ? "Posts" : "Recent posts"}>
+                    <CommandGroup heading={query ? t("Posts") : t("Recent posts")}>
                       {results.map((item) => {
                         const status =
                           STATUS_STYLES[
@@ -316,7 +318,7 @@ export function CommandPalette({
                                 status?.className,
                               )}
                             >
-                              {status?.label ?? item.status}
+                              {status ? t(status.label) : item.status}
                             </span>
                             <span className="truncate">{item.title}</span>
                             {item.planned_for ? (
@@ -337,44 +339,44 @@ export function CommandPalette({
                   </>
                 ) : null}
                 <CommandSeparator />
-                <CommandGroup heading="Go to">
+                <CommandGroup heading={t("Go to")}>
                   {PAGES.map((p) => (
                     <CommandItem
                       key={p.path}
-                      value={`${p.section ?? ""} ${p.label}`}
-                      keywords={p.keywords}
+                      value={`${p.section ? t(p.section) : ""} ${t(p.label)}`}
+                      keywords={[...(p.keywords ?? []), p.label]}
                       onSelect={() => go(`${base}/${p.path}`)}
                     >
                       <p.icon />
                       {p.section ? (
-                        <span className="text-muted-foreground">{p.section} ·</span>
+                        <span className="text-muted-foreground">{t(p.section)} ·</span>
                       ) : null}
-                      {p.label}
+                      {t(p.label)}
                       {p.keys[0] ? (
                         <CommandShortcut>G {p.keys[0]}</CommandShortcut>
                       ) : null}
                     </CommandItem>
                   ))}
                   <CommandItem onSelect={() => go("/projects")}>
-                    <HouseIcon /> All brands
+                    <HouseIcon /> {t("All brands")}
                   </CommandItem>
                   {ACCOUNT_PAGES.map((p) => (
                     <CommandItem
                       key={p.path}
-                      value={`Settings ${p.label}`}
-                      keywords={p.keywords}
+                      value={`${t("Settings")} ${t(p.label)}`}
+                      keywords={[...p.keywords, p.label]}
                       onSelect={() => go(accountHref(p.path, projectId))}
                     >
                       <p.icon />
-                      <span className="text-muted-foreground">Settings ·</span>
-                      {p.label}
+                      <span className="text-muted-foreground">{t("Settings")} ·</span>
+                      {t(p.label)}
                     </CommandItem>
                   ))}
                 </CommandGroup>
                 {brands.length > 1 ? (
                   <>
                     <CommandSeparator />
-                    <CommandGroup heading="Switch brand">
+                    <CommandGroup heading={t("Switch brand")}>
                       {brands.map((b, i) => (
                         <CommandItem
                           key={b.id}
@@ -404,9 +406,9 @@ export function CommandPalette({
       <Dialog open={helpOpen} onOpenChange={setHelpOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Keyboard shortcuts</DialogTitle>
+            <DialogTitle>{t("Keyboard shortcuts")}</DialogTitle>
             <DialogDescription>
-              Shortcuts work when you aren&apos;t typing in a field.
+              {t("Shortcuts work when you aren't typing in a field.")}
             </DialogDescription>
           </DialogHeader>
           <ul className="flex flex-col divide-y text-sm">
@@ -415,9 +417,9 @@ export function CommandPalette({
                 key={s.keys}
                 className="flex items-center justify-between gap-4 py-2"
               >
-                <span className="text-muted-foreground">{s.label}</span>
+                <span className="text-muted-foreground">{t(s.label)}</span>
                 <kbd className="shrink-0 rounded border bg-muted px-1.5 font-sans text-xs">
-                  {s.keys}
+                  {t(s.keys)}
                 </kbd>
               </li>
             ))}

@@ -12,6 +12,7 @@ import { youtubeFieldsSchema, type YoutubeFields } from "@/lib/platform-specs";
 import type { Signature } from "@/lib/signatures";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
+import { getT } from "@/lib/i18n/server";
 
 // The write-once composer (sidebar New post, ⌘K "C"): its choices, saving one post with a version per
 // channel (parent + children, the same model as the editor's Adapt), and "Adapt with AI" before saving.
@@ -57,7 +58,7 @@ async function requireEditor(projectId: string) {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims.sub;
-  if (!userId) return { error: "Your session expired. Sign in again." } as const;
+  if (!userId) return { error: (await getT())("Your session expired. Sign in again.") } as const;
   const { data: membership, error } = await supabase
     .from("project_members")
     .select("role")
@@ -65,7 +66,7 @@ async function requireEditor(projectId: string) {
     .eq("user_id", userId)
     .maybeSingle();
   if (error) return { error: error.message } as const;
-  if (!membership || membership.role === "reviewer") return { error: "Only owners and editors can add posts." } as const;
+  if (!membership || membership.role === "reviewer") return { error: (await getT())("Only owners and editors can add posts.") } as const;
   return { supabase, userId } as const;
 }
 
@@ -101,9 +102,10 @@ export type ComposeInput = z.input<typeof composeSchema>;
  * With text it starts as a draft; without, as an idea. Repeat plans idea copies (with their channels) after it.
  */
 export async function composePost(projectId: string, input: ComposeInput): Promise<Result & { id?: string; count?: number; versions?: number }> {
-  if (!uuid.safeParse(projectId).success) return { error: "Brand not found." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success) return { error: t("Brand not found.") };
   const parsed = composeSchema.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "") };
   const auth = await requireEditor(projectId);
   if ("error" in auth) return { error: auth.error };
   const { supabase, userId } = auth;
@@ -114,7 +116,7 @@ export async function composePost(projectId: string, input: ComposeInput): Promi
     ? await supabase.from("channels").select("id, platform, language").eq("project_id", projectId).in("id", channelIds)
     : { data: [], error: null };
   if (channelError) return { error: channelError.message };
-  if (channels.length !== channelIds.length) return { error: "A channel you picked no longer exists. Reopen New post." };
+  if (channels.length !== channelIds.length) return { error: t("A channel you picked no longer exists. Reopen New post.") };
   const channelOf = (id: string | null) => channels.find((c) => c.id === id);
 
   const row = (v: z.output<typeof versionSchema>) => {
@@ -139,7 +141,7 @@ export async function composePost(projectId: string, input: ComposeInput): Promi
 
   const [first, ...rest] = versions;
   const { data: parent, error } = await supabase.from("content_items").insert(row(first)).select("id").single();
-  if (error) return { error: error.code === "42501" ? "Only owners and editors can add posts." : error.message };
+  if (error) return { error: error.code === "42501" ? t("Only owners and editors can add posts.") : error.message };
 
   const undo = () => supabase.from("content_items").delete().eq("project_id", projectId).or(`id.eq.${parent.id},parent_id.eq.${parent.id}`);
   if (rest.length > 0) {
@@ -172,7 +174,7 @@ export async function composePost(projectId: string, input: ComposeInput): Promi
     });
     if (result.error) {
       await undo();
-      return { error: result.error };
+      return { error: t(result.error) };
     }
     count = result.count ?? 1;
   }
@@ -198,11 +200,12 @@ export type ComposerVersion = { channel_id: string; body: string; youtube: Youtu
 
 /** One AI action: writes a version of the text for each target channel (same prompt as the editor's Adapt). Saves nothing. */
 export async function adaptComposerText(projectId: string, input: ComposerAdaptInput): Promise<Result & { versions?: ComposerVersion[] }> {
-  if (!uuid.safeParse(projectId).success) return { error: "Brand not found." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success) return { error: t("Brand not found.") };
   const parsed = adaptSchemaInput.safeParse({ ...input, targets: [...new Set(input.targets)] });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "") };
   const body = parsed.data.body.trim();
-  if (!body) return { error: "Write the post text first." };
+  if (!body) return { error: t("Write the post text first.") };
   const auth = await requireEditor(projectId);
   if ("error" in auth) return { error: auth.error };
   const { supabase, userId } = auth;
@@ -214,10 +217,10 @@ export async function adaptComposerText(projectId: string, input: ComposerAdaptI
       .eq("project_id", projectId)
       .in("id", parsed.data.targets.filter((id) => id !== parsed.data.channel_id));
     if (error) return { error: error.message };
-    if (targets.length === 0) return { error: "Pick another channel to adapt to." };
+    if (targets.length === 0) return { error: t("Pick another channel to adapt to.") };
 
     const context = await loadBrandContext(projectId);
-    if (!context.onboarded) return { error: "Set up the brand brain first." };
+    if (!context.onboarded) return { error: t("Set up the brand brain first.") };
 
     const result = await generate({
       action: "adapt",
@@ -250,7 +253,7 @@ export async function adaptComposerText(projectId: string, input: ComposerAdaptI
         },
       ];
     });
-    if (versions.length === 0) return { error: "The AI returned no versions. Try again." };
+    if (versions.length === 0) return { error: t("The AI returned no versions. Try again.") };
     return { versions };
   } catch (error) {
     if (error instanceof AiError) return { error: error.message };

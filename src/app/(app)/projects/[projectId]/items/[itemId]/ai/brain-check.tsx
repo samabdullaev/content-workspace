@@ -2,6 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { AiMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { checkWithBrain, type BrainFinding } from "./ai-actions";
 import { replaceAt } from "./text-utils";
@@ -34,6 +35,7 @@ export function BrainCheck({
   onLocate?: (index: number, length: number) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [findings, setFindings] = useState<BrainFinding[] | null>(null);
   const [checked, setChecked] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export function BrainCheck({
 
   function apply(finding: BrainFinding) {
     const next = replaceAt(body, finding.index, finding.quote, finding.suggestion);
-    if (next === null) return setError("That text isn't in the post any more.");
+    if (next === null) return setError(t("That text isn't in the post any more."));
     const start = body.slice(finding.index, finding.index + finding.quote.length) === finding.quote ? finding.index : body.indexOf(finding.quote);
     onApply(next, { start, end: start + finding.suggestion.length }, { from: finding.quote, to: finding.suggestion });
     setFindings((list) => list?.filter((f) => f !== finding) ?? null);
@@ -61,16 +63,16 @@ export function BrainCheck({
   const stale = checked !== null && checked !== body;
 
   return (
-    <section aria-label="Check with brain" className="flex flex-col gap-2">
+    <section aria-label={t("Check with brain")} className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        <h3 className="flex-1 text-sm font-semibold">Check with brain</h3>
+        <h3 className="flex-1 text-sm font-semibold">{t("Check with brain")}</h3>
         <Button type="button" size="sm" variant="outline" disabled={disabled || loading || !body.trim()} onClick={check}>
           <AiMark className="size-4" />
-          {loading ? "Checking…" : findings ? "Check again" : "Check"}
+          {loading ? t("Checking…") : findings ? t("Check again") : t("Check")}
         </Button>
       </div>
       {!findings && !error ? (
-        <p className="text-xs text-muted-foreground">A second read against your rules, glossary, platform and notes. Uses AI credits from your plan.</p>
+        <p className="text-xs text-muted-foreground">{t("A second read against your rules, glossary, platform and notes. Uses AI credits from your plan.")}</p>
       ) : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">
@@ -79,17 +81,17 @@ export function BrainCheck({
       ) : null}
       {findings && findings.length === 0 && !loading ? (
         <p className="text-sm text-[#18794e]" role="status">
-          ✓ Nothing breaks your rules.
+          {t("✓ Nothing breaks your rules.")}
         </p>
       ) : null}
       {findings && findings.length > 0 ? (
         <ul className="flex flex-col gap-2" aria-busy={loading}>
-          {stale ? <li className="text-xs text-muted-foreground">The text changed since this check.</li> : null}
+          {stale ? <li className="text-xs text-muted-foreground">{t("The text changed since this check.")}</li> : null}
           {findings.map((f, i) => {
             const present = body.includes(f.quote);
             return (
               <li key={`${f.index}-${i}`} className="flex flex-col gap-1.5 rounded-xl border bg-card p-3">
-                <span className="w-fit rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{SOURCE_LABELS[f.source]}</span>
+                <span className="w-fit rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{t(SOURCE_LABELS[f.source])}</span>
                 <p className="text-sm">
                   <del className="rounded bg-[#ffe9ee] px-1 text-[#a8264b]">{f.quote}</del>
                   {f.suggestion ? (
@@ -100,13 +102,13 @@ export function BrainCheck({
                       <ins className="rounded bg-[#e5f6ec] px-1 text-[#18794e] no-underline">{f.suggestion}</ins>
                     </>
                   ) : (
-                    <span className="px-1 text-xs text-muted-foreground italic">cut</span>
+                    <span className="px-1 text-xs text-muted-foreground italic">{t("cut")}</span>
                   )}
                 </p>
                 <p className="text-xs text-muted-foreground">{f.rule}</p>
                 <div className="flex gap-2">
                   <Button type="button" size="xs" disabled={!present} onClick={() => apply(f)}>
-                    {f.suggestion ? "Apply" : "Cut"}
+                    {f.suggestion ? t("Apply") : t("Cut")}
                   </Button>
                   {onLocate ? (
                     <Button
@@ -119,11 +121,11 @@ export function BrainCheck({
                         onLocate(at, f.quote.length);
                       }}
                     >
-                      Show
+                      {t("Show")}
                     </Button>
                   ) : null}
                   <Button type="button" size="xs" variant="ghost" onClick={() => setFindings((list) => list?.filter((x) => x !== f) ?? null)}>
-                    Dismiss
+                    {t("Dismiss")}
                   </Button>
                 </div>
               </li>

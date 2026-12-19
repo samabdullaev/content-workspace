@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useT } from "@/components/i18n/i18n-provider";
 
 export type SaveFields = { title?: string; raw_input?: string; body?: string };
 export type SaveState = { kind: "idle" | "dirty" | "saving" | "saved" | "error"; at?: string; error?: string };
@@ -13,6 +14,7 @@ const DELAY_MS = 800;
  * `flush()` saves now and resolves true when everything on screen is stored.
  */
 export function useAutosave(save: (fields: SaveFields) => Promise<{ error?: string }>) {
+  const t = useT();
   const pending = useRef<SaveFields>({});
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const chain = useRef<Promise<boolean>>(Promise.resolve(true));
@@ -30,7 +32,7 @@ export function useAutosave(save: (fields: SaveFields) => Promise<{ error?: stri
         error = (await save(fields)).error;
       } catch (err) {
         console.error("autosave failed:", err);
-        error = "Couldn't reach the server.";
+        error = t("Couldn't reach the server.");
       }
       if (error) {
         // Keep the unsaved fields (newer typing wins) so Retry sends them again.
@@ -42,7 +44,7 @@ export function useAutosave(save: (fields: SaveFields) => Promise<{ error?: stri
       return true;
     });
     return chain.current;
-  }, [save]);
+  }, [save, t]);
 
   const queue = useCallback(
     (fields: SaveFields) => {

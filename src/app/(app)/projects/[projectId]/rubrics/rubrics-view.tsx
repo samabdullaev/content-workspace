@@ -14,7 +14,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
+import { useT } from "@/components/i18n/i18n-provider";
 import { FORMAT_LABELS, GOAL_LABELS, PLATFORMS, RUBRIC_COLOR_STYLES } from "@/lib/constants";
+import type { T } from "@/lib/i18n/translate";
 import type { Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
 import { Field, FormError, FormSheet, SheetActions, SheetBody } from "../_setup/form-sheet";
@@ -45,16 +47,17 @@ export type RubricHealth = { planned: number; published: number };
 
 type SheetState = { mode: "closed" } | { mode: "new" } | { mode: "edit"; rubric: Rubric };
 
-function channelLabel(channels: Channel[], channelId: string | null) {
+function channelLabel(channels: Channel[], channelId: string | null, t: T) {
   const channel = channels.find((c) => c.id === channelId);
-  return channel ? `${PLATFORMS[channel.platform].label} · ${channel.name}` : "Any channel";
+  return channel ? `${PLATFORMS[channel.platform].label} · ${channel.name}` : t("Any channel");
 }
 
 function Meta({ rubric, channels }: { rubric: Pick<Rubric, "goal" | "format" | "channel_id">; channels: Channel[] }) {
+  const t = useT();
   const rows = [
-    ["Goal", GOAL_LABELS[rubric.goal]],
-    ["Format", FORMAT_LABELS[rubric.format]],
-    ["Channel", channelLabel(channels, rubric.channel_id)],
+    [t("Goal"), t(GOAL_LABELS[rubric.goal])],
+    [t("Format"), t(FORMAT_LABELS[rubric.format])],
+    [t("Channel"), channelLabel(channels, rubric.channel_id, t)],
   ];
   return (
     <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs">
@@ -71,6 +74,7 @@ function Meta({ rubric, channels }: { rubric: Pick<Rubric, "goal" | "format" | "
 }
 
 function Description({ text }: { text: string }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const long = text.length > 110;
   return (
@@ -78,7 +82,7 @@ function Description({ text }: { text: string }) {
       <p className={cn(!open && "line-clamp-2")}>{text}</p>
       {long ? (
         <button type="button" className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground" onClick={() => setOpen((v) => !v)}>
-          {open ? "less" : "more"}
+          {open ? t("less") : t("more")}
         </button>
       ) : null}
     </div>
@@ -97,6 +101,7 @@ function Health({
   health: RubricHealth;
   pastMidMonth: boolean;
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const gap = Math.max(0, rubric.per_month - health.planned);
   const behind = gap > 0 && pastMidMonth && rubric.active;
@@ -104,11 +109,11 @@ function Health({
   const dots = Array.from({ length: shown }, (_, i) =>
     i < health.published ? "published" : i < health.planned ? "planned" : "unplanned",
   );
-  if (rubric.per_month === 0) return <p className="text-xs text-muted-foreground">No posts per month set.</p>;
+  if (rubric.per_month === 0) return <p className="text-xs text-muted-foreground">{t("No posts per month set.")}</p>;
   return (
     <div className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg px-2.5 py-2", behind ? "bg-brand-soft/60" : "bg-panel")}>
       <span className={cn("text-xs font-medium", behind && "text-brand-ink")}>
-        {health.planned} of {rubric.per_month} this month
+        {t("{planned} of {total} this month", { planned: health.planned, total: rubric.per_month })}
       </span>
       <span className="flex flex-wrap gap-1" aria-hidden="true">
         {dots.map((kind, i) => (
@@ -129,19 +134,19 @@ function Health({
           variant="outline"
           className={cn("ml-auto", behind && "border-brand/40 text-brand-ink")}
           disabled={pending}
-          title={`Create ${gap} idea${gap === 1 ? "" : "s"} for ${rubric.name} in the rest of this month`}
+          title={t(gap === 1 ? "Create {count} idea for {name} in the rest of this month" : "Create {count} ideas for {name} in the rest of this month", { count: gap, name: rubric.name })}
           onClick={() =>
             startTransition(async () => {
               const r = await fillRubric(projectId, rubric.id);
               if (r.error) toast.error(r.error);
-              else if (r.count) toast.success(`Added ${r.count} idea${r.count === 1 ? "" : "s"} to the plan`, { description: rubric.name });
+              else if (r.count) toast.success(t(r.count === 1 ? "Added {count} idea to the plan" : "Added {count} ideas to the plan", { count: r.count }), { description: rubric.name });
             })
           }
         >
-          <PlusIcon /> {pending ? "Filling…" : `Fill ${gap}`}
+          <PlusIcon /> {pending ? t("Filling…") : t("Fill {count}", { count: gap })}
         </Button>
       ) : (
-        <span className="ml-auto text-xs text-muted-foreground">On track</span>
+        <span className="ml-auto text-xs text-muted-foreground">{t("On track")}</span>
       )}
     </div>
   );
@@ -162,6 +167,7 @@ function RubricCard({
   pastMidMonth: boolean;
   onEdit: () => void;
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [active, setActive] = useOptimistic(rubric.active);
   const style = RUBRIC_COLOR_STYLES[rubric.color];
@@ -170,19 +176,21 @@ function RubricCard({
     startTransition(async () => {
       const r = await deleteRubric(projectId, rubric.id);
       if (r.error || !r.snapshot) {
-        toast.error(r.error ?? "Couldn't delete the pillar.");
+        toast.error(r.error ?? t("Couldn't delete the pillar."));
         return;
       }
       const snapshot = r.snapshot;
-      toast(`Deleted ${rubric.name}`, {
-        description: snapshot.itemIds.length ? `${snapshot.itemIds.length} posts are kept without a pillar.` : undefined,
+      toast(t("Deleted {name}", { name: rubric.name }), {
+        description: snapshot.itemIds.length
+          ? t(snapshot.itemIds.length === 1 ? "{count} post is kept without a pillar." : "{count} posts are kept without a pillar.", { count: snapshot.itemIds.length })
+          : undefined,
         duration: 8000,
         action: {
-          label: "Undo",
+          label: t("Undo"),
           onClick: async () => {
             const res = await restoreRubric(projectId, snapshot);
             if (res.error) toast.error(res.error);
-            else toast.success(`${rubric.name} is back`);
+            else toast.success(t("{name} is back", { name: rubric.name }));
           },
         },
       });
@@ -199,8 +207,8 @@ function RubricCard({
       <div className="flex flex-1 flex-col gap-3 p-4">
         <div className="flex flex-wrap items-center gap-2">
           <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", style.className)}>{rubric.name}</span>
-          {!active ? <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">Paused</span> : null}
-          <span className="ml-auto font-mono text-xs text-muted-foreground">{rubric.per_month}/mo</span>
+          {!active ? <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">{t("Paused")}</span> : null}
+          <span className="ml-auto font-mono text-xs text-muted-foreground">{t("{count}/mo", { count: rubric.per_month })}</span>
         </div>
         {rubric.description ? <Description text={rubric.description} /> : null}
         <Meta rubric={rubric} channels={channels} />
@@ -212,23 +220,26 @@ function RubricCard({
         <label className="flex cursor-pointer items-center gap-2 text-xs text-muted-foreground">
           <Switch
             checked={active}
-            aria-label={`${rubric.name} active`}
+            aria-label={t("{name} active", { name: rubric.name })}
             onCheckedChange={(next) =>
               startTransition(async () => {
                 setActive(next);
                 const r = await setRubricActive(projectId, rubric.id, next);
                 if (r.error) toast.error(r.error);
-                else toast(next ? `${rubric.name} is active` : `${rubric.name} is paused`, { description: next ? undefined : "The month plan skips it until you turn it back on." });
+                else
+                  toast(next ? t("{name} is active", { name: rubric.name }) : t("{name} is paused", { name: rubric.name }), {
+                    description: next ? undefined : t("The month plan skips it until you turn it back on."),
+                  });
               })
             }
           />
-          Active
+          {t("Active")}
         </label>
         <Button variant="ghost" size="sm" className="ml-auto text-muted-foreground" onClick={onEdit}>
-          <PencilIcon /> Edit
+          <PencilIcon /> {t("Edit")}
         </Button>
         <DropdownMenu>
-          <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" className="text-muted-foreground" aria-label={`More for ${rubric.name}`} />}>
+          <DropdownMenuTrigger render={<Button size="icon-sm" variant="ghost" className="text-muted-foreground" aria-label={t("More for {name}", { name: rubric.name })} />}>
             <MoreHorizontalIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-40">
@@ -240,11 +251,11 @@ function RubricCard({
                 })
               }
             >
-              Duplicate
+              {t("Duplicate")}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant="destructive" onClick={remove}>
-              Delete
+              {t("Delete")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
@@ -254,8 +265,9 @@ function RubricCard({
 }
 
 function ColourPicker({ defaultValue }: { defaultValue: Rubric["color"] }) {
+  const t = useT();
   return (
-    <RadioGroup name="color" defaultValue={defaultValue} aria-label="Colour" className="flex flex-wrap gap-2">
+    <RadioGroup name="color" defaultValue={defaultValue} aria-label={t("Colour")} className="flex flex-wrap gap-2">
       {Object.entries(RUBRIC_COLOR_STYLES).map(([value, style]) => (
         <Radio.Root
           key={value}
@@ -266,7 +278,7 @@ function ColourPicker({ defaultValue }: { defaultValue: Rubric["color"] }) {
           )}
         >
           <span className="size-5 rounded-full border" style={{ background: style.swatch }} aria-hidden="true" />
-          {style.label}
+          {t(style.label)}
         </Radio.Root>
       ))}
     </RadioGroup>
@@ -284,55 +296,56 @@ function RubricForm({
   rubric?: Rubric;
   onDone: () => void;
 }) {
+  const t = useT();
   const action = rubric ? updateRubric.bind(null, projectId, rubric.id) : createRubric.bind(null, projectId);
   const [state, formAction, pending] = useActionState<ActionState, FormData>(action, {});
   const [perMonth, setPerMonth] = useState(rubric?.per_month ?? 4);
   useEffect(() => {
     if (state.ok) {
-      toast.success(rubric ? "Pillar saved" : "Pillar added");
+      toast.success(rubric ? t("Pillar saved") : t("Pillar added"));
       onDone();
     }
-  }, [state, rubric, onDone]);
+  }, [state, rubric, onDone, t]);
 
   return (
     <form action={formAction} className="flex min-h-0 flex-1 flex-col">
       <SheetBody>
-        <Field label="Name" htmlFor="r-name">
-          <Input id="r-name" name="name" defaultValue={rubric?.name} placeholder="e.g. Meetup recap" maxLength={80} required autoFocus />
+        <Field label={t("Name")} htmlFor="r-name">
+          <Input id="r-name" name="name" defaultValue={rubric?.name} placeholder={t("e.g. Meetup recap")} maxLength={80} required autoFocus />
         </Field>
-        <Field label="Goal" htmlFor="r-goal">
+        <Field label={t("Goal")} htmlFor="r-goal">
           <SelectField
             id="r-goal"
             name="goal"
             defaultValue={rubric?.goal ?? "trust"}
-            options={Object.entries(GOAL_LABELS).map(([value, label]) => ({ value, label, description: GOAL_HINTS[value as Rubric["goal"]] }))}
+            options={Object.entries(GOAL_LABELS).map(([value, label]) => ({ value, label: t(label), description: t(GOAL_HINTS[value as Rubric["goal"]]) }))}
           />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Format" htmlFor="r-format">
+          <Field label={t("Format")} htmlFor="r-format">
             <SelectField
               id="r-format"
               name="format"
               defaultValue={rubric?.format ?? "post"}
-              options={Object.entries(FORMAT_LABELS).map(([value, label]) => ({ value, label }))}
+              options={Object.entries(FORMAT_LABELS).map(([value, label]) => ({ value, label: t(label) }))}
             />
           </Field>
-          <Field label="Channel" htmlFor="r-channel">
+          <Field label={t("Channel")} htmlFor="r-channel">
             <SelectField
               id="r-channel"
               name="channel_id"
               defaultValue={rubric?.channel_id ?? ""}
-              placeholder="Any channel"
+              placeholder={t("Any channel")}
               options={[
-                { value: "", label: "Any channel" },
+                { value: "", label: t("Any channel") },
                 ...channels.map((c) => ({ value: c.id, label: c.name, description: PLATFORMS[c.platform].label })),
               ]}
             />
           </Field>
         </div>
-        <Field label="Posts per month" htmlFor="r-per">
+        <Field label={t("Posts per month")} htmlFor="r-per">
           <div className="flex flex-wrap items-center gap-3">
-            <Stepper id="r-per" name="per_month" label="Posts per month" value={perMonth} onChange={setPerMonth} min={0} max={60} />
+            <Stepper id="r-per" name="per_month" label={t("Posts per month")} value={perMonth} onChange={setPerMonth} min={0} max={60} />
             <ToggleGroup
               variant="outline"
               size="sm"
@@ -340,7 +353,7 @@ function RubricForm({
               onValueChange={(v) => {
                 if (v[0]) setPerMonth(Number(v[0]));
               }}
-              aria-label="Presets"
+              aria-label={t("Presets")}
             >
               {PER_MONTH_PRESETS.map((n) => (
                 <ToggleGroupItem key={n} value={String(n)} className="font-mono">
@@ -350,20 +363,20 @@ function RubricForm({
             </ToggleGroup>
           </div>
         </Field>
-        <Field label="What goes in it" htmlFor="r-desc">
-          <Textarea id="r-desc" name="description" defaultValue={rubric?.description ?? ""} rows={3} maxLength={1000} placeholder="What a post in this series contains." />
+        <Field label={t("What goes in it")} htmlFor="r-desc">
+          <Textarea id="r-desc" name="description" defaultValue={rubric?.description ?? ""} rows={3} maxLength={1000} placeholder={t("What a post in this series contains.")} />
         </Field>
-        <Field label="Colour">
+        <Field label={t("Colour")}>
           <ColourPicker defaultValue={rubric?.color ?? "butter"} />
         </Field>
-        <FormError message={state.error} />
+        <FormError message={state.error ? t(state.error) : undefined} />
       </SheetBody>
       <SheetActions>
         <Button type="button" variant="outline" onClick={onDone}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : rubric ? "Save changes" : "Add pillar"}
+          {pending ? t("Saving…") : rubric ? t("Save changes") : t("Add pillar")}
         </Button>
       </SheetActions>
     </form>
@@ -381,17 +394,18 @@ function SuggestionCard({
   channels: Channel[];
   onDone: () => void;
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const style = RUBRIC_COLOR_STYLES[suggestion.color];
   return (
     <div className="flex flex-col gap-3 rounded-2xl border-[1.5px] border-dashed border-brand/40 bg-card p-4">
       <div className="flex flex-wrap items-center gap-2">
         <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", style.className)}>{suggestion.name}</span>
-        <span className="ml-auto font-mono text-xs text-muted-foreground">{suggestion.per_month}/mo</span>
+        <span className="ml-auto font-mono text-xs text-muted-foreground">{t("{count}/mo", { count: suggestion.per_month })}</span>
       </div>
       {suggestion.why ? <p className="text-xs font-medium text-brand-ink">{suggestion.why}</p> : null}
       <p className="text-sm leading-relaxed">{suggestion.description}</p>
-      <p className="text-xs text-muted-foreground">e.g. “{suggestion.example}”</p>
+      <p className="text-xs text-muted-foreground">{t("e.g. “{example}”", { example: suggestion.example })}</p>
       <Meta rubric={suggestion} channels={channels} />
       <div className="mt-auto flex gap-2">
         <Button
@@ -403,16 +417,16 @@ function SuggestionCard({
               const result = await acceptSuggestion(projectId, suggestion);
               if (result.error) toast.error(result.error);
               else {
-                toast.success(`Added ${suggestion.name}`);
+                toast.success(t("Added {name}", { name: suggestion.name }));
                 onDone();
               }
             })
           }
         >
-          {pending ? "Adding…" : "Add"}
+          {pending ? t("Adding…") : t("Add")}
         </Button>
-        <Button size="sm" variant="outline" disabled={pending} onClick={onDone} aria-label={`Skip ${suggestion.name}`}>
-          Skip
+        <Button size="sm" variant="outline" disabled={pending} onClick={onDone} aria-label={t("Skip {name}", { name: suggestion.name })}>
+          {t("Skip")}
         </Button>
       </div>
     </div>
@@ -434,18 +448,21 @@ function SuggestionTray({
   onRemove: (s: RubricSuggestion) => void;
   onClear: () => void;
 }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   return (
     <section className="flex flex-col gap-3 rounded-2xl bg-brand-soft/40 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <AiMark className="size-6" />
         <h2 className="text-sm font-semibold">
-          Postbrain suggests {suggestions.length} pillars
-          {marketBriefDate ? <span className="font-normal text-muted-foreground"> · using your market brief from {marketBriefDate}</span> : null}
+          {t("Postbrain suggests {count} pillars", { count: suggestions.length })}
+          {marketBriefDate ? (
+            <span className="font-normal text-muted-foreground"> · {t("using your market brief from {date}", { date: marketBriefDate })}</span>
+          ) : null}
         </h2>
         <div className="ml-auto flex gap-2">
           <Button size="sm" variant="ghost" onClick={onClear} disabled={pending}>
-            Dismiss all
+            {t("Dismiss all")}
           </Button>
           <Button
             size="sm"
@@ -455,13 +472,13 @@ function SuggestionTray({
                 const r = await acceptAllSuggestions(projectId, suggestions);
                 if (r.error) toast.error(r.error);
                 else {
-                  toast.success(`Added ${suggestions.length} pillars`);
+                  toast.success(t("Added {count} pillars", { count: suggestions.length }));
                   onClear();
                 }
               })
             }
           >
-            {pending ? "Adding…" : "Add all"}
+            {pending ? t("Adding…") : t("Add all")}
           </Button>
         </div>
       </div>
@@ -492,8 +509,9 @@ export function RubricsView({
   /** Date of the latest market brief (suggestions read it through the brand context), or null. */
   marketBriefDate: string | null;
 }) {
+  const t = useT();
   const [suggestions, setSuggestions] = useState<RubricSuggestion[]>([]);
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<{ message: string; needsBrain?: boolean }>();
   const [thinking, startThinking] = useTransition();
   const [sheet, setSheet] = useState<SheetState>({ mode: "closed" });
   const active = rubrics.filter((r) => r.active);
@@ -504,7 +522,7 @@ export function RubricsView({
     startThinking(async () => {
       setError(undefined);
       const result = await suggestRubrics(projectId);
-      if (result.error) setError(result.error);
+      if (result.error) setError({ message: result.error, needsBrain: result.needsBrain });
       else setSuggestions(result.suggestions ?? []);
     });
 
@@ -512,8 +530,8 @@ export function RubricsView({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey || sheet.mode !== "closed") return;
-      const t = e.target as HTMLElement;
-      if (t.closest("input, textarea, [contenteditable], [role=dialog], [role=menu]")) return;
+      const target = e.target as HTMLElement;
+      if (target.closest("input, textarea, [contenteditable], [role=dialog], [role=menu]")) return;
       if (e.key === "n") {
         e.preventDefault();
         setSheet({ mode: "new" });
@@ -529,34 +547,34 @@ export function RubricsView({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="rounded-full border bg-card px-3 py-1.5 text-sm">
-          <b>{rubrics.length} rubrics</b>
+          <b>{t("{count} rubrics", { count: rubrics.length })}</b>
           <span className="text-muted-foreground">
             {" "}
-            · {perMonth} posts/month · {planned} planned in {monthLabel}
+            · {t("{count} posts/month", { count: perMonth })} · {t("{count} planned in {month}", { count: planned, month: monthLabel })}
           </span>
         </p>
         <div className="ml-auto flex gap-2">
-          <Button variant="outline" onClick={suggest} disabled={thinking} aria-label="Suggest pillars">
+          <Button variant="outline" onClick={suggest} disabled={thinking} aria-label={t("Suggest pillars")}>
             <SparklesIcon className="text-brand" />
-            <span className="max-sm:sr-only">{thinking ? "Thinking…" : "Suggest"}</span>
+            <span className="max-sm:sr-only">{thinking ? t("Thinking…") : t("Suggest")}</span>
           </Button>
-          <Button onClick={() => setSheet({ mode: "new" })} aria-label="New pillar">
+          <Button onClick={() => setSheet({ mode: "new" })} aria-label={t("New pillar")}>
             <PlusIcon />
-            <span className="max-sm:sr-only">New pillar</span>
+            <span className="max-sm:sr-only">{t("New pillar")}</span>
           </Button>
         </div>
       </div>
 
       {error ? (
         <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-sm text-destructive">
-          {error}
-          {error.includes("brand brain") ? (
+          {error.message}
+          {error.needsBrain ? (
             <a href={`/projects/${projectId}/brain`} className="font-medium underline underline-offset-2">
-              Open Brand brain
+              {t("Open Brand brain")}
             </a>
           ) : (
             <button type="button" className="cursor-pointer font-medium underline underline-offset-2" onClick={suggest}>
-              Retry
+              {t("Retry")}
             </button>
           )}
         </div>
@@ -565,7 +583,8 @@ export function RubricsView({
       {thinking ? (
         <section className="flex flex-col gap-3 rounded-2xl bg-brand-soft/40 p-4" aria-live="polite">
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <AiMark className="size-6" /> Reading the brand brain{marketBriefDate ? " and market brief" : ""} · checking your pillars…
+            <AiMark className="size-6" />{" "}
+            {marketBriefDate ? t("Reading the brand brain and market brief · checking your pillars…") : t("Reading the brand brain · checking your pillars…")}
           </p>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {[0, 1, 2].map((i) => (
@@ -586,16 +605,16 @@ export function RubricsView({
 
       {rubrics.length === 0 && suggestions.length === 0 && !thinking ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card/60 px-6 py-14 text-center">
-          <h2 className="font-heading text-lg font-semibold">Pillars are the topics your month is built from</h2>
+          <h2 className="font-heading text-lg font-semibold">{t("Pillars are the topics your month is built from")}</h2>
           <p className="max-w-md text-sm text-muted-foreground">
-            A weekly recap, a Friday tool tip, a monthly member spotlight. Let Postbrain suggest a set, or add your own.
+            {t("A weekly recap, a Friday tool tip, a monthly member spotlight. Let Postbrain suggest a set, or add your own.")}
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button onClick={suggest}>
-              <SparklesIcon /> Suggest pillars
+              <SparklesIcon /> {t("Suggest pillars")}
             </Button>
             <Button variant="outline" onClick={() => setSheet({ mode: "new" })}>
-              Add my own
+              {t("Add my own")}
             </Button>
           </div>
         </div>
@@ -620,8 +639,8 @@ export function RubricsView({
         onOpenChange={(open) => {
           if (!open) close();
         }}
-        title={sheet.mode === "edit" ? `Edit ${sheet.rubric.name}` : "New pillar"}
-        description="A recurring series: one goal, one format, a set number of posts a month."
+        title={sheet.mode === "edit" ? t("Edit {name}", { name: sheet.rubric.name }) : t("New pillar")}
+        description={t("A recurring series: one goal, one format, a set number of posts a month.")}
       >
         {sheet.mode !== "closed" ? (
           <RubricForm

@@ -5,6 +5,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { PlatformMark } from "@/components/app/platform-mark";
 import { AiMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { PLATFORMS, STATUS_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -29,6 +30,7 @@ export function VersionsStrip({
   versions: Versions;
   brandChannels: BrandChannel[];
 }) {
+  const t = useT();
   if (!versions.parent && versions.children.length === 0) return null;
   const byId = new Map(brandChannels.map((c) => [c.id, c]));
   const all = [{ ...versions.original, original: true }, ...versions.children.map((c) => ({ ...c, original: false }))];
@@ -37,18 +39,18 @@ export function VersionsStrip({
     <div className="flex flex-col gap-1.5">
       {versions.parent ? (
         <p className="text-sm text-muted-foreground">
-          Version of:{" "}
+          {t("Version of:")}{" "}
           <Link href={itemHref(projectId, versions.parent.id)} className="font-medium text-foreground underline underline-offset-2 hover:text-foreground/80">
             {versions.parent.title}
           </Link>
         </p>
       ) : null}
-      <nav aria-label="Channel versions" className="flex flex-wrap items-center gap-1.5">
+      <nav aria-label={t("Channel versions")} className="flex flex-wrap items-center gap-1.5">
         {all.map((v) => {
           const channel = v.channel_id ? byId.get(v.channel_id) : undefined;
           const current = v.id === currentId;
           const status = STATUS_STYLES[v.status];
-          const name = channel ? channel.name : "No channel";
+          const name = channel ? channel.name : t("No channel");
           return (
             <Link
               key={v.id}
@@ -60,8 +62,8 @@ export function VersionsStrip({
               )}
             >
               <PlatformMark platform={channel?.platform} channelName={channel?.name} size={14} />
-              <span className="truncate">{v.original ? `Original · ${name}` : name}</span>
-              <span aria-label={status.label} title={status.label} className={current ? "opacity-80" : "text-muted-foreground"}>
+              <span className="truncate">{v.original ? `${t("Original")} · ${name}` : name}</span>
+              <span aria-label={t(status.label)} title={t(status.label)} className={current ? "opacity-80" : "text-muted-foreground"}>
                 {status.symbol}
               </span>
             </Link>
@@ -87,6 +89,7 @@ export function AdaptPanel({
   /** Saves pending edits first, so the versions are written from the text on screen. */
   beforeRun: () => Promise<boolean>;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
@@ -105,7 +108,7 @@ export function AdaptPanel({
     setError(undefined);
     try {
       if (!(await beforeRun())) {
-        setError("Your text isn't saved yet. Press Retry next to the save status, then adapt.");
+        setError(t("Your text isn't saved yet. Press Retry next to the save status, then adapt."));
         return;
       }
       const result = await adaptItem(projectId, itemId, selected);
@@ -114,12 +117,12 @@ export function AdaptPanel({
         return;
       }
       const n = result.created ?? 0;
-      toast.success(`${n} version${n === 1 ? "" : "s"} written. Open each one above to edit.`);
+      toast.success(t(n === 1 ? "{count} version written. Open it above to edit." : "{count} versions written. Open each one above to edit.", { count: n }));
       setSelected([]);
       setOpen(false);
     } catch (err) {
       console.error("adapt failed:", err);
-      setError("Something went wrong. Try again.");
+      setError(t("Something went wrong. Try again."));
     } finally {
       setPending(false);
     }
@@ -129,34 +132,34 @@ export function AdaptPanel({
     return (
       <Button variant="outline" className="w-fit" onClick={() => setOpen(true)}>
         <AiMark className="size-4" />
-        Adapt for other channels
+        {t("Adapt for other channels")}
       </Button>
     );
   }
 
   return (
-    <section aria-label="Adapt for other channels" className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
+    <section aria-label={t("Adapt for other channels")} className="flex flex-col gap-3 rounded-2xl border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-sm font-semibold">Adapt for other channels</h3>
+          <h3 className="text-sm font-semibold">{t("Adapt for other channels")}</h3>
           <p className="text-xs text-muted-foreground">
-            Writes a version per channel in its language, following its platform limits and “How to write here”.
+            {t("Writes a version per channel in its language, following its platform limits and “How to write here”.")}
           </p>
         </div>
         <Button size="xs" variant="ghost" onClick={() => setOpen(false)} disabled={pending}>
-          Close
+          {t("Close")}
         </Button>
       </div>
 
       {others.length === 0 ? (
         <p className="text-sm text-muted-foreground">
-          This brand has no other channels yet.{" "}
+          {t("This brand has no other channels yet.")}{" "}
           <Link href={`/projects/${projectId}/channels`} className="font-medium text-foreground underline underline-offset-2">
-            Add LinkedIn or YouTube
+            {t("Add LinkedIn or YouTube")}
           </Link>
         </p>
       ) : (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Channels">
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("Channels")}>
           {others.map((c) => {
             const done = taken.has(c.id);
             const on = selected.includes(c.id);
@@ -176,7 +179,7 @@ export function AdaptPanel({
                 <PlatformMark platform={c.platform} channelName={c.name} size={18} />
                 <span className="min-w-0 truncate">{c.name}</span>
                 <span className="rounded border px-1 font-mono text-[10px] text-muted-foreground">{LANGUAGE_CHIPS[c.language]}</span>
-                {done ? <span className="text-xs">✓ has a version</span> : on ? <span aria-hidden="true">✓</span> : null}
+                {done ? <span className="text-xs">{t("✓ has a version")}</span> : on ? <span aria-hidden="true">✓</span> : null}
               </button>
             );
           })}
@@ -193,20 +196,20 @@ export function AdaptPanel({
         <div className="flex flex-wrap items-center gap-2">
           <Button disabled={selected.length === 0 || pending} onClick={() => void run()}>
             {pending
-              ? `Writing ${selected.length} version${selected.length === 1 ? "" : "s"}…`
+              ? t(selected.length === 1 ? "Writing {count} version…" : "Writing {count} versions…", { count: selected.length })
               : selected.length
-                ? `Write ${selected.length} version${selected.length === 1 ? "" : "s"}`
-                : "Pick channels"}
+                ? t(selected.length === 1 ? "Write {count} version" : "Write {count} versions", { count: selected.length })
+                : t("Pick channels")}
           </Button>
           <span className="text-xs text-muted-foreground">
-            One request for all of them.
+            {t("One request for all of them.")}
             {selected.some((id) => others.find((c) => c.id === id)?.platform === "youtube")
-              ? ` ${PLATFORMS.youtube.label} also gets a title, tags and a thumbnail brief.`
+              ? ` ${t("{platform} also gets a title, tags and a thumbnail brief.", { platform: PLATFORMS.youtube.label })}`
               : ""}
           </span>
         </div>
       ) : others.length > 0 ? (
-        <p className="text-xs text-muted-foreground">Every channel already has a version.</p>
+        <p className="text-xs text-muted-foreground">{t("Every channel already has a version.")}</p>
       ) : null}
     </section>
   );

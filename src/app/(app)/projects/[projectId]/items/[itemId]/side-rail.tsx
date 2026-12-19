@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Checkbox } from "@/components/ui/checkbox";
 import { findSlots, locateAiPhrases, type Slot } from "@/lib/ai/style";
 import { LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
@@ -76,6 +77,7 @@ export function Checks({
   platformFields?: unknown;
   onSelect: (field: Field, slot: Slot) => void;
 }) {
+  const t = useT();
   const platformRows = checkPlatform(platform, body, platformFields);
   const empty = !body.trim();
   const slots = findSlots(body);
@@ -83,25 +85,25 @@ export function Checks({
   const phrases = locateAiPhrases(body);
   return (
     <ul className="flex flex-col divide-y text-sm">
-      {empty ? <Row label="Post" ok={false} value="Empty" /> : null}
+      {empty ? <Row label={t("Post")} ok={false} value={t("Empty")} /> : null}
       {platformRows
         .filter((row) => !(empty && row.id === "length"))
         .map((row) => (
-          <Row key={row.id} label={row.label} status={row.status} value={row.value} hint={row.hint} />
+          <Row key={row.id} label={t(row.label)} status={row.status} value={t(row.value)} hint={row.hint ? t(row.hint) : undefined} />
         ))}
-      <Row label="Slots to fill" ok={slots.length === 0 && !empty} value={empty ? "—" : slots.length ? String(slots.length) : "None"}>
+      <Row label={t("Slots to fill")} ok={slots.length === 0 && !empty} value={empty ? "—" : slots.length ? String(slots.length) : t("None")}>
         {slots.map((slot) => (
           <Chip key={`b${slot.index}`} slot={slot} tone="warn" onClick={() => onSelect("body", slot)} />
         ))}
       </Row>
       {titleSlots.length ? (
-        <Row label="Slots in the title" ok={false} value={String(titleSlots.length)}>
+        <Row label={t("Slots in the title")} ok={false} value={String(titleSlots.length)}>
           {titleSlots.map((slot) => (
             <Chip key={`t${slot.index}`} slot={slot} tone="warn" onClick={() => onSelect("title", slot)} />
           ))}
         </Row>
       ) : null}
-      <Row label="AI-sounding phrases" ok={phrases.length === 0 && !empty} value={empty ? "—" : phrases.length ? String(phrases.length) : "None"}>
+      <Row label={t("AI-sounding phrases")} ok={phrases.length === 0 && !empty} value={empty ? "—" : phrases.length ? String(phrases.length) : t("None")}>
         {phrases.map((slot) => (
           <Chip key={`p${slot.index}`} slot={slot} tone="ai" onClick={() => onSelect("body", slot)} />
         ))}
@@ -118,6 +120,7 @@ const PRODUCTION = [
 
 /** Production checklist: ticks are saved at once and roll back if the save fails. */
 export function Production({ projectId, item }: { projectId: string; item: EditorItem }) {
+  const t = useT();
   const [checks, setChecks] = useState({ check_text: item.check_text, check_media: item.check_media, check_design: item.check_design });
   const [pending, setPending] = useState<string | null>(null);
   const [error, setError] = useState<string>();
@@ -139,7 +142,7 @@ export function Production({ projectId, item }: { projectId: string; item: Edito
       {PRODUCTION.map(([field, label]) => (
         <label key={field} className="flex cursor-pointer items-center gap-2.5 py-1 text-sm">
           <Checkbox checked={checks[field]} disabled={pending === field} onCheckedChange={(v) => toggle(field, v)} />
-          {label}
+          {t(label)}
         </label>
       ))}
       {error ? (
@@ -152,23 +155,24 @@ export function Production({ projectId, item }: { projectId: string; item: Edito
 }
 
 export function Details({ item, channel, postUrl }: { item: EditorItem; channel: Channel; postUrl: string | null }) {
+  const t = useT();
   const rows: [string, React.ReactNode][] = [
-    ["Channel", channel ? `${PLATFORMS[channel.platform].label} · ${channel.handle ?? channel.name}` : "Not set"],
-    ["Language", LANGUAGE_LABELS[item.language]],
-    ["Created", formatBrandDateTime(item.created_at)],
-    ["Last saved", formatBrandDateTime(item.updated_at)],
+    [t("Channel"), channel ? `${PLATFORMS[channel.platform].label} · ${channel.handle ?? channel.name}` : t("Not set")],
+    [t("Language"), LANGUAGE_LABELS[item.language]],
+    [t("Created"), formatBrandDateTime(item.created_at)],
+    [t("Last saved"), formatBrandDateTime(item.updated_at)],
   ];
-  if (item.scheduled_at) rows.push(["Goes out", formatBrandDateTime(item.scheduled_at)]);
+  if (item.scheduled_at) rows.push([t("Goes out"), formatBrandDateTime(item.scheduled_at)]);
   if (item.published_at) {
     rows.push([
-      "Published",
+      t("Published"),
       <>
         {formatBrandDateTime(item.published_at)}
         {postUrl ? (
           <>
             {" · "}
             <a href={postUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">
-              Open
+              {t("Open")}
             </a>
           </>
         ) : null}

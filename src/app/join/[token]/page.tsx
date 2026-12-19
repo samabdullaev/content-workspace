@@ -3,8 +3,11 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
+import { I18nProvider } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getLocale } from "@/lib/i18n/server";
+import { makeT, type T } from "@/lib/i18n/translate";
 import { createClient } from "@/lib/supabase/server";
 import { JoinForm } from "./join-form";
 
@@ -22,15 +25,15 @@ const ROLE_TEXT = {
   reviewer: "Reviewer: approves posts or sends them back",
 } as const;
 
-function Invalid() {
+function Invalid({ t }: { t: T }) {
   return (
     <>
-      <h1 className="font-heading text-2xl font-semibold tracking-tight">This invite doesn&apos;t work</h1>
+      <h1 className="font-heading text-2xl font-semibold tracking-tight">{t("This invite doesn't work")}</h1>
       <p className="text-muted-foreground">
-        It may have expired, been used already, or been revoked. Ask the brand owner for a new link.
+        {t("It may have expired, been used already, or been revoked. Ask the brand owner for a new link.")}
       </p>
       <Button variant="outline" nativeButton={false} render={<Link href="/projects" />}>
-        Go to my brands
+        {t("Go to my brands")}
       </Button>
     </>
   );
@@ -38,7 +41,9 @@ function Invalid() {
 
 async function Invite({ params }: Pick<PageProps<"/join/[token]">, "params">) {
   const { token } = await params;
-  if (!TOKEN.test(token)) return <Invalid />;
+  const locale = await getLocale();
+  const t = makeT(locale);
+  if (!TOKEN.test(token)) return <Invalid t={t} />;
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   // The proxy already sends signed-out visitors to /login; this covers an expired session.
@@ -46,15 +51,15 @@ async function Invite({ params }: Pick<PageProps<"/join/[token]">, "params">) {
 
   const { data, error } = await supabase.rpc("invite_preview", { p_token: token });
   const invite = data?.[0];
-  if (error || !invite) return <Invalid />;
+  if (error || !invite) return <Invalid t={t} />;
 
   if (invite.already_member) {
     return (
       <>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight">You&apos;re already on {invite.project_name}</h1>
-        <p className="text-muted-foreground">Your role stays the same. Invite links never change an existing role.</p>
+        <h1 className="font-heading text-2xl font-semibold tracking-tight">{t("You're already on {name}", { name: invite.project_name })}</h1>
+        <p className="text-muted-foreground">{t("Your role stays the same. Invite links never change an existing role.")}</p>
         <Button nativeButton={false} render={<Link href={`/projects/${invite.project_id}/plan`} />}>
-          Open {invite.project_name}
+          {t("Open {name}", { name: invite.project_name })}
         </Button>
       </>
     );
@@ -62,13 +67,15 @@ async function Invite({ params }: Pick<PageProps<"/join/[token]">, "params">) {
 
   return (
     <>
-      <p className="text-sm text-muted-foreground">You&apos;re invited to</p>
+      <p className="text-sm text-muted-foreground">{t("You're invited to")}</p>
       <h1 className="font-heading text-3xl font-semibold tracking-tight">{invite.project_name}</h1>
       <p className="rounded-xl border bg-card px-4 py-3 text-sm">
-        Role: <span className="font-medium">{ROLE_TEXT[invite.role]}</span>
+        {t("Role:")} <span className="font-medium">{t(ROLE_TEXT[invite.role])}</span>
       </p>
-      <JoinForm token={token} brandName={invite.project_name} />
-      <p className="text-xs text-muted-foreground">The link works once. The owner can change your role or remove you later.</p>
+      <I18nProvider locale={locale}>
+        <JoinForm token={token} brandName={invite.project_name} />
+      </I18nProvider>
+      <p className="text-xs text-muted-foreground">{t("The link works once. The owner can change your role or remove you later.")}</p>
     </>
   );
 }

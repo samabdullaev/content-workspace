@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { EmptyState, PageBody } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getT } from "@/lib/i18n/server";
 import { Journey } from "./journey";
 import { loadSetupState, parseStep, resumeStep, stepDone } from "./state";
 
@@ -11,13 +12,14 @@ async function Start({ params, searchParams }: PageProps<"/projects/[projectId]/
   const state = await loadSetupState(projectId, typeof search.item === "string" ? search.item : null);
 
   if (!state.canEdit) {
+    const t = await getT();
     return (
       <EmptyState
-        title="Setup is for owners and editors"
-        text="You can review and approve posts in this brand, but setting it up is done by its owner or an editor."
+        title={t("Setup is for owners and editors")}
+        text={t("You can review and approve posts in this brand, but setting it up is done by its owner or an editor.")}
         action={
           <Button variant="outline" nativeButton={false} render={<Link href={`/projects/${projectId}/plan`} />}>
-            Open Calendar
+            {t("Open Calendar")}
           </Button>
         }
       />

@@ -3,12 +3,13 @@ import { PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadAutopilotStatus } from "@/lib/autopilot/status";
 import { formatBrandTime } from "@/lib/item-reason";
+import { getT } from "@/lib/i18n/server";
 import { loadSettingsBase } from "../data";
 import { AutopilotSection } from "../settings-view";
 
 async function Autopilot({ params }: Pick<PageProps<"/projects/[projectId]/settings/autopilot">, "params">) {
   const { projectId } = await params;
-  const [{ myRole }, autopilot] = await Promise.all([loadSettingsBase(projectId), loadAutopilotStatus(projectId)]);
+  const [{ myRole }, autopilot, t] = await Promise.all([loadSettingsBase(projectId), loadAutopilotStatus(projectId), getT()]);
   return (
     <AutopilotSection
       projectId={projectId}
@@ -18,7 +19,7 @@ async function Autopilot({ params }: Pick<PageProps<"/projects/[projectId]/setti
         weeklyBudget: autopilot.weeklyBudget,
         everyDays: autopilot.everyDays,
         lastRunAt: autopilot.lastRunAt,
-        lastRunLabel: autopilot.lastRunAt ? `Ran ${formatBrandTime(autopilot.lastRunAt)}.` : null,
+        lastRunLabel: autopilot.lastRunAt ? t("Ran {when}.", { when: formatBrandTime(autopilot.lastRunAt) }) : null,
         nextRunLabel: autopilot.nextRunAt ? formatBrandTime(autopilot.nextRunAt) : null,
         running: autopilot.running,
         onboarded: autopilot.onboarded,

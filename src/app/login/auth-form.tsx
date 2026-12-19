@@ -1,6 +1,7 @@
 "use client";
 
 import { useActionState } from "react";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,22 +12,23 @@ type Mode = "sign-in" | "sign-up";
 export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
   const action = mode === "sign-in" ? signIn : signUp;
   const [state, formAction, pending] = useActionState<AuthState, FormData>(action, {});
+  const t = useT();
 
   return (
     <form action={formAction} className="flex flex-col gap-4">
       {next ? <input type="hidden" name="next" value={next} /> : null}
       {mode === "sign-up" ? (
         <div className="flex flex-col gap-2">
-          <Label htmlFor={`${mode}-name`}>Your name</Label>
+          <Label htmlFor={`${mode}-name`}>{t("Your name")}</Label>
           <Input id={`${mode}-name`} name="fullName" autoComplete="name" required />
         </div>
       ) : null}
       <div className="flex flex-col gap-2">
-        <Label htmlFor={`${mode}-email`}>Email</Label>
+        <Label htmlFor={`${mode}-email`}>{t("Email")}</Label>
         <Input id={`${mode}-email`} name="email" type="email" autoComplete="email" required />
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor={`${mode}-password`}>Password</Label>
+        <Label htmlFor={`${mode}-password`}>{t("Password")}</Label>
         <Input
           id={`${mode}-password`}
           name="password"
@@ -38,7 +40,7 @@ export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
         />
         {mode === "sign-up" ? (
           <p id={`${mode}-password-hint`} className="text-xs text-muted-foreground">
-            At least 8 characters.
+            {t("At least 8 characters.")}
           </p>
         ) : null}
       </div>
@@ -48,7 +50,7 @@ export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
         </p>
       ) : null}
       <Button type="submit" disabled={pending}>
-        {pending ? "Please wait…" : mode === "sign-in" ? "Sign in" : "Create account"}
+        {t(pending ? "Please wait…" : mode === "sign-in" ? "Sign in" : "Create account")}
       </Button>
     </form>
   );

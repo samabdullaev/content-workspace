@@ -6,6 +6,7 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { nextFreeSlot, queueItem } from "@/app/(app)/projects/[projectId]/queue-actions";
 import { Button } from "@/components/ui/button";
+import { useT } from "@/components/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 
 /**
@@ -43,8 +44,9 @@ export function QueueButton({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [nextLabel, setNextLabel] = useState<string>();
+  const t = useT();
   const approved = status === "approved";
-  const text = label ?? (approved ? "Add to queue" : "Plan for next free slot");
+  const text = label ?? (approved ? t("Add to queue") : t("Plan for next free slot"));
 
   useEffect(() => {
     if (!showNext || !channelId) return;
@@ -59,19 +61,23 @@ export function QueueButton({
 
   function queue() {
     if (!channelId) {
-      toast.error("Pick a channel for this post first.");
+      toast.error(t("Pick a channel for this post first."));
       return;
     }
     startTransition(async () => {
       const result = await queueItem(projectId, itemId);
       if (result.error || !result.slot) {
-        const needsTimes = result.error?.includes("posting times");
-        toast.error(result.error ?? "Couldn't queue this post.", {
-          action: needsTimes ? { label: "Set times", onClick: () => router.push(`/projects/${projectId}/channels`) } : undefined,
+        const needsTimes = result.error === t("Set posting times for this channel first (Channels page).");
+        toast.error(result.error ?? t("Couldn't queue this post."), {
+          action: needsTimes ? { label: t("Set times"), onClick: () => router.push(`/projects/${projectId}/channels`) } : undefined,
         });
         return;
       }
-      toast.success(result.mode === "schedule" ? `Scheduled for ${result.slot.label}` : `Planned for ${result.slot.label.split(",")[0]} (${result.slot.time} slot)`);
+      toast.success(
+        result.mode === "schedule"
+          ? t("Scheduled for {when}", { when: result.slot.label })
+          : t("Planned for {day} ({time} slot)", { day: result.slot.label.split(",")[0], time: result.slot.time }),
+      );
       onQueued?.();
     });
   }
@@ -80,7 +86,7 @@ export function QueueButton({
     <Button type="button" variant={variant} size={size} disabled={pending} onClick={queue} className={cn("gap-1.5", className)}>
       <ListPlusIcon />
       <span className="truncate">
-        {pending ? "Queuing…" : text}
+        {pending ? t("Queuing…") : text}
         {!pending && nextLabel ? <span className="font-normal opacity-70"> · {nextLabel}</span> : null}
       </span>
     </Button>

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { notificationHref, notificationText, type NotificationKind } from "@/lib/notification-text";
 import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
 
 // The sidebar bell. Reads go through RLS (notifications_own_select: only your own rows); marking read
 // goes through mark_notifications_read() (supabase/migrations/*_notifications_inbox.sql), the only
@@ -26,6 +27,7 @@ export async function loadInbox(): Promise<Inbox> {
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
   if (!userId) return { entries: [], unread: 0 };
+  const t = await getT();
 
   const [list, unread] = await Promise.all([
     supabase
@@ -63,7 +65,7 @@ export async function loadInbox(): Promise<Inbox> {
         title: n.item?.title ?? null,
         actor: typeof actorId === "string" ? (names.get(actorId) ?? null) : null,
         payload: n.payload,
-      }),
+      }, t),
       href: notificationHref(n.project_id, n.item_id),
       brand: n.project?.name ?? null,
       createdAt: n.created_at,
@@ -77,10 +79,11 @@ const idsSchema = z.array(z.number().int().positive()).max(100).optional();
 
 /** Marks the given notifications (or all of yours) read. */
 export async function markInboxRead(ids?: number[]): Promise<{ error?: string }> {
+  const t = await getT();
   const parsed = idsSchema.safeParse(ids);
-  if (!parsed.success) return { error: "Unknown notification." };
+  if (!parsed.success) return { error: t("Unknown notification.") };
   const supabase = await createClient();
   const { error } = await supabase.rpc("mark_notifications_read", parsed.data ? { p_ids: parsed.data } : {});
-  if (error) return { error: "Couldn't mark them as read. Try again." };
+  if (error) return { error: t("Couldn't mark them as read. Try again.") };
   return {};
 }

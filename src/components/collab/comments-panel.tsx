@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Textarea } from "@/components/ui/textarea";
+import { useT } from "@/components/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 import { addComment, deleteComment, listComments, type CommentView, type Mentionable } from "./actions";
 
@@ -19,25 +20,26 @@ export function formatWhen(iso: string) {
 }
 
 function CommentItem({ comment, onDelete }: { comment: CommentView; onDelete: () => void }) {
+  const t = useT();
   const who = comment.guestName
-    ? `${comment.guestName} (via review link)`
+    ? t("{name} (via review link)", { name: comment.guestName })
     : comment.mine
-      ? "You"
-      : (comment.authorName ?? "Former member");
+      ? t("You")
+      : (comment.authorName ?? t("Former member"));
   return (
     <li className="group flex flex-col gap-1 rounded-xl border bg-card px-3 py-2.5">
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <span className="font-medium text-foreground">{who}</span>
         <span>{formatWhen(comment.createdAt)}</span>
         {comment.kind === "changes_requested" ? (
-          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-900">Changes requested</span>
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-900">{t("Changes requested")}</span>
         ) : null}
         {comment.mine ? (
           <Button
             size="icon-xs"
             variant="ghost"
             className="ml-auto opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
-            aria-label="Delete comment"
+            aria-label={t("Delete comment")}
             onClick={onDelete}
           >
             <Trash2Icon />
@@ -51,6 +53,7 @@ function CommentItem({ comment, onDelete }: { comment: CommentView; onDelete: ()
 
 /** Comments on one post, oldest first. Members post as themselves; guest feedback comes from review links. */
 export function CommentsPanel({ projectId, itemId, className }: { projectId: string; itemId: string; className?: string }) {
+  const t = useT();
   const [comments, setComments] = useState<CommentView[]>();
   const [team, setTeam] = useState<Mentionable[]>([]);
   const [loadError, setLoadError] = useState<string>();
@@ -103,15 +106,15 @@ export function CommentsPanel({ projectId, itemId, className }: { projectId: str
     });
 
   return (
-    <section aria-label="Comments" className={cn("flex flex-col gap-3", className)}>
+    <section aria-label={t("Comments")} className={cn("flex flex-col gap-3", className)}>
       {loadError ? (
         <p role="alert" className="text-sm text-destructive">
           {loadError}
         </p>
       ) : comments === undefined ? (
-        <p className="text-sm text-muted-foreground">Loading comments…</p>
+        <p className="text-sm text-muted-foreground">{t("Loading comments…")}</p>
       ) : comments.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No comments yet. Feedback from your team and review links shows up here.</p>
+        <p className="text-sm text-muted-foreground">{t("No comments yet. Feedback from your team and review links shows up here.")}</p>
       ) : (
         <ul className="flex flex-col gap-2">
           {comments.map((c) => (
@@ -146,17 +149,17 @@ export function CommentsPanel({ projectId, itemId, className }: { projectId: str
               submit();
             }
           }}
-          placeholder="Add a comment…"
-          aria-label="Comment"
+          placeholder={t("Add a comment…")}
+          aria-label={t("Comment")}
           maxLength={2000}
           rows={3}
         />
         <div className="flex items-center gap-2">
           {team.length ? (
             <DropdownMenu>
-              <DropdownMenuTrigger render={<Button type="button" size="sm" variant="ghost" aria-label="Mention someone" />}>
+              <DropdownMenuTrigger render={<Button type="button" size="sm" variant="ghost" aria-label={t("Mention someone")} />}>
                 <AtSignIcon />
-                Mention
+                {t("Mention")}
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="w-48">
                 {team.map((m) => (
@@ -168,7 +171,7 @@ export function CommentsPanel({ projectId, itemId, className }: { projectId: str
             </DropdownMenu>
           ) : null}
           <Button type="submit" size="sm" className="ml-auto" disabled={pending || !body.trim()}>
-            {pending ? "Posting…" : "Comment"}
+            {pending ? t("Posting…") : t("Comment")}
           </Button>
         </div>
       </form>

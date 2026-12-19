@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { PageBody, PageHeader } from "@/components/app/page-header";
+import { PageBody } from "@/components/app/page-header";
+import { TPageHeader } from "@/components/i18n/translated-page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadChannelImports } from "@/lib/history/data";
 import { createClient } from "@/lib/supabase/server";
@@ -54,7 +55,7 @@ async function Channels({ params }: Pick<PageProps<"/projects/[projectId]/channe
 export default function ChannelsPage({ params }: PageProps<"/projects/[projectId]/channels">) {
   return (
     <PageBody>
-      <PageHeader
+      <TPageHeader
         title="Channels"
         description="Where you post. Postbrain publishes to Telegram for you; for other apps it gives you text ready to paste."
       />

@@ -5,6 +5,7 @@ import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { PlatformMark } from "@/components/app/platform-mark";
 import { QueueButton } from "@/components/app/queue-button";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -20,18 +21,19 @@ export type FailedItem = { id: string; title: string; channel_id: string | null;
 
 export function FailedRow({ projectId, item, channel, canEdit }: { projectId: string; item: FailedItem; channel?: Channel; canEdit: boolean }) {
   const [pending, startTransition] = useTransition();
+  const t = useT();
   function retry() {
     startTransition(async () => {
       const result = await publishNow(projectId, item.id);
       if (result.error) toast.error(result.error);
-      else toast.success("Published", result.url ? { action: { label: "Open", onClick: () => window.open(result.url, "_blank", "noopener") } } : undefined);
+      else toast.success(t("Published"), result.url ? { action: { label: t("Open"), onClick: () => window.open(result.url, "_blank", "noopener") } } : undefined);
     });
   }
   function dismiss() {
     startTransition(async () => {
       const result = await dismissPublishError(projectId, item.id);
       if (result.error) toast.error(result.error);
-      else toast("Back in Approved");
+      else toast(t("Back in Approved"));
     });
   }
   return (
@@ -48,11 +50,11 @@ export function FailedRow({ projectId, item, channel, canEdit }: { projectId: st
       {canEdit ? (
         <div className="flex flex-wrap items-center gap-1.5">
           <Button size="xs" disabled={pending} onClick={retry}>
-            Retry now
+            {t("Retry now")}
           </Button>
           <QueueButton projectId={projectId} itemId={item.id} channelId={item.channel_id} status="approved" size="xs" variant="outline" />
           <Button size="xs" variant="ghost" disabled={pending} onClick={dismiss}>
-            Back to approved
+            {t("Back to approved")}
           </Button>
         </div>
       ) : null}
@@ -76,7 +78,8 @@ function ImportForm({ projectId, rubrics, today, onDone }: { projectId: string; 
   const [text, setText] = useState("");
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
-  const rows = text.trim() ? parsePastedPlan(text, rubrics, today) : [];
+  const t = useT();
+  const rows = text.trim() ? parsePastedPlan(text, rubrics, today, t) : [];
   const good = rows.filter((r) => !r.error);
   const tooMany = good.length > MAX_IMPORT_ROWS;
 
@@ -91,7 +94,7 @@ function ImportForm({ projectId, rubrics, today, onDone }: { projectId: string; 
         setError(result.error);
         return;
       }
-      toast.success(`${result.count} ${result.count === 1 ? "idea is" : "ideas are"} waiting. Add or skip them on the plan.`);
+      toast.success(t(result.count === 1 ? "{count} idea is waiting. Add or skip them on the plan." : "{count} ideas are waiting. Add or skip them on the plan.", { count: result.count ?? 0 }));
       onDone();
     });
   }
@@ -99,10 +102,11 @@ function ImportForm({ projectId, rubrics, today, onDone }: { projectId: string; 
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Paste a plan</DialogTitle>
+        <DialogTitle>{t("Paste a plan")}</DialogTitle>
         <DialogDescription>
-          Copy rows from Google Sheets or Excel and paste them here. Columns: <b className="font-medium text-foreground">date</b>,{" "}
-          <b className="font-medium text-foreground">title</b>, pillar (optional), notes (optional). They arrive as ideas you add or skip.
+          {t("Copy rows from Google Sheets or Excel and paste them here. Columns:")} <b className="font-medium text-foreground">{t("date")}</b>,{" "}
+          <b className="font-medium text-foreground">{t("title")}</b>
+          {t(", pillar (optional), notes (optional). They arrive as ideas you add or skip.")}
         </DialogDescription>
       </DialogHeader>
       <Textarea
@@ -110,7 +114,7 @@ function ImportForm({ projectId, rubrics, today, onDone }: { projectId: string; 
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder={EXAMPLE}
-        aria-label="Pasted rows"
+        aria-label={t("Pasted rows")}
         className="min-h-32 font-mono text-xs"
         onKeyDown={(e) => {
           // Tab types a tab here, so a row can be typed by hand too.
@@ -125,7 +129,7 @@ function ImportForm({ projectId, rubrics, today, onDone }: { projectId: string; 
         }}
       />
       {rows.length > 0 ? <ImportPreview rows={rows} rubrics={rubrics} /> : null}
-      {tooMany ? <p className="text-sm text-destructive">Import up to {MAX_IMPORT_ROWS} rows at a time.</p> : null}
+      {tooMany ? <p className="text-sm text-destructive">{t("Import up to {count} rows at a time.", { count: MAX_IMPORT_ROWS })}</p> : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">
           {error}
@@ -133,10 +137,14 @@ function ImportForm({ projectId, rubrics, today, onDone }: { projectId: string; 
       ) : null}
       <DialogFooter>
         <Button variant="outline" onClick={onDone}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button disabled={pending || good.length === 0 || tooMany} onClick={submit}>
-          {pending ? "Importing…" : good.length ? `Import ${good.length} ${good.length === 1 ? "idea" : "ideas"}` : "Import"}
+          {pending
+            ? t("Importing…")
+            : good.length
+              ? t(good.length === 1 ? "Import {count} idea" : "Import {count} ideas", { count: good.length })
+              : t("Import")}
         </Button>
       </DialogFooter>
     </>
@@ -146,18 +154,19 @@ function ImportForm({ projectId, rubrics, today, onDone }: { projectId: string; 
 function ImportPreview({ rows, rubrics }: { rows: ParsedRow[]; rubrics: Rubric[] }) {
   const names = new Map(rubrics.map((r) => [r.id, r.name]));
   const bad = rows.filter((r) => r.error).length;
+  const t = useT();
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-xs text-muted-foreground">
-        {rows.length} {rows.length === 1 ? "row" : "rows"}
-        {bad ? ` · ${bad} can't be imported` : ""}
+        {t(rows.length === 1 ? "{count} row" : "{count} rows", { count: rows.length })}
+        {bad ? ` · ${t("{count} can't be imported", { count: bad })}` : ""}
       </p>
       <ul className="flex max-h-64 flex-col divide-y overflow-y-auto rounded-xl border bg-card text-sm">
         {rows.map((r) => (
           <li key={r.line} className={cn("flex flex-col gap-0.5 px-3 py-2", r.error && "bg-destructive/5")}>
             <span className="flex flex-wrap items-baseline gap-x-2">
-              <span className="w-24 shrink-0 text-xs text-muted-foreground tabular-nums">{r.planned_for ? formatDay(r.planned_for, true) : `Line ${r.line}`}</span>
-              <span className="min-w-0 flex-1 font-medium break-words">{r.title || "(no title)"}</span>
+              <span className="w-24 shrink-0 text-xs text-muted-foreground tabular-nums">{r.planned_for ? formatDay(r.planned_for, true) : t("Line {line}", { line: r.line })}</span>
+              <span className="min-w-0 flex-1 font-medium break-words">{r.title || t("(no title)")}</span>
               {r.rubric_id ? <span className="text-xs text-muted-foreground">{names.get(r.rubric_id)}</span> : null}
             </span>
             {r.error ? <span className="text-xs text-destructive">{r.error}</span> : null}
@@ -185,6 +194,7 @@ function ScheduleWeekForm({ projectId, onDone }: { projectId: string; onDone: ()
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string>();
   const [pending, startApply] = useTransition();
+  const t = useT();
 
   // Load once when the dialog opens (the form mounts with it).
   useEffect(() => {
@@ -208,8 +218,15 @@ function ScheduleWeekForm({ projectId, onDone }: { projectId: string; onDone: ()
         return;
       }
       const failed = result.failed ?? [];
-      if (failed.length) toast.error(`${result.done} done · ${failed.length} couldn't: ${failed.map((f) => `“${f.title}”: ${f.reason}`).join("; ")}`);
-      else toast.success(`${result.done} ${result.done === 1 ? "post" : "posts"} queued for the week`);
+      if (failed.length)
+        toast.error(
+          t("{done} done · {failed} couldn't: {details}", {
+            done: result.done ?? 0,
+            failed: failed.length,
+            details: failed.map((f) => `“${f.title}”: ${t(f.reason)}`).join("; "),
+          }),
+        );
+      else toast.success(t(result.done === 1 ? "{count} post queued for the week" : "{count} posts queued for the week", { count: result.done ?? 0 }));
       onDone();
     });
   }
@@ -218,12 +235,12 @@ function ScheduleWeekForm({ projectId, onDone }: { projectId: string; onDone: ()
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Schedule my week</DialogTitle>
-        <DialogDescription>Approved posts without a time go into the free posting times of the next 7 days. Check where each one goes.</DialogDescription>
+        <DialogTitle>{t("Schedule my week")}</DialogTitle>
+        <DialogDescription>{t("Approved posts without a time go into the free posting times of the next 7 days. Check where each one goes.")}</DialogDescription>
       </DialogHeader>
-      {loading ? <p className="text-sm text-muted-foreground">Finding free times…</p> : null}
+      {loading ? <p className="text-sm text-muted-foreground">{t("Finding free times…")}</p> : null}
       {preview && rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No approved post fits a free time this week.</p>
+        <p className="text-sm text-muted-foreground">{t("No approved post fits a free time this week.")}</p>
       ) : null}
       {rows.length > 0 ? (
         <ul className="flex flex-col divide-y rounded-xl border bg-card text-sm">
@@ -231,8 +248,8 @@ function ScheduleWeekForm({ projectId, onDone }: { projectId: string; onDone: ()
             <li key={r.itemId} className="flex flex-col gap-0.5 px-3 py-2">
               <span className="font-medium break-words">{r.title}</span>
               <span className="text-xs text-muted-foreground">
-                {r.mode === "schedule" ? "Goes out" : "Planned for"} <b className="font-medium text-foreground">{r.slot.label}</b> · {r.channelName}
-                {r.mode === "plan" ? " (copy-ready: you post it)" : ""}
+                {r.mode === "schedule" ? t("Goes out") : t("Planned for")} <b className="font-medium text-foreground">{r.slot.label}</b> · {r.channelName}
+                {r.mode === "plan" ? ` ${t("(copy-ready: you post it)")}` : ""}
               </span>
             </li>
           ))}
@@ -240,17 +257,17 @@ function ScheduleWeekForm({ projectId, onDone }: { projectId: string; onDone: ()
       ) : null}
       {preview && preview.skipped.length > 0 ? (
         <div className="flex flex-col gap-1">
-          <p className="text-xs font-medium text-muted-foreground">Left as they are</p>
+          <p className="text-xs font-medium text-muted-foreground">{t("Left as they are")}</p>
           <ul className="flex flex-col gap-1 text-xs">
             {preview.skipped.map((s) => (
               <li key={s.itemId} className="break-words">
-                <span className="font-medium">{s.title}</span> <span className="text-muted-foreground">· {s.reason}</span>
+                <span className="font-medium">{s.title}</span> <span className="text-muted-foreground">· {t(s.reason)}</span>
               </li>
             ))}
           </ul>
-          {preview.skipped.some((s) => s.reason.startsWith("No posting times")) ? (
+          {preview.skipped.some((s) => s.reason.startsWith("No posting times") || s.reason.startsWith(t("No posting times for {channel}").split("{channel}")[0])) ? (
             <Link href={`/projects/${projectId}/channels`} className="w-fit text-xs font-medium underline underline-offset-2">
-              Set posting times on Channels
+              {t("Set posting times on Channels")}
             </Link>
           ) : null}
         </div>
@@ -262,10 +279,10 @@ function ScheduleWeekForm({ projectId, onDone }: { projectId: string; onDone: ()
       ) : null}
       <DialogFooter>
         <Button variant="outline" onClick={onDone}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button disabled={pending || loading || rows.length === 0} onClick={apply}>
-          {pending ? "Scheduling…" : rows.length ? `Schedule ${rows.length}` : "Schedule"}
+          {pending ? t("Scheduling…") : rows.length ? t("Schedule {count}", { count: rows.length }) : t("Schedule")}
         </Button>
       </DialogFooter>
     </>

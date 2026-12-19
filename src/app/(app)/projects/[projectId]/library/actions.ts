@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { ASSET_COLUMNS, NAME_MAX, TEXT_ASSET_KINDS, TEXT_MAX, type Asset } from "./fields";
 
@@ -12,9 +13,9 @@ const kindSchema = z.enum(TEXT_ASSET_KINDS);
 const assetInput = z
   .object({
     kind: kindSchema,
-    name: z.string().trim().min(1, "Give it a name.").max(NAME_MAX, `Keep the name under ${NAME_MAX} characters.`),
+    name: z.string().trim().min(1, "Give it a name.").max(NAME_MAX, "Keep the name under {max} characters."),
     // Snippets are inserted verbatim: only leading blank lines and trailing whitespace are dropped.
-    text: z.string().max(TEXT_MAX, `Keep the text under ${TEXT_MAX} characters.`),
+    text: z.string().max(TEXT_MAX, "Keep the text under {max} characters."),
     channelId: z.uuid().nullable(),
   })
   .transform((v) => ({ ...v, text: v.text.replace(/^\s*\n/, "").trimEnd() }))
@@ -35,10 +36,10 @@ function libraryPath(projectId: string) {
 
 // RLS (assets_write → can_edit_project) is the real guard; this gives reviewers a clear message.
 async function requireEditor(projectId: string) {
-  const supabase = await createClient();
+  const [supabase, t] = await Promise.all([createClient(), getT()]);
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
-  if (!userId) return { error: "Your session expired. Sign in again." } as const;
+  if (!userId) return { error: t("Your session expired. Sign in again.") } as const;
   const { data: membership, error } = await supabase
     .from("project_members")
     .select("role")
@@ -46,15 +47,19 @@ async function requireEditor(projectId: string) {
     .eq("user_id", userId)
     .maybeSingle();
   if (error) return { error: error.message } as const;
-  if (!membership || membership.role === "reviewer") return { error: "Only owners and editors can change the Library." } as const;
+  if (!membership || membership.role === "reviewer") return { error: t("Only owners and editors can change the Library.") } as const;
   return { supabase } as const;
 }
 
 export async function saveAsset(projectId: string, assetId: string | null, input: AssetInput): Promise<ActionState & { asset?: Asset }> {
-  if (!z.uuid().safeParse(projectId).success) return { error: "Brand not found." };
-  if (assetId !== null && !z.uuid().safeParse(assetId).success) return { error: "That item was not found." };
+  const t = await getT();
+  if (!z.uuid().safeParse(projectId).success) return { error: t("Brand not found.") };
+  if (assetId !== null && !z.uuid().safeParse(assetId).success) return { error: t("That item was not found.") };
   const parsed = assetInput.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) {
+    const issue = parsed.error.issues[0];
+    return { error: issue && t(issue.message, { max: issue.path[0] === "name" ? NAME_MAX : TEXT_MAX }) };
+  }
 
   const auth = await requireEditor(projectId);
   if ("error" in auth) return { error: auth.error };
@@ -67,10 +72,10 @@ export async function saveAsset(projectId: string, assetId: string | null, input
   const { data, error } = await query.select(ASSET_COLUMNS).maybeSingle();
   if (error) {
     // assets_one_signature_per_scope: a starred snippet moved to a scope that already has a signature.
-    if (error.code === "23505") return { error: "That channel already has a signature. Unstar one of them first." };
+    if (error.code === "23505") return { error: t("That channel already has a signature. Unstar one of them first.") };
     return { error: error.message };
   }
-  if (!data) return { error: "That item was not found." };
+  if (!data) return { error: t("That item was not found.") };
 
   revalidatePath(libraryPath(projectId));
   return { ok: true, asset: data as Asset };
@@ -81,7 +86,8 @@ export async function saveAsset(projectId: string, assetId: string | null, input
  * Starring replaces the scope's previous signature: at most one per scope (unique index in the DB).
  */
 export async function setSignature(projectId: string, assetId: string, on: boolean): Promise<ActionState> {
-  if (!z.uuid().safeParse(projectId).success || !z.uuid().safeParse(assetId).success) return { error: "That snippet was not found." };
+  const t = await getT();
+  if (!z.uuid().safeParse(projectId).success || !z.uuid().safeParse(assetId).success) return { error: t("That snippet was not found.") };
   const auth = await requireEditor(projectId);
   if ("error" in auth) return { error: auth.error };
   const { supabase } = auth;
@@ -94,7 +100,7 @@ export async function setSignature(projectId: string, assetId: string, on: boole
     .eq("kind", "snippet")
     .maybeSingle();
   if (error) return { error: error.message };
-  if (!asset) return { error: "That snippet was not found." };
+  if (!asset) return { error: t("That snippet was not found.") };
 
   if (on) {
     const others = supabase.from("assets").update({ auto_append: false }).eq("project_id", projectId).eq("auto_append", true).neq("id", assetId);
@@ -102,14 +108,15 @@ export async function setSignature(projectId: string, assetId: string, on: boole
     if (clearError) return { error: clearError.message };
   }
   const { error: starError } = await supabase.from("assets").update({ auto_append: on }).eq("id", assetId).eq("project_id", projectId);
-  if (starError) return { error: starError.code === "23505" ? "Another signature was just starred here. Refresh and try again." : starError.message };
+  if (starError) return { error: starError.code === "23505" ? t("Another signature was just starred here. Refresh and try again.") : starError.message };
 
   revalidatePath(libraryPath(projectId));
   return { ok: true };
 }
 
 export async function deleteAsset(projectId: string, assetId: string): Promise<ActionState & { asset?: Asset }> {
-  if (!z.uuid().safeParse(assetId).success) return { error: "That item was not found." };
+  const t = await getT();
+  if (!z.uuid().safeParse(assetId).success) return { error: t("That item was not found.") };
   const auth = await requireEditor(projectId);
   if ("error" in auth) return { error: auth.error };
   const { data, error } = await auth.supabase
@@ -121,7 +128,7 @@ export async function deleteAsset(projectId: string, assetId: string): Promise<A
     .select(ASSET_COLUMNS)
     .maybeSingle();
   if (error) return { error: error.message };
-  if (!data) return { error: "That item was already gone." };
+  if (!data) return { error: t("That item was already gone.") };
   revalidatePath(libraryPath(projectId));
   return { ok: true, asset: data as Asset };
 }
@@ -138,7 +145,7 @@ const restoreSchema = z.object({
 // Undo for a delete: re-inserts the same row (same id and creation time, so it keeps its place).
 export async function restoreAsset(projectId: string, asset: Asset): Promise<ActionState> {
   const parsed = restoreSchema.safeParse(asset);
-  if (!parsed.success) return { error: "Couldn't restore it." };
+  if (!parsed.success) return { error: (await getT())("Couldn't restore it.") };
   const auth = await requireEditor(projectId);
   if ("error" in auth) return { error: auth.error };
   const { error } = await auth.supabase.from("assets").insert({ ...parsed.data, project_id: projectId });
@@ -151,8 +158,8 @@ export type PickerSnippet = Pick<Asset, "id" | "name" | "text_value" | "channel_
 
 // For SnippetPicker: brand-wide snippets plus the ones for this channel. Members (incl. reviewers) can read.
 export async function listSnippets(projectId: string, channelId: string | null): Promise<ActionState & { snippets?: PickerSnippet[] }> {
-  if (!z.uuid().safeParse(projectId).success) return { error: "Brand not found." };
-  if (channelId !== null && !z.uuid().safeParse(channelId).success) return { error: "Channel not found." };
+  if (!z.uuid().safeParse(projectId).success) return { error: (await getT())("Brand not found.") };
+  if (channelId !== null && !z.uuid().safeParse(channelId).success) return { error: (await getT())("Channel not found.") };
   const supabase = await createClient();
   let query = supabase
     .from("assets")

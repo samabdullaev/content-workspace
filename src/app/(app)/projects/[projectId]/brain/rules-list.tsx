@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useDeferredValue, useEffect, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { SelectField } from "@/components/app/controls/select-field";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -36,20 +37,22 @@ type OptimisticAction = { type: "delete"; id: string } | { type: "update"; id: s
 const KINDS = Object.keys(RULE_KIND_STYLES) as Kind[];
 
 function KindPill({ kind, className }: { kind: Kind; className?: string }) {
+  const t = useT();
   const style = RULE_KIND_STYLES[kind];
-  return <span className={cn("inline-flex shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", style.className, className)}>{style.label}</span>;
+  return <span className={cn("inline-flex shrink-0 rounded-full px-2 py-0.5 text-xs font-medium", style.className, className)}>{t(style.label)}</span>;
 }
 
 // ---------- proposed from edits ----------
 
 export function ProposedRules({ projectId, rules }: { projectId: string; rules: Rule[] }) {
+  const t = useT();
   if (rules.length === 0) return null;
   return (
-    <section aria-label="Proposed rules" className="rounded-2xl border border-dashed border-[#ffb497] bg-[#fffbf8] p-4 sm:p-5">
+    <section aria-label={t("Proposed rules")} className="rounded-2xl border border-dashed border-[#ffb497] bg-[#fffbf8] p-4 sm:p-5">
       <h2 className="font-heading text-base font-semibold">
-        Proposed for you <span className="text-brand-ink">· {rules.length}</span>
+        {t("Proposed for you")} <span className="text-brand-ink">· {rules.length}</span>
       </h2>
-      <p className="mt-0.5 text-sm text-muted-foreground">Postbrain noticed a pattern in how you change drafts. Add the ones you mean.</p>
+      <p className="mt-0.5 text-sm text-muted-foreground">{t("Postbrain noticed a pattern in how you change drafts. Add the ones you mean.")}</p>
       <ul className="mt-3 grid gap-2 lg:grid-cols-2">
         {rules.map((rule) => (
           <ProposedRule key={rule.id} projectId={projectId} rule={rule} />
@@ -60,12 +63,13 @@ export function ProposedRules({ projectId, rules }: { projectId: string; rules: 
 }
 
 function ProposedRule({ projectId, rule }: { projectId: string; rule: Rule }) {
+  const t = useT();
   const [pending, startTransition] = useTransition();
   function resolve(accept: boolean) {
     startTransition(async () => {
       const res = await resolveRule(projectId, rule.id, accept);
       if (res.error) toast.error(res.error);
-      else toast.success(accept ? "Rule added." : "Dismissed.");
+      else toast.success(accept ? t("Rule added.") : t("Dismissed."));
     });
   }
   return (
@@ -76,16 +80,16 @@ function ProposedRule({ projectId, rule }: { projectId: string; rule: Rule }) {
       </div>
       {rule.evidence ? (
         <p className="text-xs leading-relaxed text-muted-foreground">
-          {rule.source === "results" ? "From your results: " : rule.source === "history" ? "From your past posts: " : rule.source === "agent" ? "You told your AI assistant: " : "Because you changed: "}
+          {t(rule.source === "results" ? "From your results:" : rule.source === "history" ? "From your past posts:" : rule.source === "agent" ? "You told your AI assistant:" : "Because you changed:")}{" "}
           <span className="text-foreground/80">{rule.evidence}</span>
         </p>
       ) : null}
       <div className="flex gap-2">
         <Button size="sm" disabled={pending} onClick={() => resolve(true)}>
-          Add rule
+          {t("Add rule")}
         </Button>
         <Button size="sm" variant="outline" disabled={pending} onClick={() => resolve(false)}>
-          Not this
+          {t("Not this")}
         </Button>
       </div>
     </li>
@@ -100,6 +104,7 @@ export function RulesList({ projectId, rules: serverRules }: { projectId: string
       ? state.filter((r) => r.id !== action.id)
       : state.map((r) => (r.id === action.id ? { ...r, ...action.patch } : r)),
   );
+  const t = useT();
   const [, startTransition] = useTransition();
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
@@ -136,14 +141,14 @@ export function RulesList({ projectId, rules: serverRules }: { projectId: string
       applyOptimistic({ type: "delete", id: rule.id });
       const res = await deleteRule(projectId, rule.id);
       if (res.error || !res.rule) {
-        toast.error(res.error ?? "Couldn't delete the rule.");
+        toast.error(res.error ?? t("Couldn't delete the rule."));
         return;
       }
       const deleted = res.rule;
-      toast("Rule deleted", {
+      toast(t("Rule deleted"), {
         description: deleted.text.length > 60 ? `${deleted.text.slice(0, 60)}…` : deleted.text,
         action: {
-          label: "Undo",
+          label: t("Undo"),
           onClick: () => {
             startTransition(async () => {
               const undo = await restoreRule(projectId, deleted);
@@ -157,24 +162,24 @@ export function RulesList({ projectId, rules: serverRules }: { projectId: string
 
   return (
     <section
-      aria-label="Rules"
+      aria-label={t("Rules")}
       className="flex min-w-0 flex-col rounded-2xl border bg-card xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)]"
     >
       <div className="flex flex-col gap-3 border-b p-4 sm:p-5">
         <div>
           <h2 className="font-heading text-base font-semibold">
-            Rules <span className="font-normal text-muted-foreground">· {rules.length}</span>
+            {t("Rules")} <span className="font-normal text-muted-foreground">· {rules.length}</span>
           </h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">Every draft follows these. Most of a brand&apos;s taste is what it never does.</p>
+          <p className="mt-0.5 text-sm text-muted-foreground">{t("Every draft follows these. Most of a brand's taste is what it never does.")}</p>
         </div>
         <Tabs value={filter} onValueChange={(v) => setFilter(v as Filter)}>
           <TabsList className="w-full max-w-full overflow-x-auto">
             <TabsTrigger value="all">
-              All <Count n={rules.length} />
+              {t("All")} <Count n={rules.length} />
             </TabsTrigger>
             {KINDS.map((k) => (
               <TabsTrigger key={k} value={k}>
-                {RULE_KIND_STYLES[k].label} <Count n={counts[k]} />
+                {t(RULE_KIND_STYLES[k].label)} <Count n={counts[k]} />
               </TabsTrigger>
             ))}
           </TabsList>
@@ -187,8 +192,8 @@ export function RulesList({ projectId, rules: serverRules }: { projectId: string
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => e.key === "Escape" && setQuery("")}
-            placeholder="Search rules"
-            aria-label="Search rules"
+            placeholder={t("Search rules")}
+            aria-label={t("Search rules")}
             className="h-9 pr-9 pl-8"
           />
           <kbd className="pointer-events-none absolute top-1/2 right-2.5 hidden -translate-y-1/2 rounded border bg-muted px-1.5 text-[11px] text-muted-foreground sm:block">
@@ -199,9 +204,9 @@ export function RulesList({ projectId, rules: serverRules }: { projectId: string
 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5">
         {rules.length === 0 ? (
-          <p className="py-6 text-sm text-muted-foreground">No rules yet. Edit a draft and Postbrain learns them, or add one below.</p>
+          <p className="py-6 text-sm text-muted-foreground">{t("No rules yet. Edit a draft and Postbrain learns them, or add one below.")}</p>
         ) : visible.length === 0 ? (
-          <p className="py-6 text-sm text-muted-foreground">No rules match{q ? ` “${deferredQuery.trim()}”` : ""}.</p>
+          <p className="py-6 text-sm text-muted-foreground">{q ? t("No rules match “{query}”.", { query: deferredQuery.trim() }) : t("No rules match.")}</p>
         ) : (
           <ul className="divide-y">
             {visible.map((rule) => (
@@ -231,6 +236,7 @@ function RuleRow({
   onUpdate: (patch: Partial<Pick<Rule, "kind" | "text">>) => void;
   onDelete: () => void;
 }) {
+  const t = useT();
   const [editing, setEditing] = useState(false);
 
   return (
@@ -252,7 +258,7 @@ function RuleRow({
               type="button"
               onClick={() => setEditing(true)}
               className="cursor-text rounded-sm text-left hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
-              aria-label={`Edit rule: ${rule.text}`}
+              aria-label={t("Edit rule: {rule}", { rule: rule.text })}
             >
               {rule.text}
             </button>
@@ -264,21 +270,21 @@ function RuleRow({
       </div>
       <DropdownMenu>
         <DropdownMenuTrigger
-          render={<Button type="button" variant="ghost" size="icon-sm" className="-mr-1.5 text-muted-foreground" aria-label={`Actions for rule: ${rule.text}`} />}
+          render={<Button type="button" variant="ghost" size="icon-sm" className="-mr-1.5 text-muted-foreground" aria-label={t("Actions for rule: {rule}", { rule: rule.text })} />}
         >
           <MoreHorizontalIcon />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
-          <DropdownMenuItem onClick={() => setEditing(true)}>Edit text</DropdownMenuItem>
+          <DropdownMenuItem onClick={() => setEditing(true)}>{t("Edit text")}</DropdownMenuItem>
           <DropdownMenuSub>
-            <DropdownMenuSubTrigger>Change kind</DropdownMenuSubTrigger>
+            <DropdownMenuSubTrigger>{t("Change kind")}</DropdownMenuSubTrigger>
             <DropdownMenuSubContent>
               <DropdownMenuGroup>
-                <DropdownMenuLabel>Kind</DropdownMenuLabel>
+                <DropdownMenuLabel>{t("Kind")}</DropdownMenuLabel>
                 <DropdownMenuRadioGroup value={rule.kind} onValueChange={(v) => v !== rule.kind && onUpdate({ kind: v as Kind })}>
                   {KINDS.map((k) => (
                     <DropdownMenuRadioItem key={k} value={k}>
-                      {RULE_KIND_STYLES[k].label}
+                      {t(RULE_KIND_STYLES[k].label)}
                     </DropdownMenuRadioItem>
                   ))}
                 </DropdownMenuRadioGroup>
@@ -288,7 +294,7 @@ function RuleRow({
           <DropdownMenuSeparator />
           <DropdownMenuItem variant="destructive" onClick={onDelete}>
             <Trash2Icon />
-            Delete
+            {t("Delete")}
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
@@ -297,13 +303,14 @@ function RuleRow({
 }
 
 function RuleTextEditor({ initial, onSave, onCancel }: { initial: string; onSave: (text: string) => void; onCancel: () => void }) {
+  const t = useT();
   const [text, setText] = useState(initial);
   const valid = text.trim().length >= 3;
   return (
     <div className="flex flex-col gap-2">
       <Textarea
         autoFocus
-        aria-label="Rule text"
+        aria-label={t("Rule text")}
         value={text}
         maxLength={500}
         onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
@@ -320,12 +327,12 @@ function RuleTextEditor({ initial, onSave, onCancel }: { initial: string; onSave
         className="min-h-16"
       />
       <div className="flex items-center justify-end gap-2">
-        <span className="mr-auto text-xs text-muted-foreground">Enter to save · Esc to cancel</span>
+        <span className="mr-auto text-xs text-muted-foreground">{t("Enter to save · Esc to cancel")}</span>
         <Button type="button" variant="ghost" size="xs" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button type="button" size="xs" disabled={!valid} onClick={() => onSave(text.trim())}>
-          Save
+          {t("Save")}
         </Button>
       </div>
     </div>
@@ -333,7 +340,8 @@ function RuleTextEditor({ initial, onSave, onCancel }: { initial: string; onSave
 }
 
 function SourceChip({ projectId, rule }: { projectId: string; rule: Rule }) {
-  const label = RULE_SOURCE_LABELS[rule.source];
+  const t = useT();
+  const label = t(RULE_SOURCE_LABELS[rule.source]);
   if (rule.source !== "edit" && rule.source !== "results" && rule.source !== "history" && rule.source !== "agent") return <span>{label}</span>;
   const text = `${label} · ${formatDay(rule.created_at)}`;
   if (!rule.evidence && !rule.item_id) return <span>{text}</span>;
@@ -350,18 +358,18 @@ function SourceChip({ projectId, rule }: { projectId: string; rule: Rule }) {
         {text}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)]">
-        <p className="text-xs font-medium text-muted-foreground">Why Postbrain suggested this</p>
+        <p className="text-xs font-medium text-muted-foreground">{t("Why Postbrain suggested this")}</p>
         {rule.evidence ? (
           <p className="text-sm leading-relaxed break-words">
-            {rule.source === "results" ? "From your results: " : rule.source === "history" ? "From your past posts: " : rule.source === "agent" ? "You told your AI assistant: " : "Because you changed: "}
+            {t(rule.source === "results" ? "From your results:" : rule.source === "history" ? "From your past posts:" : rule.source === "agent" ? "You told your AI assistant:" : "Because you changed:")}{" "}
             {rule.evidence}
           </p>
         ) : (
-          <p className="text-sm text-muted-foreground">No change was recorded for this rule.</p>
+          <p className="text-sm text-muted-foreground">{t("No change was recorded for this rule.")}</p>
         )}
         {rule.item_id ? (
           <Link href={`/projects/${projectId}/items/${rule.item_id}`} className="text-sm font-medium underline-offset-4 hover:underline">
-            Open the post →
+            {t("Open the post →")}
           </Link>
         ) : null}
       </PopoverContent>
@@ -370,6 +378,7 @@ function SourceChip({ projectId, rule }: { projectId: string; rule: Rule }) {
 }
 
 function AddRuleForm({ projectId }: { projectId: string }) {
+  const t = useT();
   const [kind, setKind] = useState<Kind>("never");
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -386,7 +395,7 @@ function AddRuleForm({ projectId }: { projectId: string }) {
         return;
       }
       setText("");
-      toast.success(`${RULE_KIND_STYLES[kind].label} rule added.`);
+      toast.success(t("{kind} rule added.", { kind: t(RULE_KIND_STYLES[kind].label) }));
       inputRef.current?.focus();
     });
   }
@@ -395,22 +404,22 @@ function AddRuleForm({ projectId }: { projectId: string }) {
     <form onSubmit={submit} className="flex flex-col gap-2 border-t bg-card p-4 sm:rounded-b-2xl sm:p-5">
       <div className="flex gap-2">
         <SelectField
-          aria-label="Rule kind"
+          aria-label={t("Rule kind")}
           value={kind}
           onValueChange={(v) => v && setKind(v as Kind)}
           className="w-28 shrink-0"
-          options={KINDS.map((k) => ({ value: k, label: RULE_KIND_STYLES[k].label }))}
+          options={KINDS.map((k) => ({ value: k, label: t(RULE_KIND_STYLES[k].label) }))}
         />
         <Input
           ref={inputRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder={RULE_PLACEHOLDERS[kind]}
-          aria-label="New rule"
+          placeholder={t(RULE_PLACEHOLDERS[kind])}
+          aria-label={t("New rule")}
           className="h-10 min-w-0 flex-1"
           maxLength={500}
         />
-        <Button type="submit" size="icon" disabled={pending || text.trim().length < 3} aria-label="Add rule">
+        <Button type="submit" size="icon" disabled={pending || text.trim().length < 3} aria-label={t("Add rule")}>
           <PlusIcon />
         </Button>
       </div>

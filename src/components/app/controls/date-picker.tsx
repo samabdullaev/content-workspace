@@ -10,6 +10,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { BRAND_UTC_OFFSET_HOURS } from "@/lib/dates";
+import { useT } from "@/components/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 
 // Dates are plain "YYYY-MM-DD" strings in the brand's day (no timezone drift).
@@ -60,13 +61,15 @@ export function DatePicker({
   value,
   defaultValue = "",
   onChange,
-  placeholder = "Pick a date",
+  placeholder: placeholderProp,
   className,
   required,
   clearable = true,
   size = "default",
   ...rest
 }: Props) {
+  const t = useT();
+  const placeholder = placeholderProp ?? t("Pick a date");
   const [inner, setInner] = useState(defaultValue);
   const [open, setOpen] = useState(false);
   const current = value ?? inner;
@@ -138,7 +141,7 @@ export function DatePicker({
         {clearable && current ? (
           <button
             type="button"
-            aria-label="Clear date"
+            aria-label={t("Clear date")}
             className={cn("absolute top-1/2 -translate-y-1/2 cursor-pointer rounded p-1 text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground", size === "sm" ? "right-1" : "right-2")}
             onClick={() => set("")}
           >
@@ -157,6 +160,7 @@ function DatePresets({
   presets: () => { label: string; iso: string }[];
   onPick: (iso: string) => void;
 }) {
+  const t = useT();
   // Presets are computed on click so render stays pure.
   const labels = ["Today", "Tomorrow", "Next Monday", "In a week"];
   return (
@@ -168,7 +172,7 @@ function DatePresets({
           className="cursor-pointer rounded-md border bg-card px-2 py-1 text-xs hover:border-foreground/25 hover:bg-muted"
           onClick={() => onPick(presets().find((p) => p.label === label)!.iso)}
         >
-          {label}
+          {t(label)}
         </button>
       ))}
     </div>

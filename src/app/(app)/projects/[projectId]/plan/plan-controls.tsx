@@ -5,6 +5,7 @@ import { useState } from "react";
 import { brandDateTimeToIso, DateTimePicker } from "@/components/app/controls/date-time-picker";
 import { PlatformMark } from "@/components/app/platform-mark";
 import { AiMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -50,6 +51,7 @@ function channelOptions(channels: Channel[], monthItems: Item[]): ChannelOption[
 }
 
 function ChannelChips({ channels, monthItems, channelFilter, onChannels }: Pick<FilterProps, "channels" | "monthItems" | "channelFilter" | "onChannels">) {
+  const t = useT();
   const options = channelOptions(channels, monthItems);
   if (options.length === 0) return null;
   if (options.length === 1) {
@@ -57,9 +59,9 @@ function ChannelChips({ channels, monthItems, channelFilter, onChannels }: Pick<
     const only = options[0].channel;
     return (
       <span className="inline-flex h-8 items-center gap-1.5 px-1 text-xs text-muted-foreground">
-        All posts →
+        {t("All posts →")}
         <PlatformMark platform={only?.platform} channelName={only?.name} size={14} />
-        <span className="font-medium text-foreground">{only?.name ?? "No channel"}</span>
+        <span className="font-medium text-foreground">{only?.name ?? t("No channel")}</span>
       </span>
     );
   }
@@ -73,11 +75,14 @@ function ChannelChips({ channels, monthItems, channelFilter, onChannels }: Pick<
             type="button"
             aria-pressed={on}
             onClick={() => onChannels(toggle(channelFilter, id))}
-            aria-label={`${channel ? `${PLATFORMS[channel.platform].label} · ${channel.name}` : "No channel"}: ${count} ${count === 1 ? "post" : "posts"} this month`}
+            aria-label={t(count === 1 ? "{channel}: {count} post this month" : "{channel}: {count} posts this month", {
+              channel: channel ? `${PLATFORMS[channel.platform].label} · ${channel.name}` : t("No channel"),
+              count,
+            })}
             className={chipClass(on)}
           >
             <PlatformMark platform={channel?.platform} channelName={channel?.name} size={14} className={cn(!channel && on && "border-background/70")} />
-            <span className="max-w-40 truncate">{channel?.name ?? "No channel"}</span>
+            <span className="max-w-40 truncate">{channel?.name ?? t("No channel")}</span>
             <span className={cn("tabular-nums", on ? "text-background/70" : "text-muted-foreground")}>{count}</span>
           </button>
         );
@@ -87,6 +92,7 @@ function ChannelChips({ channels, monthItems, channelFilter, onChannels }: Pick<
 }
 
 function RubricChips({ rubrics, monthItems, rubricFilter, onRubrics }: Pick<FilterProps, "rubrics" | "monthItems" | "rubricFilter" | "onRubrics">) {
+  const t = useT();
   const shown = rubrics.filter((r) => r.active || rubricFilter.includes(r.id));
   return (
     <>
@@ -99,7 +105,7 @@ function RubricChips({ rubrics, monthItems, rubricFilter, onRubrics }: Pick<Filt
             type="button"
             aria-pressed={on}
             onClick={() => onRubrics(toggle(rubricFilter, r.id))}
-            aria-label={`${r.name}: ${planned} of ${r.per_month} planned this month`}
+            aria-label={t("{pillar}: {planned} of {target} planned this month", { pillar: r.name, planned, target: r.per_month })}
             className={chipClass(on)}
           >
             <span aria-hidden="true" className="h-3.5 w-[3px] shrink-0 rounded-full" style={{ backgroundColor: RUBRIC_COLOR_STYLES[r.color].bar }} />
@@ -115,10 +121,11 @@ function RubricChips({ rubrics, monthItems, rubricFilter, onRubrics }: Pick<Filt
 }
 
 function StatusLabel({ status }: { status: Status }) {
+  const t = useT();
   return (
     <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium", STATUS_STYLES[status].className)}>
       <span aria-hidden="true">{STATUS_STYLES[status].symbol}</span>
-      {STATUS_STYLES[status].label}
+      {t(STATUS_STYLES[status].label)}
     </span>
   );
 }
@@ -134,16 +141,17 @@ function Divider() {
 export function PlanFilters(props: FilterProps) {
   const { rubricFilter, statusFilter, channelFilter, onStatuses, onClear } = props;
   const count = rubricFilter.length + statusFilter.length + channelFilter.length;
+  const t = useT();
   return (
     <>
-      <div className="hidden flex-wrap items-center gap-1.5 md:flex" role="toolbar" aria-label="Filters">
+      <div className="hidden flex-wrap items-center gap-1.5 md:flex" role="toolbar" aria-label={t("Filters")}>
         <ChannelChips {...props} />
         {props.channels.length > 0 || props.monthItems.some((i) => i.channel_id === null) ? <Divider /> : null}
         <RubricChips {...props} />
         <Divider />
         <DropdownMenu>
           <DropdownMenuTrigger render={<button type="button" className={chipClass(statusFilter.length > 0)} />}>
-            Status{statusFilter.length ? ` · ${statusFilter.length}` : ""}
+            {t("Status")}{statusFilter.length ? ` · ${statusFilter.length}` : ""}
             <ChevronDownIcon className="size-3.5" />
           </DropdownMenuTrigger>
           <DropdownMenuContent className="w-48">
@@ -156,7 +164,7 @@ export function PlanFilters(props: FilterProps) {
         </DropdownMenu>
         {count > 0 ? (
           <Button variant="ghost" size="sm" className="h-8 rounded-full text-xs" onClick={onClear}>
-            Clear
+            {t("Clear")}
           </Button>
         ) : null}
       </div>
@@ -168,32 +176,33 @@ export function PlanFilters(props: FilterProps) {
 function MobileFilters(props: FilterProps & { count: number }) {
   const { statusFilter, onStatuses, onClear, count, shownCount } = props;
   const [open, setOpen] = useState(false);
+  const t = useT();
   return (
     <div className="flex items-center gap-2 md:hidden">
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger render={<Button variant="outline" size="sm" className="h-9 gap-2" />}>
           <SlidersHorizontalIcon />
-          Filters{count ? ` (${count})` : ""}
+          {t("Filters")}{count ? ` (${count})` : ""}
         </SheetTrigger>
         <SheetContent side="bottom" className="max-h-[85dvh] gap-0 overflow-y-auto rounded-t-2xl">
           <SheetHeader>
-            <SheetTitle>Filters</SheetTitle>
-            <SheetDescription>Posts must match every group you pick.</SheetDescription>
+            <SheetTitle>{t("Filters")}</SheetTitle>
+            <SheetDescription>{t("Posts must match every group you pick.")}</SheetDescription>
           </SheetHeader>
           <div className="flex flex-col gap-4 px-4 pb-2">
-            <FilterGroup label="Channel">
+            <FilterGroup label={t("Channel")}>
               <ChannelChips {...props} />
             </FilterGroup>
-            <FilterGroup label="Pillar">
+            <FilterGroup label={t("Pillar")}>
               <RubricChips {...props} />
             </FilterGroup>
-            <FilterGroup label="Status">
+            <FilterGroup label={t("Status")}>
               {FILTER_STATUSES.map((s) => {
                 const on = statusFilter.includes(s);
                 return (
                   <button key={s} type="button" aria-pressed={on} onClick={() => onStatuses(toggle(statusFilter, s))} className={chipClass(on)}>
                     <span aria-hidden="true">{STATUS_STYLES[s].symbol}</span>
-                    {STATUS_STYLES[s].label}
+                    {t(STATUS_STYLES[s].label)}
                   </button>
                 );
               })}
@@ -201,17 +210,17 @@ function MobileFilters(props: FilterProps & { count: number }) {
           </div>
           <SheetFooter className="flex-row">
             <Button variant="outline" className="flex-1" disabled={count === 0} onClick={onClear}>
-              Clear
+              {t("Clear")}
             </Button>
             <Button className="flex-1" onClick={() => setOpen(false)}>
-              Show {shownCount} {shownCount === 1 ? "post" : "posts"}
+              {t(shownCount === 1 ? "Show {count} post" : "Show {count} posts", { count: shownCount })}
             </Button>
           </SheetFooter>
         </SheetContent>
       </Sheet>
       {count > 0 ? (
         <Button variant="ghost" size="sm" className="h-9 text-xs" onClick={onClear}>
-          Clear
+          {t("Clear")}
         </Button>
       ) : null}
     </div>
@@ -249,6 +258,7 @@ export function IdeasStrip({
   onDiscard: () => void;
   onPlanAgain: () => void;
 }) {
+  const t = useT();
   if (!planning && count === 0 && !error) return null;
   return (
     <div
@@ -262,7 +272,7 @@ export function IdeasStrip({
       {planning ? (
         <>
           <span className="text-sm">
-            Reading your brand brain and {rubricCount} {rubricCount === 1 ? "rubric" : "rubrics"}…
+            {t(rubricCount === 1 ? "Reading your brand brain and {count} rubric…" : "Reading your brand brain and {count} rubrics…", { count: rubricCount })}
           </span>
           <span aria-hidden="true" className="absolute inset-x-0 bottom-0 h-0.5 overflow-hidden">
             <span className="block h-full w-1/3 animate-[plan-shimmer_1.4s_ease-in-out_infinite] bg-linear-to-r from-transparent via-[#ff8a3d] to-transparent motion-reduce:animate-none" />
@@ -275,28 +285,28 @@ export function IdeasStrip({
             {error}
           </span>
           <Button size="sm" variant="outline" className="ml-auto" onClick={onPlanAgain}>
-            Try again
+            {t("Try again")}
           </Button>
         </>
       ) : (
         <>
           <span className="text-sm">
-            <b>
-              {count} {count === 1 ? "idea" : "ideas"}
-            </b>{" "}
+            <b>{t(count === 1 ? "{count} idea" : "{count} ideas", { count })}</b>{" "}
             <span className="text-muted-foreground">
-              from your pillars {view === "board" ? "are in the Idea column" : "are on the calendar"}. Add or skip each, or all at once.
+              {view === "board"
+                ? t("from your pillars are in the Idea column. Add or skip each, or all at once.")
+                : t("from your pillars are on the calendar. Add or skip each, or all at once.")}
             </span>
           </span>
           <span className="ml-auto flex gap-1.5">
             <Button size="sm" variant="ghost" disabled={bulkPending} onClick={onPlanAgain}>
-              Plan again
+              {t("Plan again")}
             </Button>
             <Button size="sm" variant="outline" disabled={bulkPending} onClick={onDiscard}>
-              Discard
+              {t("Discard")}
             </Button>
             <Button size="sm" disabled={bulkPending} onClick={onAddAll}>
-              Add all {count}
+              {t("Add all {count}", { count })}
             </Button>
           </span>
         </>
@@ -322,6 +332,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   destructive?: boolean;
 }) {
+  const t = useT();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
@@ -331,7 +342,7 @@ export function ConfirmDialog({
         </DialogHeader>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button
             variant={destructive ? "destructive" : "default"}
@@ -390,11 +401,12 @@ function ScheduleForm({
 }) {
   const defaultDate = item.planned_for && item.planned_for >= today ? item.planned_for : today;
   const [when, setWhen] = useState<string | null>(() => brandDateTimeToIso(defaultDate, "10:00"));
+  const t = useT();
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Schedule “{item.title}”</DialogTitle>
-        <DialogDescription>Postbrain sends it to the channel at this time. You can unschedule it until then.</DialogDescription>
+        <DialogTitle>{t("Schedule “{title}”", { title: item.title })}</DialogTitle>
+        <DialogDescription>{t("Postbrain sends it to the channel at this time. You can unschedule it until then.")}</DialogDescription>
       </DialogHeader>
       <DateTimePicker defaultDate={defaultDate} defaultTime="10:00" onChange={setWhen} />
       {error ? (
@@ -404,10 +416,10 @@ function ScheduleForm({
       ) : null}
       <DialogFooter>
         <Button variant="outline" onClick={onCancel}>
-          Cancel
+          {t("Cancel")}
         </Button>
         <Button disabled={!when || pending} onClick={() => when && onSchedule(when)}>
-          {pending ? "Scheduling…" : "Schedule"}
+          {pending ? t("Scheduling…") : t("Schedule")}
         </Button>
       </DialogFooter>
     </>
@@ -427,11 +439,12 @@ const SHORTCUTS: [string, string][] = [
 ];
 
 export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  const t = useT();
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
+          <DialogTitle>{t("Keyboard shortcuts")}</DialogTitle>
         </DialogHeader>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
           {SHORTCUTS.map(([key, what]) => (
@@ -439,7 +452,7 @@ export function ShortcutsDialog({ open, onOpenChange }: { open: boolean; onOpenC
               <dt>
                 <Kbd>{key}</Kbd>
               </dt>
-              <dd className="text-muted-foreground">{what}</dd>
+              <dd className="text-muted-foreground">{t(what)}</dd>
             </div>
           ))}
         </dl>

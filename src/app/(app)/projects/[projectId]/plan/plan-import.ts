@@ -1,5 +1,6 @@
 // Parses a plan pasted from Google Sheets / Excel (tab-separated rows): date, title, rubric (optional), notes (optional).
 // Pure, so the dialog previews exactly what importPlan will receive.
+import { makeT, type T } from "@/lib/i18n/translate";
 import type { Rubric } from "./plan-rules";
 
 export type ParsedRow = {
@@ -50,7 +51,8 @@ export function parseDate(raw: string, today: string): string | null {
   return null;
 }
 
-export function parsePastedPlan(text: string, rubrics: Rubric[], today: string): ParsedRow[] {
+/** Pass the UI's `t` so row errors and warnings show in the user's language (English when omitted). */
+export function parsePastedPlan(text: string, rubrics: Rubric[], today: string, t: T = makeT("en")): ParsedRow[] {
   const byName = new Map(rubrics.map((r) => [r.name.trim().toLowerCase(), r]));
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const rows: ParsedRow[] = [];
@@ -71,12 +73,12 @@ export function parsePastedPlan(text: string, rubrics: Rubric[], today: string):
       rubricName: rubricCell || null,
       notes: notes ? notes.slice(0, 20_000) : null,
     };
-    if (cells.length < 2) row.error = "Needs at least a date and a title, separated by a tab";
-    else if (!titleCell) row.error = "No title";
-    else if (!planned_for) row.error = `Can't read the date “${dateCell}”`;
-    else if (planned_for < today) row.error = "This date has passed";
-    else if (rubricCell && !rubric) row.warning = `No rubric called “${rubricCell}”: imported without one`;
-    else if (titleCell.length > 200) row.warning = "Title cut to 200 characters";
+    if (cells.length < 2) row.error = t("Needs at least a date and a title, separated by a tab");
+    else if (!titleCell) row.error = t("No title");
+    else if (!planned_for) row.error = t("Can't read the date “{date}”", { date: dateCell });
+    else if (planned_for < today) row.error = t("This date has passed");
+    else if (rubricCell && !rubric) row.warning = t("No rubric called “{name}”: imported without one", { name: rubricCell });
+    else if (titleCell.length > 200) row.warning = t("Title cut to 200 characters");
     rows.push(row);
   });
   return rows;

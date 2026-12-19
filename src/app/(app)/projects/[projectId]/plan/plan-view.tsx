@@ -18,12 +18,14 @@ import {
 import { CalendarClockIcon, ClipboardPasteIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useId, useOptimistic, useRef, useState, useTransition } from "react";
+import { useCallback, useEffect, useId, useMemo, useOptimistic, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { AiMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { STATUS_STYLES } from "@/lib/constants";
+import type { T } from "@/lib/i18n/translate";
 import {
   acceptSuggestions,
   discardSuggestions,
@@ -96,24 +98,36 @@ const collision: CollisionDetection = (args) => {
   return hits.length > 0 ? hits : rectIntersection(args);
 };
 
-function sourceTitle(data: unknown) {
+function sourceTitle(data: unknown, t: T) {
   const source = data as DragSource | undefined;
-  if (!source) return "the post";
+  if (!source) return t("the post");
   return `"${source.kind === "item" ? source.item.title : source.idea.title}"`;
 }
-function targetLabel(id: string | number | undefined) {
+function targetLabel(id: string | number | undefined, t: T) {
   const s = String(id ?? "");
-  if (s.startsWith("col:")) return STATUS_STYLES[s.slice(4) as Status]?.label ?? s;
+  if (s.startsWith("col:")) {
+    const label = STATUS_STYLES[s.slice(4) as Status]?.label;
+    return label ? t(label) : s;
+  }
   if (s.startsWith("day:")) return formatDay(s.slice(4), true);
-  if (s === "tray") return "No date";
-  return "nowhere";
+  if (s === "tray") return t("No date");
+  return t("nowhere");
 }
-const announcements: Announcements = {
-  onDragStart: ({ active }) => `Picked up ${sourceTitle(active.data.current)}.`,
-  onDragOver: ({ active, over }) => (over ? `${sourceTitle(active.data.current)} is over ${targetLabel(over.id)}.` : `${sourceTitle(active.data.current)} is no longer over a target.`),
-  onDragEnd: ({ active, over }) => (over ? `Dropped ${sourceTitle(active.data.current)} on ${targetLabel(over.id)}.` : `${sourceTitle(active.data.current)} was dropped back.`),
-  onDragCancel: ({ active }) => `Cancelled. ${sourceTitle(active.data.current)} stays where it was.`,
-};
+function makeAnnouncements(t: T): Announcements {
+  const post = (data: unknown) => sourceTitle(data, t);
+  return {
+    onDragStart: ({ active }) => t("Picked up {post}.", { post: post(active.data.current) }),
+    onDragOver: ({ active, over }) =>
+      over
+        ? t("{post} is over {target}.", { post: post(active.data.current), target: targetLabel(over.id, t) })
+        : t("{post} is no longer over a target.", { post: post(active.data.current) }),
+    onDragEnd: ({ active, over }) =>
+      over
+        ? t("Dropped {post} on {target}.", { post: post(active.data.current), target: targetLabel(over.id, t) })
+        : t("{post} was dropped back.", { post: post(active.data.current) }),
+    onDragCancel: ({ active }) => t("Cancelled. {post} stays where it was.", { post: post(active.data.current) }),
+  };
+}
 
 export function PlanView({
   projectId,
@@ -137,6 +151,8 @@ export function PlanView({
   channels: Channel[];
 }) {
   const router = useRouter();
+  const t = useT();
+  const announcements = useMemo(() => makeAnnouncements(t), [t]);
   const rubricMap = new Map(rubrics.map((r) => [r.id, r]));
   const channelMap = new Map(channels.map((c) => [c.id, c]));
   const url = useUrlState(rubricMap, channelMap);
@@ -188,7 +204,7 @@ export function PlanView({
         toast.error(result.error);
         return;
       }
-      if (undo) toast.success(undo.label, { duration: 5000, action: { label: "Undo", onClick: () => move(id, undo.changes) } });
+      if (undo) toast.success(undo.label, { duration: 5000, action: { label: t("Undo"), onClick: () => move(id, undo.changes) } });
     });
   }
 
@@ -197,7 +213,7 @@ export function PlanView({
       patchItem({ id: item.id, status: "approved", scheduled_at: null });
       const result = await unscheduleFromPlan(projectId, item.id);
       if (result.error) toast.error(result.error);
-      else toast.success(`Unscheduled · back in Approved`);
+      else toast.success(t("Unscheduled · back in Approved"));
     });
   }
 
@@ -211,7 +227,7 @@ export function PlanView({
         return;
       }
       setScheduling(null);
-      toast.success(`Scheduled for ${formatDay(brandDayOf(when), true)}, ${brandTimeOf(when)}`);
+      toast.success(t("Scheduled for {day}, {time}", { day: formatDay(brandDayOf(when), true), time: brandTimeOf(when) }));
     });
   }
 
@@ -221,7 +237,7 @@ export function PlanView({
       hideIdeas([idea.id]);
       const result = await acceptSuggestions(projectId, [idea.id], day);
       if (result.error) toast.error(result.error);
-      else toast.success(day && day !== idea.planned_for ? `Added to ${formatDay(day, true)}` : "Added to the plan");
+      else toast.success(day && day !== idea.planned_for ? t("Added to {day}", { day: formatDay(day, true) }) : t("Added to the plan"));
     });
   }
 
@@ -230,14 +246,14 @@ export function PlanView({
       hideIdeas([idea.id]);
       const result = await skipSuggestion(projectId, idea.id);
       if (result.error || !result.skipped) {
-        toast.error(result.error ?? "Couldn't skip that idea.");
+        toast.error(result.error ?? t("Couldn't skip that idea."));
         return;
       }
       const skipped = result.skipped;
-      toast("Skipped", {
+      toast(t("Skipped"), {
         duration: 5000,
         action: {
-          label: "Undo",
+          label: t("Undo"),
           onClick: () =>
             startMove(async () => {
               const restored = await restoreSuggestion(projectId, skipped);
@@ -255,7 +271,7 @@ export function PlanView({
       hideIdeas(ids);
       const result = await acceptSuggestions(projectId, ids.slice(0, 100));
       if (result.error) toast.error(result.error);
-      else toast.success(`${ids.length} ${ids.length === 1 ? "idea" : "ideas"} added to the plan`);
+      else toast.success(t(ids.length === 1 ? "{count} idea added to the plan" : "{count} ideas added to the plan", { count: ids.length }));
     });
   }
 
@@ -264,7 +280,7 @@ export function PlanView({
       hideIdeas("all");
       const result = await discardSuggestions(projectId);
       if (result.error) toast.error(result.error);
-      else toast("Ideas discarded. You can plan again any time.");
+      else toast(t("Ideas discarded. You can plan again any time."));
     });
   }
 
@@ -273,7 +289,7 @@ export function PlanView({
       setPlanError(undefined);
       const result = await proposeMonth(projectId, month);
       if (result.error) setPlanError(result.error);
-      else toast.success(`${result.count} ideas are waiting on the ${url.view === "board" ? "board" : "calendar"}`);
+      else toast.success(t(url.view === "board" ? "{count} ideas are waiting on the board" : "{count} ideas are waiting on the calendar", { count: result.count ?? 0 }));
     });
   }
   const askPlan = () => (liveIdeas.length > 0 ? setConfirmReplace(true) : planWithAi());
@@ -319,7 +335,7 @@ export function PlanView({
     const verdict = check(source, targetId);
     if (!verdict) return;
     if (!verdict.ok) {
-      toast(verdict.reason);
+      toast(t(verdict.reason));
       return;
     }
     if (source.kind === "idea") {
@@ -331,12 +347,12 @@ export function PlanView({
       case "status": {
         const status = targetId.slice(4) as Status;
         if (!isMovable(item.status) || !isMovable(status)) return;
-        move(item.id, { status }, { changes: { status: item.status }, label: `Moved to ${STATUS_STYLES[status].label}` });
+        move(item.id, { status }, { changes: { status: item.status }, label: t("Moved to {status}", { status: t(STATUS_STYLES[status].label) }) });
         return;
       }
       case "date": {
         const day = targetId === "tray" ? null : targetId.slice(4);
-        move(item.id, { planned_for: day }, { changes: { planned_for: item.planned_for }, label: day ? `Moved to ${formatDay(day, true)}` : "Date cleared" });
+        move(item.id, { planned_for: day }, { changes: { planned_for: item.planned_for }, label: day ? t("Moved to {day}", { day: formatDay(day, true) }) : t("Date cleared") });
         return;
       }
       case "schedule":
@@ -389,8 +405,8 @@ export function PlanView({
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Tabs value={url.view} onValueChange={(v) => url.update({ view: v === "board" ? "board" : null }, "push")}>
             <TabsList>
-              <TabsTrigger value="calendar">Calendar</TabsTrigger>
-              <TabsTrigger value="board">Board</TabsTrigger>
+              <TabsTrigger value="calendar">{t("Calendar")}</TabsTrigger>
+              <TabsTrigger value="board">{t("Board")}</TabsTrigger>
             </TabsList>
           </Tabs>
           <div className="flex flex-wrap items-center gap-2">
@@ -398,11 +414,11 @@ export function PlanView({
               <>
                 <Button variant="ghost" size="sm" className="h-9 gap-2" onClick={() => setWeekOpen(true)}>
                   <CalendarClockIcon />
-                  Schedule my week
+                  {t("Schedule my week")}
                 </Button>
                 <Button variant="ghost" size="sm" className="h-9 gap-2" onClick={() => setImportOpen(true)}>
                   <ClipboardPasteIcon />
-                  Import
+                  {t("Import")}
                 </Button>
               </>
             ) : null}
@@ -414,7 +430,7 @@ export function PlanView({
               onClick={askPlan}
             >
               <AiMark className="size-5 rounded-md [&_svg]:size-3" />
-              {planning ? "Planning…" : "Plan with AI"}
+              {planning ? t("Planning…") : t("Plan with AI")}
             </Button>
             {canEdit ? (
               <QuickAdd
@@ -426,7 +442,7 @@ export function PlanView({
                 trigger={
                   <Button size="sm" className="h-9 gap-2">
                     <PlusIcon />
-                    New idea
+                    {t("New idea")}
                     <Kbd className="hidden sm:inline-flex">N</Kbd>
                   </Button>
                 }
@@ -437,11 +453,11 @@ export function PlanView({
 
         {rubrics.length === 0 ? (
           <p className="rounded-xl border border-dashed bg-card/60 px-3 py-2.5 text-sm text-muted-foreground">
-            Plans are built from rubrics.{" "}
+            {t("Plans are built from rubrics.")}{" "}
             <Link href={`/projects/${projectId}/rubrics`} className="font-medium text-foreground underline underline-offset-4">
-              Add a pillar
+              {t("Add a pillar")}
             </Link>{" "}
-            and Plan with AI fills the month for you.
+            {t("and Plan with AI fills the month for you.")}
           </p>
         ) : (
           <PlanFilters
@@ -473,15 +489,16 @@ export function PlanView({
 
         {filtering && shownItems.length === 0 && shownIdeas.length === 0 ? (
           <p className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            No posts match these filters.
+            {t("No posts match these filters.")}
             <Button variant="link" size="sm" className="h-auto p-0" onClick={clearFilters}>
-              Clear filters
+              {t("Clear filters")}
             </Button>
           </p>
         ) : null}
         {!filtering && liveItems.length === 0 && liveIdeas.length === 0 && rubrics.length > 0 && !planning ? (
           <p className="text-sm text-muted-foreground">
-            Nothing planned for this month yet. Use <b className="font-medium text-foreground">Plan with AI</b>, or press <Kbd>N</Kbd> to add an idea.
+            {t("Nothing planned for this month yet. Use")} <b className="font-medium text-foreground">{t("Plan with AI")}</b>
+            {t(", or press")} <Kbd>N</Kbd> {t("to add an idea.")}
           </p>
         ) : null}
 
@@ -494,7 +511,7 @@ export function PlanView({
           onDragCancel={endDrag}
           accessibility={{
             announcements,
-            screenReaderInstructions: { draggable: "Press Space to pick up the card. Use the arrow keys to move it, Space to drop it, Escape to cancel." },
+            screenReaderInstructions: { draggable: t("Press Space to pick up the card. Use the arrow keys to move it, Space to drop it, Escape to cancel.") },
           }}
         >
           {url.view === "board" ? (
@@ -506,24 +523,24 @@ export function PlanView({
         </DndContext>
 
         <p className="hidden text-xs text-muted-foreground md:block">
-          Drag cards to move them. Press <Kbd>?</Kbd> for shortcuts.
+          {t("Drag cards to move them. Press")} <Kbd>?</Kbd> {t("for shortcuts.")}
         </p>
       </div>
 
       <ConfirmDialog
         open={confirmReplace}
         onOpenChange={setConfirmReplace}
-        title={`Replace the ${liveIdeas.length} waiting ${liveIdeas.length === 1 ? "idea" : "ideas"}?`}
-        description="Planning again swaps the ideas you haven't added or skipped for a fresh set. Posts already in your plan stay as they are."
-        confirm="Plan again"
+        title={t(liveIdeas.length === 1 ? "Replace the {count} waiting idea?" : "Replace the {count} waiting ideas?", { count: liveIdeas.length })}
+        description={t("Planning again swaps the ideas you haven't added or skipped for a fresh set. Posts already in your plan stay as they are.")}
+        confirm={t("Plan again")}
         onConfirm={planWithAi}
       />
       <ConfirmDialog
         open={confirmDiscard}
         onOpenChange={setConfirmDiscard}
-        title={`Discard ${liveIdeas.length} ${liveIdeas.length === 1 ? "idea" : "ideas"}?`}
-        description="You can plan again any time. Posts already in your plan stay as they are."
-        confirm="Discard"
+        title={t(liveIdeas.length === 1 ? "Discard {count} idea?" : "Discard {count} ideas?", { count: liveIdeas.length })}
+        description={t("You can plan again any time. Posts already in your plan stay as they are.")}
+        confirm={t("Discard")}
         destructive
         onConfirm={discardAll}
       />

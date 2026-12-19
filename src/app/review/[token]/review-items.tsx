@@ -4,6 +4,7 @@ import { CheckIcon, MessageSquareIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -28,6 +29,7 @@ const STATUS_LABEL: Record<ReviewItem["status"], { text: string; className: stri
 
 function ItemCard({ item, token, name, needName }: { item: ReviewItem; token: string; name: string; needName: () => boolean }) {
   const router = useRouter();
+  const t = useT();
   const [asking, setAsking] = useState(false);
   const [comment, setComment] = useState("");
   const [error, setError] = useState<string>();
@@ -43,7 +45,7 @@ function ItemCard({ item, token, name, needName }: { item: ReviewItem; token: st
         setError(r.error);
         return;
       }
-      toast.success(r.ok === "approved" ? "Approved. Thank you!" : "Sent back with your comment. The team will update it.");
+      toast.success(t(r.ok === "approved" ? "Approved. Thank you!" : "Sent back with your comment. The team will update it."));
       setAsking(false);
       setComment("");
       router.refresh();
@@ -54,7 +56,7 @@ function ItemCard({ item, token, name, needName }: { item: ReviewItem; token: st
     <article className="flex flex-col gap-3 rounded-2xl border bg-card p-4 sm:p-5">
       <header className="flex flex-wrap items-center gap-2">
         <h2 className="min-w-0 flex-1 font-heading text-base font-semibold">{item.title}</h2>
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${status.className}`}>{status.text}</span>
+        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${status.className}`}>{t(status.text)}</span>
       </header>
       <p className="text-xs text-muted-foreground">{item.dateLabel}</p>
       {item.preview}
@@ -70,18 +72,18 @@ function ItemCard({ item, token, name, needName }: { item: ReviewItem; token: st
             <Textarea
               value={comment}
               onChange={(e) => setComment(e.target.value)}
-              placeholder="What should change?"
-              aria-label="What should change?"
+              placeholder={t("What should change?")}
+              aria-label={t("What should change?")}
               maxLength={2000}
               rows={3}
               autoFocus
             />
             <div className="flex gap-2">
               <Button type="submit" disabled={pending || !comment.trim()}>
-                {pending ? "Sending…" : "Send to the team"}
+                {t(pending ? "Sending…" : "Send to the team")}
               </Button>
               <Button type="button" variant="ghost" onClick={() => setAsking(false)}>
-                Cancel
+                {t("Cancel")}
               </Button>
             </div>
           </form>
@@ -89,11 +91,11 @@ function ItemCard({ item, token, name, needName }: { item: ReviewItem; token: st
           <div className="flex flex-wrap gap-2">
             <Button disabled={pending} onClick={() => act("approve")}>
               <CheckIcon />
-              {pending ? "Saving…" : "Approve"}
+              {t(pending ? "Saving…" : "Approve")}
             </Button>
             <Button variant="outline" disabled={pending} onClick={() => setAsking(true)}>
               <MessageSquareIcon />
-              Request changes
+              {t("Request changes")}
             </Button>
           </div>
         )
@@ -109,6 +111,7 @@ function ItemCard({ item, token, name, needName }: { item: ReviewItem; token: st
 
 /** Guest name is asked once and kept in this browser only (localStorage). */
 export function ReviewItems({ token, items }: { token: string; items: ReviewItem[] }) {
+  const t = useT();
   const [name, setName] = useState("");
   const [nameError, setNameError] = useState(false);
 
@@ -132,14 +135,14 @@ export function ReviewItems({ token, items }: { token: string; items: ReviewItem
       {anyWaiting ? (
         <div className="flex flex-col gap-1.5 rounded-2xl border bg-card p-4">
           <label htmlFor="guest-name" className="text-sm font-medium">
-            Your name
+            {t("Your name")}
           </label>
           <Input
             id="guest-name"
             value={name}
             maxLength={60}
             autoComplete="name"
-            placeholder="So the team knows who approved"
+            placeholder={t("So the team knows who approved")}
             aria-invalid={nameError || undefined}
             onChange={(e) => {
               setName(e.target.value);
@@ -149,7 +152,7 @@ export function ReviewItems({ token, items }: { token: string; items: ReviewItem
           />
           {nameError ? (
             <p role="alert" className="text-sm text-destructive">
-              Enter your name first.
+              {t("Enter your name first.")}
             </p>
           ) : null}
         </div>

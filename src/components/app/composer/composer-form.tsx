@@ -23,6 +23,7 @@ import {
 import { RUBRIC_COLOR_STYLES } from "@/lib/constants";
 import { REPEAT_KINDS, ruleLabel, weekdayOf, type RepeatRule } from "@/lib/recurrence";
 import { signatureFor } from "@/lib/signatures";
+import { useT } from "@/components/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 import {
   EMPTY_STATE,
@@ -76,6 +77,7 @@ export function ComposerForm({ projectId, onDone }: { projectId: string; onDone:
 
 function Composer({ projectId, options, onDone }: { projectId: string; options: NewPostOptions; onDone: () => void }) {
   const router = useRouter();
+  const t = useT();
   const { channels: brandChannels, rubrics, signatures } = options;
   const [title, setTitle] = useState("");
   const [notes, setNotes] = useState("");
@@ -168,19 +170,19 @@ function Composer({ projectId, options, onDone }: { projectId: string; options: 
       ...g,
       where:
         g.keys[0] === NO_CHANNEL
-          ? "added at the end"
-          : `added to ${g.keys.map((k) => picked.find((c) => c.id === k)?.name ?? "").join(", ")}`,
+          ? t("added at the end")
+          : t("added to {channels}", { channels: g.keys.map((k) => picked.find((c) => c.id === k)?.name ?? "").join(", ") }),
     }));
-  }, [target, targetChannel, picked, customIds, signatures, state.signatureOff]);
+  }, [target, targetChannel, picked, customIds, signatures, state.signatureOff, t]);
 
   function adapt() {
     const [first, ...others] = channelIds;
     if (!state.text.trim()) {
-      setError("Write the text for all channels first, then adapt it.");
+      setError(t("Write the text for all channels first, then adapt it."));
       return;
     }
     if (!title.trim()) {
-      setError("Give the post a title first.");
+      setError(t("Give the post a title first."));
       return;
     }
     const before = state.custom;
@@ -197,7 +199,7 @@ function Composer({ projectId, options, onDone }: { projectId: string; options: 
       });
       setBusy(null);
       if (res.error || !res.versions) {
-        setError(res.error ?? "Couldn't adapt the text. Try again.");
+        setError(res.error ?? t("Couldn't adapt the text. Try again."));
         return;
       }
       const versions = res.versions;
@@ -207,9 +209,9 @@ function Composer({ projectId, options, onDone }: { projectId: string; options: 
         youtube: { ...s.youtube, ...Object.fromEntries(versions.flatMap((v) => (v.youtube ? [[v.channel_id, v.youtube]] : []))) },
       }));
       if (versions[0]) setTab(versions[0].channel_id);
-      toast.success(`Custom text written for ${versions.length} channel${versions.length === 1 ? "" : "s"}`, {
-        description: "Check each tab before saving.",
-        action: { label: "Undo", onClick: () => setState((s) => ({ ...s, custom: before })) },
+      toast.success(t(versions.length === 1 ? "Custom text written for {count} channel" : "Custom text written for {count} channels", { count: versions.length }), {
+        description: t("Check each tab before saving."),
+        action: { label: t("Undo"), onClick: () => setState((s) => ({ ...s, custom: before })) },
       });
     });
   }
@@ -217,11 +219,11 @@ function Composer({ projectId, options, onDone }: { projectId: string; options: 
   function save(next: "save" | "write") {
     const name = title.trim();
     if (!name) {
-      setError("Give the post a title.");
+      setError(t("Give the post a title."));
       return;
     }
     if (repeat && REPEAT_KINDS[rule.every ?? "week"].usesWeekdays && rule.weekdays.length === 0) {
-      setError("Pick at least one day to repeat on.");
+      setError(t("Pick at least one day to repeat on."));
       return;
     }
     const ids: (string | null)[] = channelIds.length ? channelIds : [null];
@@ -243,21 +245,23 @@ function Composer({ projectId, options, onDone }: { projectId: string; options: 
       });
       setBusy(null);
       if (result.error || !result.id) {
-        setError(result.error ?? "Couldn't save the post. Try again.");
+        setError(result.error ?? t("Couldn't save the post. Try again."));
         return;
       }
       const href = `/projects/${projectId}/items/${result.id}`;
-      const kind = written ? "Draft" : "Idea";
-      const where = versions.length > 1 ? ` for ${versions.length} channels` : "";
+      const saved =
+        versions.length > 1
+          ? t(written ? "Draft saved for {count} channels" : "Idea saved for {count} channels", { count: versions.length })
+          : t(written ? "Draft saved" : "Idea saved");
       const what = repeat
-        ? `${kind} saved${where}, ↻ ${ruleLabel(rule)} (${result.count ?? 1} posts)`
-        : `${kind} saved${where}${date ? ` for ${formatDay(date)}` : " · no date yet"}`;
+        ? `${saved}, ↻ ${t("{rule} ({count} posts)", { rule: ruleLabel(rule), count: result.count ?? 1 })}`
+        : `${saved}${date ? ` · ${formatDay(date)}` : ` · ${t("no date yet")}`}`;
       onDone();
       if (next === "write") {
         toast.success(what);
         router.push(href);
       } else {
-        toast.success(what, { action: { label: "Open", onClick: () => router.push(href) } });
+        toast.success(what, { action: { label: t("Open"), onClick: () => router.push(href) } });
       }
     });
   }
@@ -279,22 +283,22 @@ function Composer({ projectId, options, onDone }: { projectId: string; options: 
             autoFocus
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            placeholder="What's the post about?"
-            aria-label="Title or idea"
+            placeholder={t("What's the post about?")}
+            aria-label={t("Title or idea")}
             maxLength={200}
             disabled={pending}
           />
           <div className="flex flex-col gap-1.5">
-            <span className="text-xs font-medium text-muted-foreground">Channels</span>
+            <span className="text-xs font-medium text-muted-foreground">{t("Channels")}</span>
             <ChannelChips channels={brandChannels} selected={channelIds} onToggle={toggleChannel} projectId={projectId} disabled={pending} />
           </div>
           <div className="flex flex-col overflow-hidden rounded-xl border bg-card focus-within:ring-3 focus-within:ring-ring/30">
             <div className="flex flex-wrap items-center gap-2 border-b px-2 py-1">
               <span className="pl-1 text-xs font-medium">
                 {target === "all" ? (
-                  customIds.size > 0 ? "Text for the other channels" : "Text for all channels"
+                  customIds.size > 0 ? t("Text for the other channels") : t("Text for all channels")
                 ) : (
-                  <>Custom text for {targetChannel?.name}</>
+                  t("Custom text for {channel}", { channel: targetChannel?.name ?? "" })
                 )}
               </span>
               <span className="ml-auto flex items-center">
@@ -308,8 +312,8 @@ function Composer({ projectId, options, onDone }: { projectId: string; options: 
               onKeyDown={(e) => {
                 if (formatting) formatShortcut(e, setText);
               }}
-              placeholder="Write the post, or leave it empty and save the idea."
-              aria-label={target === "all" ? "Post text" : `Custom text for ${targetChannel?.name}`}
+              placeholder={t("Write the post, or leave it empty and save the idea.")}
+              aria-label={target === "all" ? t("Post text") : t("Custom text for {channel}", { channel: targetChannel?.name ?? "" })}
               rows={7}
               maxLength={20_000}
               disabled={pending}
@@ -318,7 +322,7 @@ function Composer({ projectId, options, onDone }: { projectId: string; options: 
             {target !== "all" ? (
               <div className="border-t px-3 py-1.5">
                 <Button type="button" variant="ghost" size="xs" onClick={() => setCustom(target, false)}>
-                  Use the text for all channels instead
+                  {t("Use the text for all channels instead")}
                 </Button>
               </div>
             ) : null}
@@ -327,8 +331,8 @@ function Composer({ projectId, options, onDone }: { projectId: string; options: 
           <Textarea
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder="Notes for the AI (optional): facts, links, the angle you want"
-            aria-label="Notes for the AI"
+            placeholder={t("Notes for the AI (optional): facts, links, the angle you want")}
+            aria-label={t("Notes for the AI")}
             rows={2}
             maxLength={20_000}
             disabled={pending}
@@ -336,13 +340,13 @@ function Composer({ projectId, options, onDone }: { projectId: string; options: 
           />
           <div className="grid gap-2 sm:grid-cols-2">
             <SelectField
-              aria-label="Pillar"
+              aria-label={t("Pillar")}
               value={rubricId}
               onValueChange={pickRubric}
-              placeholder="No pillar"
+              placeholder={t("No pillar")}
               disabled={pending}
               options={[
-                { value: "", label: "No pillar" },
+                { value: "", label: t("No pillar") },
                 ...rubrics.map((r) => ({
                   value: r.id,
                   label: r.name,
@@ -350,17 +354,17 @@ function Composer({ projectId, options, onDone }: { projectId: string; options: 
                 })),
               ]}
             />
-            <DatePicker aria-label="Planned date" value={date} onChange={setDate} placeholder="No date" clearable />
+            <DatePicker aria-label={t("Planned date")} value={date} onChange={setDate} placeholder={t("No date")} clearable />
           </div>
           <label className="flex w-fit cursor-pointer items-center gap-2 text-sm">
-            <Switch checked={repeat} onCheckedChange={toggleRepeat} aria-label="Repeat" disabled={pending} />
-            Repeat
+            <Switch checked={repeat} onCheckedChange={toggleRepeat} aria-label={t("Repeat")} disabled={pending} />
+            {t("Repeat")}
             {repeat ? <span className="text-xs text-muted-foreground">↻ {ruleLabel(rule)}</span> : null}
           </label>
           {repeat ? (
             <div className="rounded-xl border bg-muted/40 p-3">
               <RepeatPicker value={rule} onChange={setRule} startsOn={startsOn} />
-              <p className="mt-2 text-xs text-muted-foreground">The first post is this one; the others are planned as ideas with the same channels.</p>
+              <p className="mt-2 text-xs text-muted-foreground">{t("The first post is this one; the others are planned as ideas with the same channels.")}</p>
             </div>
           ) : null}
         </div>
@@ -386,16 +390,16 @@ function Composer({ projectId, options, onDone }: { projectId: string; options: 
           </p>
         ) : (
           <span className="hidden text-xs text-muted-foreground sm:block">
-            {channelIds.length > 1 ? `One post, ${channelIds.length} channel versions` : "Enter in the title saves"}
+            {channelIds.length > 1 ? t("One post, {count} channel versions", { count: channelIds.length }) : t("Enter in the title saves")}
           </span>
         )}
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
           <Button type="submit" variant="outline" disabled={pending}>
-            {busy === "save" ? "Saving…" : written ? "Save draft" : "Save idea"}
+            {busy === "save" ? t("Saving…") : written ? t("Save draft") : t("Save idea")}
           </Button>
           <Button type="button" disabled={pending} onClick={() => save("write")}>
             <AiMark className="size-4" />
-            {busy === "write" ? "Opening…" : written ? "Save & open editor" : "Write drafts with AI"}
+            {busy === "write" ? t("Opening…") : written ? t("Save & open editor") : t("Write drafts with AI")}
           </Button>
         </div>
       </div>

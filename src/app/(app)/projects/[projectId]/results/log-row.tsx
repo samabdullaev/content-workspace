@@ -6,6 +6,7 @@ import { useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/components/i18n/i18n-provider";
 import { PLATFORMS, RUBRIC_COLOR_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { logResults } from "./actions";
@@ -46,6 +47,7 @@ export function LogRow({
   canEdit: boolean;
   capturedLabel: string | null;
 }) {
+  const t = useT();
   const [values, setValues] = useState(() => fromLatest(post));
   const [felt, setFelt] = useState<boolean | null>(post.latest?.felt_right ?? null);
   const [note, setNote] = useState(post.latest?.note ?? "");
@@ -68,7 +70,7 @@ export function LogRow({
       return;
     }
     if (invalid.length) {
-      setError(`Numbers only: ${invalid.map((k) => METRIC_LABELS[k]).join(", ")}.`);
+      setError(t("Numbers only: {fields}.", { fields: invalid.map((k) => t(METRIC_LABELS[k])).join(", ") }));
       return;
     }
     setError(null);
@@ -109,22 +111,22 @@ export function LogRow({
                 {rubric.name}
               </span>
             ) : (
-              <span>No pillar</span>
+              <span>{t("No pillar")}</span>
             )}
             {channel ? <span>{`${channel.name} · ${PLATFORMS[channel.platform].label}`}</span> : null}
           </p>
         </div>
         <p className="text-xs text-muted-foreground tabular-nums">
           {post.captures === 0 ? (
-            <span className="rounded-full bg-[#ffede5] px-2 py-0.5 font-medium text-[#b23d0c]">No results yet</span>
+            <span className="rounded-full bg-[#ffede5] px-2 py-0.5 font-medium text-[#b23d0c]">{t("No results yet")}</span>
           ) : (
             <>
-              {post.reach !== null ? <span className="mr-2 font-medium text-foreground">{formatPercent(post.reach)} of subscribers</span> : null}
-              {post.captures === 1 ? "1 capture" : `${post.captures} captures`}
-              {capturedLabel ? ` · last ${capturedLabel}` : ""}
+              {post.reach !== null ? <span className="mr-2 font-medium text-foreground">{t("{percent} of subscribers", { percent: formatPercent(post.reach) })}</span> : null}
+              {t(post.captures === 1 ? "{count} capture" : "{count} captures", { count: post.captures })}
+              {capturedLabel ? ` · ${t("last {date}", { date: capturedLabel })}` : ""}
               {post.latest?.source === "telegram_preview" ? (
-                <span title="Autopilot read these from the channel's public preview. Telegram rounds counters, so they're approximate.">
-                  {" · auto from Telegram, approximate"}
+                <span title={t("Autopilot read these from the channel's public preview. Telegram rounds counters, so they're approximate.")}>
+                  {` · ${t("auto from Telegram, approximate")}`}
                 </span>
               ) : null}
             </>
@@ -140,11 +142,11 @@ export function LogRow({
           onKeyDown={(e) => {
             if (e.key === "Enter" && e.target instanceof HTMLInputElement && !e.nativeEvent.isComposing) submit(e);
           }}
-          className="flex flex-col gap-2" aria-label={`Log results for ${post.title}`}>
+          className="flex flex-col gap-2" aria-label={t("Log results for {title}", { title: post.title })}>
           <div className="grid grid-cols-3 gap-2 sm:grid-cols-6">
             {METRIC_KEYS.map((k, i) => (
               <label key={k} className="flex min-w-0 flex-col gap-1">
-                <span className="text-[11px] font-medium text-muted-foreground">{METRIC_LABELS[k]}</span>
+                <span className="text-[11px] font-medium text-muted-foreground">{t(METRIC_LABELS[k])}</span>
                 <Input
                   data-results-first={i === 0 ? "" : undefined}
                   inputMode="numeric"
@@ -160,12 +162,12 @@ export function LogRow({
             ))}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <div role="group" aria-label="Felt right?" className="flex gap-1">
+            <div role="group" aria-label={t("Felt right?")} className="flex gap-1">
               <Button
                 type="button"
                 variant="outline"
                 size="icon-sm"
-                aria-label="Felt right"
+                aria-label={t("Felt right")}
                 aria-pressed={felt === true}
                 onClick={() => setFelt((f) => (f === true ? null : true))}
                 className={cn(felt === true && "border-[#18794e]/40 bg-[#e5f6ec] text-[#18794e] hover:bg-[#e5f6ec]")}
@@ -176,7 +178,7 @@ export function LogRow({
                 type="button"
                 variant="outline"
                 size="icon-sm"
-                aria-label="Felt off"
+                aria-label={t("Felt off")}
                 aria-pressed={felt === false}
                 onClick={() => setFelt((f) => (f === false ? null : false))}
                 className={cn(felt === false && "border-[#a8264b]/40 bg-[#ffe9ee] text-[#a8264b] hover:bg-[#ffe9ee]")}
@@ -185,8 +187,8 @@ export function LogRow({
               </Button>
             </div>
             <Input
-              aria-label="Note"
-              placeholder="Note (optional): what happened?"
+              aria-label={t("Note")}
+              placeholder={t("Note (optional): what happened?")}
               maxLength={500}
               value={note}
               onChange={(e) => setNote(e.target.value)}
@@ -194,7 +196,7 @@ export function LogRow({
             />
             <Button type="submit" size="sm" disabled={pending || !dirty} className="min-w-20">
               {pending ? <Loader2Icon className="animate-spin" /> : null}
-              {pending ? "Saving…" : post.captures ? "Update" : "Save"}
+              {pending ? t("Saving…") : post.captures ? t("Update") : t("Save")}
             </Button>
           </div>
           {error ? (
@@ -207,7 +209,7 @@ export function LogRow({
         <dl className="grid grid-cols-3 gap-2 sm:grid-cols-6">
           {METRIC_KEYS.map((k) => (
             <div key={k} className="flex flex-col">
-              <dt className="text-[11px] font-medium text-muted-foreground">{METRIC_LABELS[k]}</dt>
+              <dt className="text-[11px] font-medium text-muted-foreground">{t(METRIC_LABELS[k])}</dt>
               <dd className="font-mono text-sm tabular-nums">{post.latest![k] == null ? "–" : formatCount(post.latest![k]!)}</dd>
             </div>
           ))}

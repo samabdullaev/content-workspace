@@ -3,12 +3,15 @@ import { AppSidebar } from "@/components/app/app-sidebar";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getProjectShell } from "@/lib/data/projects";
+import { I18nProvider } from "@/components/i18n/i18n-provider";
+import { getLocale } from "@/lib/i18n/server";
 
 async function Shell({ params, children }: { params: LayoutProps<"/projects/[projectId]">["params"]; children: React.ReactNode }) {
   const { projectId } = await params;
-  const shell = await getProjectShell(projectId);
+  const [shell, locale] = await Promise.all([getProjectShell(projectId), getLocale()]);
 
   return (
+    <I18nProvider locale={locale}>
     <SidebarProvider className="bg-frame">
       <AppSidebar {...shell} />
       <SidebarInset className="relative min-w-0 border bg-panel md:peer-data-[variant=inset]:shadow-none">
@@ -19,6 +22,7 @@ async function Shell({ params, children }: { params: LayoutProps<"/projects/[pro
         {children}
       </SidebarInset>
     </SidebarProvider>
+    </I18nProvider>
   );
 }
 

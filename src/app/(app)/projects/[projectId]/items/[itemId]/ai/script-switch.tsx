@@ -2,6 +2,7 @@
 
 import { ChevronDownIcon, LanguagesIcon } from "lucide-react";
 import { useMemo, useState, useTransition } from "react";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -31,6 +32,7 @@ export function ScriptSwitch({
   onConvert: (next: string, script: UzScript) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [target, setTarget] = useState<UzScript | null>(null);
   const [keep, setKeep] = useState<string[] | null>(null);
@@ -65,7 +67,7 @@ export function ScriptSwitch({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger
-        render={<Button type="button" variant="outline" size="sm" disabled={disabled || !value.trim()} aria-label="Uzbek script" />}
+        render={<Button type="button" variant="outline" size="sm" disabled={disabled || !value.trim()} aria-label={t("Uzbek script")} />}
       >
         <LanguagesIcon />
         {UZ_SCRIPT_LABELS[current]}
@@ -73,8 +75,8 @@ export function ScriptSwitch({
       </PopoverTrigger>
       <PopoverContent align="start" className="w-96 max-w-[calc(100vw-2rem)] gap-3 p-3">
         <div className="flex flex-col gap-1">
-          <p className="text-xs font-medium text-muted-foreground">Convert the post to</p>
-          <div role="radiogroup" aria-label="Uzbek script" className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
+          <p className="text-xs font-medium text-muted-foreground">{t("Convert the post to")}</p>
+          <div role="radiogroup" aria-label={t("Uzbek script")} className="grid grid-cols-3 gap-1 rounded-lg bg-muted p-1">
             {SCRIPTS.map((script) => {
               const selected = (target ?? current) === script;
               return (
@@ -83,7 +85,7 @@ export function ScriptSwitch({
                   type="button"
                   role="radio"
                   aria-checked={selected}
-                  title={HINTS[script]}
+                  title={t(HINTS[script])}
                   onClick={() => setTarget(script === current ? null : script)}
                   className={cn(
                     "cursor-pointer rounded-md px-2 py-1.5 text-sm font-medium transition-colors",
@@ -91,12 +93,12 @@ export function ScriptSwitch({
                   )}
                 >
                   {UZ_SCRIPT_LABELS[script]}
-                  {script === current ? <span className="sr-only"> (current)</span> : null}
+                  {script === current ? <span className="sr-only"> ({t("current")})</span> : null}
                 </button>
               );
             })}
           </div>
-          <p className="text-xs text-muted-foreground">{HINTS[target ?? current]}</p>
+          <p className="text-xs text-muted-foreground">{t(HINTS[target ?? current])}</p>
         </div>
 
         {error ? (
@@ -105,28 +107,30 @@ export function ScriptSwitch({
           </p>
         ) : target === null ? (
           <p className="text-sm text-muted-foreground">
-            The post is in {UZ_SCRIPT_LABELS[current]}. Pick another script to see a preview. Links, @handles, #hashtags, [slots] and
-            glossary terms stay as they are.
+            {t(
+              "The post is in {script}. Pick another script to see a preview. Links, @handles, #hashtags, [slots] and glossary terms stay as they are.",
+              { script: UZ_SCRIPT_LABELS[current] },
+            )}
           </p>
         ) : preview === null ? (
           <p className="text-sm text-muted-foreground" aria-busy={loading}>
-            Loading the glossary…
+            {t("Loading the glossary…")}
           </p>
         ) : (
           <>
             <div
-              aria-label="Preview"
+              aria-label={t("Preview")}
               className="max-h-64 overflow-y-auto overscroll-contain rounded-lg border bg-card p-2.5 text-[13.5px] leading-relaxed break-words whitespace-pre-wrap"
             >
               {preview}
             </div>
-            <p className="text-xs text-muted-foreground">Check loanwords before publishing: some (like ts/s or e/э) can need a fix by hand.</p>
+            <p className="text-xs text-muted-foreground">{t("Check loanwords before publishing: some (like ts/s or e/э) can need a fix by hand.")}</p>
             <div className="flex justify-end gap-2">
               <Button type="button" size="sm" variant="ghost" onClick={() => setTarget(null)}>
-                Cancel
+                {t("Cancel")}
               </Button>
               <Button type="button" size="sm" onClick={apply}>
-                Convert to {UZ_SCRIPT_LABELS[target]}
+                {t("Convert to {script}", { script: UZ_SCRIPT_LABELS[target] })}
               </Button>
             </div>
           </>

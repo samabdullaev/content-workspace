@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { SelectField } from "@/components/app/controls/select-field";
 import { LogoMark, TelegramMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -49,12 +50,13 @@ function StepIcon({ state, n }: { state: StepState; n: number }) {
 const STEP_TITLES = ["Find your channel", "Add the bot as admin", "Prove it's yours"];
 
 function Rail({ states }: { states: StepState[] }) {
+  const t = useT();
   return (
     <ol className="flex gap-3 border-b p-4 sm:flex-col sm:gap-4 sm:border-r sm:border-b-0 sm:p-5">
       {STEP_TITLES.map((title, i) => (
         <li key={title} className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none" aria-current={states[i] === "active" || states[i] === "checking" ? "step" : undefined}>
           <StepIcon state={states[i]} n={i + 1} />
-          <span className={cn("text-xs font-medium sm:text-sm", states[i] === "pending" && "text-muted-foreground", "max-sm:sr-only")}>{title}</span>
+          <span className={cn("text-xs font-medium sm:text-sm", states[i] === "pending" && "text-muted-foreground", "max-sm:sr-only")}>{t(title)}</span>
         </li>
       ))}
     </ol>
@@ -72,6 +74,7 @@ function Diagram({ connected }: { connected: boolean }) {
 }
 
 function CopyCode({ code }: { code: string }) {
+  const t = useT();
   return (
     <div className="flex flex-wrap items-center gap-2">
       <code className="rounded-lg border bg-panel px-3 py-2 font-mono text-sm">{code}</code>
@@ -82,13 +85,13 @@ function CopyCode({ code }: { code: string }) {
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(code);
-            toast.success("Code copied");
+            toast.success(t("Code copied"));
           } catch {
-            toast.error("Couldn't copy. Select the code and copy it by hand.");
+            toast.error(t("Couldn't copy. Select the code and copy it by hand."));
           }
         }}
       >
-        <CopyIcon /> Copy
+        <CopyIcon /> {t("Copy")}
       </Button>
     </div>
   );
@@ -146,6 +149,7 @@ function WizardBody({
   defaultLanguage: Language;
   onClose: () => void;
 }) {
+  const t = useT();
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
   const [input, setInput] = useState(target.kind === "connect" ? (target.handle ?? "") : "");
   const [preview, setPreview] = useState<ChannelPreview>();
@@ -173,7 +177,7 @@ function WizardBody({
       const r = await lookupChannel(projectId, v);
       if (r.error || !r.preview) {
         setPreview(undefined);
-        setLookupError(r.error ?? "Couldn't find that channel.");
+        setLookupError(r.error ?? t("Couldn't find that channel."));
       } else {
         setPreview(r.preview);
         setInput(r.preview.username);
@@ -239,7 +243,7 @@ function WizardBody({
       fd.set("role", role);
       const r = await addChannel(projectId, {}, fd);
       if (r.error || !r.id) {
-        setCreateError(r.error ?? "Couldn't add the channel.");
+        setCreateError(r.error ?? t("Couldn't add the channel."));
         return;
       }
       setChannelId(r.id);
@@ -263,10 +267,10 @@ function WizardBody({
           {step === 1 ? (
             <>
               <div>
-                <h3 className="font-heading text-base font-semibold">Find your channel</h3>
-                <p className="text-sm text-muted-foreground">The channel must be public, so it has an @username.</p>
+                <h3 className="font-heading text-base font-semibold">{t("Find your channel")}</h3>
+                <p className="text-sm text-muted-foreground">{t("The channel must be public, so it has an @username.")}</p>
               </div>
-              <Field label="Channel" htmlFor="tg-username">
+              <Field label={t("Channel")} htmlFor="tg-username">
                 <div className="flex gap-2">
                   <Input
                     id="tg-username"
@@ -279,7 +283,7 @@ function WizardBody({
                         lookup();
                       }
                     }}
-                    placeholder="@channel or t.me link"
+                    placeholder={t("@channel or t.me link")}
                     autoComplete="off"
                     autoFocus
                     aria-invalid={Boolean(lookupError)}
@@ -288,7 +292,7 @@ function WizardBody({
                     lastLookup.current = "";
                     lookup();
                   }}>
-                    {looking ? "Looking…" : "Find"}
+                    {looking ? t("Looking…") : t("Find")}
                   </Button>
                 </div>
               </Field>
@@ -304,23 +308,23 @@ function WizardBody({
                     <p className="truncate font-medium">{preview.title}</p>
                     <p className="text-xs text-muted-foreground">
                       {preview.username}
-                      {preview.members !== null ? ` · ${preview.members.toLocaleString("en-GB")} subscribers` : ""}
+                      {preview.members !== null ? ` · ${t("{count} subscribers", { count: preview.members.toLocaleString("en-GB") })}` : ""}
                     </p>
                   </div>
-                  <CheckIcon className="ml-auto size-4 text-[#18794e]" aria-label="Found" />
+                  <CheckIcon className="ml-auto size-4 text-[#18794e]" aria-label={t("Found")} />
                 </div>
               ) : null}
               {preview && target.kind === "create" ? (
                 <>
-                  <Field label="Name in Postbrain" htmlFor="tg-name">
+                  <Field label={t("Name in Postbrain")} htmlFor="tg-name">
                     <Input id="tg-name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
                   </Field>
-                  <Field label="Language" htmlFor="tg-language">
+                  <Field label={t("Language")} htmlFor="tg-language">
                     <SelectField
                       id="tg-language"
                       value={language}
                       onValueChange={(v) => setLanguage(v as Language)}
-                      options={Object.entries(LANGUAGE_LABELS).map(([value, label]) => ({ value, label }))}
+                      options={Object.entries(LANGUAGE_LABELS).map(([value, label]) => ({ value, label: t(label) }))}
                     />
                   </Field>
                   <RoleField id="tg-role" value={role} onChange={setRole} />
@@ -333,7 +337,7 @@ function WizardBody({
               ) : null}
               <div className="flex justify-end">
                 <Button type="button" disabled={!preview || creating || (target.kind === "create" && !name.trim())} onClick={continueFromFind}>
-                  {creating ? "Adding…" : "Continue"}
+                  {creating ? t("Adding…") : t("Continue")}
                 </Button>
               </div>
             </>
@@ -342,82 +346,82 @@ function WizardBody({
           {step === 2 ? (
             <>
               <div>
-                <h3 className="font-heading text-base font-semibold">Add @{botUsername} as admin</h3>
+                <h3 className="font-heading text-base font-semibold">{t("Add @{bot} as admin", { bot: botUsername })}</h3>
                 <p className="text-sm text-muted-foreground">
-                  Telegram opens a channel picker with the right permission already chosen. Pick {preview?.title ?? username}.
+                  {t("Telegram opens a channel picker with the right permission already chosen. Pick {channel}.", { channel: preview?.title ?? username })}
                 </p>
               </div>
               <Button nativeButton={false} render={<a href={botAdminUrl} target="_blank" rel="noopener noreferrer" />} className="self-start">
-                <ExternalLinkIcon /> Open in Telegram
+                <ExternalLinkIcon /> {t("Open in Telegram")}
               </Button>
               <ul className="rounded-lg border bg-panel px-3 py-2 font-mono text-xs">
-                <li>✓ Post messages</li>
+                <li>✓ {t("Post messages")}</li>
               </ul>
               <p className="text-xs text-muted-foreground">
-                On desktop without the app? In the channel: Administrators → Add admin → search @{botUsername} → allow Post messages.
+                {t("On desktop without the app? In the channel: Administrators → Add admin → search @{bot} → allow Post messages.", { bot: botUsername })}
               </p>
               <StatusLine
                 state={bot.state === "checking" ? "checking" : "error"}
                 text={
                   bot.state === "checking"
-                    ? "Checking the channel…"
+                    ? t("Checking the channel…")
                     : bot.state === "cannot_post"
-                      ? `@${botUsername} is in the channel but can't post. Turn on Post messages.`
+                      ? t("@{bot} is in the channel but can't post. Turn on Post messages.", { bot: botUsername })
                       : bot.state === "error"
-                        ? (bot.error ?? "Couldn't check the channel.")
-                        : `Waiting for @${botUsername} to become an admin…`
+                        ? (bot.error ?? t("Couldn't check the channel."))
+                        : t("Waiting for @{bot} to become an admin…", { bot: botUsername })
                 }
                 muted={bot.state === "missing"}
               />
               <div className="flex flex-wrap justify-between gap-2">
                 <Button type="button" variant="ghost" onClick={() => setStep(1)}>
-                  Back
+                  {t("Back")}
                 </Button>
                 <Button type="button" variant="outline" onClick={botPoll.restart}>
-                  Check again
+                  {t("Check again")}
                 </Button>
               </div>
-              {botPoll.timedOut ? <p className="text-xs text-muted-foreground">Stopped checking automatically. Press Check again when the bot is added.</p> : null}
+              {botPoll.timedOut ? <p className="text-xs text-muted-foreground">{t("Stopped checking automatically. Press Check again when the bot is added.")}</p> : null}
             </>
           ) : null}
 
           {step === 3 ? (
             <>
               <div>
-                <h3 className="font-heading text-base font-semibold">Prove it&apos;s yours</h3>
+                <h3 className="font-heading text-base font-semibold">{t("Prove it's yours")}</h3>
                 <p className="text-sm text-muted-foreground">
-                  Paste this code anywhere in the channel description and save. Remove it once connected.
+                  {t("Paste this code anywhere in the channel description and save. Remove it once connected.")}
                 </p>
               </div>
-              {code ? <CopyCode code={code} /> : <p className="text-sm text-destructive">Reload the page to get the code.</p>}
+              {code ? <CopyCode code={code} /> : <p className="text-sm text-destructive">{t("Reload the page to get the code.")}</p>}
               <StatusLine
                 state={verify.state === "checking" ? "checking" : "error"}
-                text={verify.state === "checking" ? "Checking the description…" : (verify.error ?? "Waiting for the code in the description…")}
+                text={verify.state === "checking" ? t("Checking the description…") : (verify.error ?? t("Waiting for the code in the description…"))}
                 muted={verify.state === "waiting"}
               />
               <div className="flex flex-wrap justify-between gap-2">
                 <Button type="button" variant="ghost" onClick={() => setStep(2)}>
-                  Back
+                  {t("Back")}
                 </Button>
                 <Button type="button" onClick={verifyPoll.restart}>
-                  Check now
+                  {t("Check now")}
                 </Button>
               </div>
-              {verifyPoll.timedOut ? <p className="text-xs text-muted-foreground">Stopped checking automatically. Press Check now after saving the description.</p> : null}
+              {verifyPoll.timedOut ? <p className="text-xs text-muted-foreground">{t("Stopped checking automatically. Press Check now after saving the description.")}</p> : null}
             </>
           ) : null}
 
           {step === 4 ? (
             <>
               <div className="flex flex-col gap-1">
-                <h3 className="font-heading text-lg font-semibold text-[#18794e]">Connected</h3>
+                <h3 className="font-heading text-lg font-semibold text-[#18794e]">{t("Connected")}</h3>
                 <p className="text-sm">
-                  <b>{connectedTitle}</b> is connected. Scheduled posts will go out here.
+                  <b>{connectedTitle}</b> {t("is connected. Scheduled posts will go out here.")}
                 </p>
-                {code ? <p className="text-xs text-muted-foreground">You can now remove {code} from the channel description.</p> : null}
+                {code ? <p className="text-xs text-muted-foreground">{t("You can now remove {code} from the channel description.", { code })}</p> : null}
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
-                <span className="mr-auto text-xs text-muted-foreground">The test message is visible to your subscribers.</span>
+                <span className="mr-auto text-xs text-muted-foreground">{t("The test message is visible to your subscribers.")}</span>
                 <Button
                   type="button"
                   variant="outline"
@@ -426,14 +430,14 @@ function WizardBody({
                     startTest(async () => {
                       const r = await sendTestMessage(projectId, channelId!);
                       if (r.error) toast.error(r.error);
-                      else toast.success("Test message sent");
+                      else toast.success(t("Test message sent"));
                     })
                   }
                 >
-                  {testing ? "Sending…" : "Send a test message"}
+                  {testing ? t("Sending…") : t("Send a test message")}
                 </Button>
                 <Button type="button" onClick={onClose}>
-                  Done
+                  {t("Done")}
                 </Button>
               </div>
             </>
@@ -472,14 +476,15 @@ export function TelegramWizard({
   defaultLanguage: Language;
   onClose: () => void;
 }) {
+  const t = useT();
   return (
     <Dialog open={target !== null} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="max-h-[calc(100dvh-1rem)] max-w-[calc(100%-1rem)] gap-0 overflow-y-auto p-0 sm:max-w-[720px]">
         <div className="border-b px-5 py-4 pr-12">
           <DialogTitle className="font-heading text-lg font-semibold">
-            {target?.kind === "connect" ? `Connect ${target.name}` : "Connect a Telegram channel"}
+            {target?.kind === "connect" ? t("Connect {name}", { name: target.name }) : t("Connect a Telegram channel")}
           </DialogTitle>
-          <DialogDescription>Three quick checks, then Postbrain can publish to it.</DialogDescription>
+          <DialogDescription>{t("Three quick checks, then Postbrain can publish to it.")}</DialogDescription>
         </div>
         {target ? <WizardBody target={target} onClose={onClose} {...rest} /> : null}
       </DialogContent>

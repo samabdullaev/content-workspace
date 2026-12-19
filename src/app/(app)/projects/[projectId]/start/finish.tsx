@@ -2,6 +2,7 @@
 
 import { ArrowRightIcon, CalendarRangeIcon, CheckIcon } from "lucide-react";
 import Link from "next/link";
+import { useT } from "@/components/i18n/i18n-provider";
 import { LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -12,17 +13,18 @@ export function FinishScreen({ state, done }: { state: SetupState; done: Record<
   const base = `/projects/${projectId}`;
   const open = STEPS.filter((s) => !s.optional && !done[s.id]);
   const ready = open.length === 0;
+  const t = useT();
 
   const facts = [
-    { label: "Brand brain", value: state.brand.onboarded ? `${state.brand.activeRules.length} rules` : "Not yet", ok: state.brand.onboarded },
-    { label: "Channels", value: String(state.channels.length), ok: state.channels.length > 0 },
-    { label: "Pillars", value: String(state.rubrics.length), ok: state.rubrics.length > 0 },
+    { label: t("Brand brain"), value: state.brand.onboarded ? t("{count} rules", { count: state.brand.activeRules.length }) : t("Not yet"), ok: state.brand.onboarded },
+    { label: t("Channels"), value: String(state.channels.length), ok: state.channels.length > 0 },
+    { label: t("Pillars"), value: String(state.rubrics.length), ok: state.rubrics.length > 0 },
     {
-      label: "First post",
-      value: counts.published > 0 ? "Out" : counts.approved > 0 ? "Approved" : "Not yet",
+      label: t("First post"),
+      value: counts.published > 0 ? t("Out") : counts.approved > 0 ? t("Approved") : t("Not yet"),
       ok: counts.approved > 0,
     },
-    { label: "First month", value: done.month ? "Planned" : "Not yet", ok: done.month },
+    { label: t("First month"), value: done.month ? t("Planned") : t("Not yet"), ok: done.month },
   ];
 
   return (
@@ -37,14 +39,14 @@ export function FinishScreen({ state, done }: { state: SetupState; done: Record<
       </div>
       <div className="flex max-w-lg flex-col gap-2">
         <h2 id="start-finish" className="font-heading text-2xl font-semibold tracking-tight">
-          {ready ? "Your brand is set up" : "Nearly there"}
+          {ready ? t("Your brand is set up") : t("Nearly there")}
         </h2>
         <p className="text-muted-foreground">
           {ready
             ? counts.published > 0
-              ? "Brand brain, channels and a first post that's already out. From here, Postbrain gets sharper with every edit you make."
-              : "Brand brain and a first approved post. From here, Postbrain gets sharper with every edit you make."
-            : "A few steps are still open. Pick up any of them now, or come back anytime."}
+              ? t("Brand brain, channels and a first post that's already out. From here, Postbrain gets sharper with every edit you make.")
+              : t("Brand brain and a first approved post. From here, Postbrain gets sharper with every edit you make.")
+            : t("A few steps are still open. Pick up any of them now, or come back anytime.")}
         </p>
       </div>
 
@@ -63,7 +65,7 @@ export function FinishScreen({ state, done }: { state: SetupState; done: Record<
             <li key={s.id}>
               <Link href={startHref(projectId, s.id)} className="flex items-center gap-3 rounded-xl border px-3 py-2.5 text-sm hover:bg-foreground/[0.03]">
                 <span className="size-2 rounded-full bg-brand" aria-hidden="true" />
-                <span className="min-w-0 flex-1 font-medium">{s.title}</span>
+                <span className="min-w-0 flex-1 font-medium">{t(s.title)}</span>
                 <ArrowRightIcon className="size-4 text-muted-foreground" />
               </Link>
             </li>
@@ -72,12 +74,12 @@ export function FinishScreen({ state, done }: { state: SetupState; done: Record<
       ) : null}
 
       {counts.approved > 0 && counts.published === 0 ? (
-        <p className="text-sm text-muted-foreground">Your approved post waits on the Calendar. Publish or schedule it from there when Telegram is connected.</p>
+        <p className="text-sm text-muted-foreground">{t("Your approved post waits on the Calendar. Publish or schedule it from there when Telegram is connected.")}</p>
       ) : null}
 
       <div className="flex flex-wrap justify-center gap-2">
         <Button size="lg" nativeButton={false} render={<Link href={`${base}/plan`} />}>
-          <CalendarRangeIcon /> Open the Calendar
+          <CalendarRangeIcon /> {t("Open the Calendar")}
         </Button>
       </div>
     </section>

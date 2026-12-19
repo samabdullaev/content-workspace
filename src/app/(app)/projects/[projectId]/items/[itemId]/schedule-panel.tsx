@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { brandDateTimeToIso, DateTimePicker } from "@/components/app/controls/date-time-picker";
 import { addDaysIso, brandTodayIso, formatDay } from "@/components/app/controls/date-picker";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { BRAND_UTC_OFFSET_HOURS, brandNow } from "@/lib/dates";
 import { formatBrandDateTime } from "./editor-utils";
@@ -32,6 +33,7 @@ export function SchedulePanel({
   onSchedule: (iso: string) => void;
   onClose: () => void;
 }) {
+  const t = useT();
   const start: Pick = initialIso
     ? (() => {
         const shifted = new Date(Date.parse(initialIso) + BRAND_UTC_OFFSET_HOURS * 3_600_000).toISOString();
@@ -47,9 +49,9 @@ export function SchedulePanel({
   }
 
   const chips: { label: string; pick: () => Pick }[] = [
-    ...(plannedFor ? [{ label: `${formatDay(plannedFor)} · 10:00 (planned)`, pick: () => ({ date: plannedFor, time: "10:00" }) }] : []),
-    { label: "Tomorrow 09:00", pick: () => ({ date: addDaysIso(brandTodayIso(), 1), time: "09:00" }) },
-    { label: "In 1 hour", pick: inOneHour },
+    ...(plannedFor ? [{ label: t("{day} · 10:00 (planned)", { day: formatDay(plannedFor) }), pick: () => ({ date: plannedFor, time: "10:00" }) }] : []),
+    { label: t("Tomorrow 09:00"), pick: () => ({ date: addDaysIso(brandTodayIso(), 1), time: "09:00" }) },
+    { label: t("In 1 hour"), pick: inOneHour },
   ];
 
   return (
@@ -72,10 +74,10 @@ export function SchedulePanel({
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button disabled={!when || pending} onClick={() => when && onSchedule(when)}>
-          {pending ? "Scheduling…" : when ? `Schedule for ${formatBrandDateTime(when)}` : "Pick a date"}
+          {pending ? t("Scheduling…") : when ? t("Schedule for {date}", { date: formatBrandDateTime(when) }) : t("Pick a date")}
         </Button>
         <Button variant="ghost" onClick={onClose}>
-          Close
+          {t("Close")}
         </Button>
       </div>
     </div>

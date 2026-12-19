@@ -2,6 +2,7 @@
 
 import { PlusIcon } from "lucide-react";
 import Link from "next/link";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { PlatformMark } from "@/components/app/platform-mark";
 import { PLATFORMS, STATUS_STYLES } from "@/lib/constants";
@@ -70,11 +71,18 @@ function DayCell({
   const shownIdeas = ideas.slice(0, Math.max(0, MAX_CHIPS - shownItems.length));
   const hidden = total - shownItems.length - shownIdeas.length;
   const day = Number(iso.slice(8));
+  const t = useT();
+  const contents =
+    total === 0
+      ? t("nothing planned")
+      : ideas.length
+        ? t("{posts} posts, {ideas} AI ideas", { posts: items.length, ideas: ideas.length })
+        : t("{posts} posts", { posts: items.length });
   return (
     <div
       ref={attachDrop}
       role="group"
-      aria-label={`${formatDay(iso, true)}${isToday ? ", today" : ""}: ${total === 0 ? "nothing planned" : `${items.length} posts${ideas.length ? `, ${ideas.length} AI ideas` : ""}`}${gap ? ", gap in your rhythm" : ""}`}
+      aria-label={`${formatDay(iso, true)}${isToday ? `, ${t("today")}` : ""}: ${contents}${gap ? `, ${t("gap in your rhythm")}` : ""}`}
       className={cn(
         "group flex min-h-28 flex-col gap-1 rounded-xl border p-1.5 transition",
         past ? "bg-panel" : gap ? "hatch border-dashed bg-card" : "bg-card",
@@ -101,7 +109,7 @@ function DayCell({
             trigger={
               <button
                 type="button"
-                aria-label={`New idea on ${formatDay(iso, true)}`}
+                aria-label={t("New idea on {day}", { day: formatDay(iso, true) })}
                 className="flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground opacity-40 transition group-hover:opacity-100 hover:bg-muted hover:text-foreground focus-visible:opacity-100 aria-expanded:opacity-100"
               >
                 <PlusIcon className="size-3.5" />
@@ -128,7 +136,7 @@ function DayCell({
               <button type="button" className="cursor-pointer self-start rounded-md px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:bg-muted hover:text-foreground" />
             }
           >
-            +{hidden} more
+            {t("+{count} more", { count: hidden })}
           </PopoverTrigger>
           <PopoverContent align="start" className="w-64 gap-1.5 p-2">
             <p className="px-1 text-xs font-semibold">{formatDay(iso, true)}</p>
@@ -147,13 +155,14 @@ function DayCell({
 
 function NoDateTray({ items }: { items: Item[] }) {
   const [attachDrop, target] = useDropTarget("tray");
+  const t = useT();
   return (
-    <aside aria-label={`No date, ${items.length} posts`} className="flex flex-col gap-2">
+    <aside aria-label={t("No date, {count} posts", { count: items.length })} className="flex flex-col gap-2">
       <div className="flex items-baseline justify-between px-0.5">
         <h2 className="text-sm font-semibold">
-          No date <span className="font-normal text-muted-foreground">({items.length})</span>
+          {t("No date")} <span className="font-normal text-muted-foreground">({items.length})</span>
         </h2>
-        <span className="text-[11px] text-muted-foreground">Drag onto a day</span>
+        <span className="text-[11px] text-muted-foreground">{t("Drag onto a day")}</span>
       </div>
       <div ref={attachDrop} className={cn("flex min-h-28 flex-col gap-1.5 rounded-xl border bg-panel p-1.5 transition", dropClasses(target))}>
         {target.isOver && target.reason ? (
@@ -164,7 +173,7 @@ function NoDateTray({ items }: { items: Item[] }) {
         {items.map((item) => (
           <CalendarChip key={item.id} item={item} />
         ))}
-        {items.length === 0 ? <p className="m-auto px-3 py-4 text-center text-xs text-muted-foreground">Everything has a day. Drop a post here to clear its date.</p> : null}
+        {items.length === 0 ? <p className="m-auto px-3 py-4 text-center text-xs text-muted-foreground">{t("Everything has a day. Drop a post here to clear its date.")}</p> : null}
       </div>
     </aside>
   );
@@ -195,6 +204,7 @@ export function PlanCalendar({
   const occupied = new Set(allItems.map(dayOf).filter((d): d is string => d !== null));
   const gaps = gapDays(month, plan.today, occupied, rubrics);
   const undated = sortDay(items.filter((i) => dayOf(i) === null), plan.channels);
+  const t = useT();
 
   return (
     <>
@@ -203,7 +213,7 @@ export function PlanCalendar({
           <div className="grid min-w-[700px] grid-cols-7 gap-1.5">
             {WEEKDAYS.map((d) => (
               <div key={d} className="px-1 pb-1 text-xs font-medium text-muted-foreground">
-                {d}
+                {t(d)}
               </div>
             ))}
             {Array.from({ length: offset }, (_, i) => (
@@ -217,7 +227,7 @@ export function PlanCalendar({
           {gaps.size > 0 ? (
             <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
               <span aria-hidden="true" className="hatch inline-block size-3 rounded-sm border border-dashed" />
-              Hatched days are gaps longer than your pillars&apos; rhythm.
+              {t("Hatched days are gaps longer than your pillars' rhythm.")}
             </p>
           ) : null}
         </div>
@@ -234,26 +244,29 @@ function Agenda({ month, byDay, undated }: { month: string; byDay: Map<string, D
   const days = [...byDay.keys()];
   if (plan.today.startsWith(month) && !byDay.has(plan.today)) days.push(plan.today);
   days.sort();
+  const t = useT();
   return (
     <div className="flex flex-col gap-4 md:hidden">
-      {days.length === 0 && undated.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">Nothing planned this month yet.</p> : null}
+      {days.length === 0 && undated.length === 0 ? <p className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">{t("Nothing planned this month yet.")}</p> : null}
       {days.map((iso) => {
         const entries = byDay.get(iso);
         return (
           <section key={iso} aria-label={formatDay(iso, true)} className="flex flex-col gap-1.5">
             <h3 className={cn("sticky top-0 z-10 bg-background/95 py-1 text-xs font-semibold backdrop-blur", iso === plan.today ? "text-brand-ink" : "text-muted-foreground")}>
-              {iso === plan.today ? "Today · " : ""}
+              {iso === plan.today ? `${t("Today")} · ` : ""}
               {formatDay(iso, true)}
             </h3>
             {entries?.items.map((item) => <AgendaRow key={item.id} item={item} />)}
             {entries?.ideas.map((idea) => <GhostCard key={idea.id} idea={idea} variant="board" />)}
-            {!entries ? <p className="text-sm text-muted-foreground">Nothing today.</p> : null}
+            {!entries ? <p className="text-sm text-muted-foreground">{t("Nothing today.")}</p> : null}
           </section>
         );
       })}
       {undated.length > 0 ? (
-        <section aria-label="No date" className="flex flex-col gap-1.5">
-          <h3 className="text-xs font-semibold text-muted-foreground">No date · {undated.length}</h3>
+        <section aria-label={t("No date")} className="flex flex-col gap-1.5">
+          <h3 className="text-xs font-semibold text-muted-foreground">
+            {t("No date")} · {undated.length}
+          </h3>
           {undated.map((item) => (
             <AgendaRow key={item.id} item={item} />
           ))}
@@ -268,10 +281,12 @@ function AgendaRow({ item }: { item: Item }) {
   const rubric = item.rubric_id ? plan.rubrics.get(item.rubric_id) : undefined;
   const channel = item.channel_id ? plan.channels.get(item.channel_id) : undefined;
   const late = isLate(item, plan.today);
+  const t = useT();
+  const repeats = item.recurrence_id ? repeatsLabel(t, item) : "";
   return (
     <Link
       href={`/projects/${plan.projectId}/items/${item.id}`}
-      aria-label={`${item.title}, ${channelLabel(channel)}, ${rubric?.name ?? "No pillar"}, ${STATUS_STYLES[item.status].label}${late ? ", late" : ""}${item.recurrence_id ? `, ${repeatsLabel(item)}` : ""}`}
+      aria-label={`${item.title}, ${channelLabel(t, channel)}, ${rubric?.name ?? t("No pillar")}, ${t(STATUS_STYLES[item.status].label)}${late ? `, ${t("late")}` : ""}${repeats ? `, ${repeats}` : ""}`}
       className="relative flex items-start gap-2.5 overflow-hidden rounded-xl border bg-card py-3 pr-3 pl-4"
     >
       <RubricBar rubric={rubric} />
@@ -282,12 +297,12 @@ function AgendaRow({ item }: { item: Item }) {
           <StatusTag item={item} compact />
           {item.recurrence_id ? (
             <span className="inline-flex items-center gap-1">
-              <RepeatMark item={item} /> {repeatsLabel(item).replace(/^r/, "R")}
+              <RepeatMark item={item} /> {repeats.charAt(0).toUpperCase() + repeats.slice(1)}
             </span>
           ) : null}
           {item.status === "scheduled" && item.scheduled_at ? <span className="tabular-nums">{brandTimeOf(item.scheduled_at)}</span> : null}
           {late ? <LateTag item={item} /> : null}
-          <span className="min-w-0 truncate">{[channel?.name ?? "No channel", rubric?.name].filter(Boolean).join(" · ")}</span>
+          <span className="min-w-0 truncate">{[channel?.name ?? t("No channel"), rubric?.name].filter(Boolean).join(" · ")}</span>
         </span>
       </span>
     </Link>

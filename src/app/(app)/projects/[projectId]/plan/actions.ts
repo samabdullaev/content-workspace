@@ -7,6 +7,7 @@ import { loadBrandContext } from "@/lib/ai/context";
 import { PLAN_SYSTEM, planSchema } from "@/lib/ai/prompts/plan";
 import { createRecurringPosts, repeatSchema } from "@/lib/data/recurrences";
 import { brandToday } from "@/lib/dates";
+import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { cancelSchedule, schedulePost } from "../items/[itemId]/actions";
 import { MOVABLE_STATUSES } from "./plan-rules";
@@ -27,12 +28,18 @@ function revalidatePlan(projectId: string) {
   revalidatePath(`/projects/${projectId}/plan`);
 }
 
-// Runs an action and turns AiError (session/AI problems) into a normal error result.
+/** An error result in the user's UI language (messages are keyed by their English text). */
+async function fail(message: string | undefined): Promise<Result> {
+  return { error: message === undefined ? undefined : (await getT())(message) };
+}
+
+// Runs an action and turns AiError (session/AI problems) into a normal error result, in the UI language.
 async function guarded<T extends Result>(fn: () => Promise<T>): Promise<T | Result> {
   try {
-    return await fn();
+    const result = await fn();
+    return result.error ? { ...result, error: (await getT())(result.error) } : result;
   } catch (error) {
-    if (error instanceof AiError) return { error: error.message };
+    if (error instanceof AiError) return fail(error.message);
     throw error;
   }
 }
@@ -40,7 +47,7 @@ async function guarded<T extends Result>(fn: () => Promise<T>): Promise<T | Resu
 // Proposes ideas from today to the end of the given month. Nothing is saved to the plan until the user accepts.
 // Replaces any earlier unreviewed ideas: the client asks the user before calling this when ideas are waiting.
 export async function proposeMonth(projectId: string, month: string): Promise<{ error?: string; count?: number }> {
-  if (!/^\d{4}-\d{2}$/.test(month)) return { error: "Invalid month." };
+  if (!/^\d{4}-\d{2}$/.test(month)) return fail("Invalid month.");
   return guarded(async () => {
     const { supabase, userId } = await requireUser();
 
@@ -131,9 +138,9 @@ const isoDate = z.string().regex(ISO_DATE, "Pick a valid date.");
 // With plannedFor, the ideas land on that day instead of the proposed one (drag an idea to another day).
 export async function acceptSuggestions(projectId: string, ids: string[], plannedFor?: string): Promise<Result> {
   const parsedIds = idsSchema.safeParse(ids);
-  if (!parsedIds.success) return { error: parsedIds.error.issues[0]?.message };
+  if (!parsedIds.success) return fail(parsedIds.error.issues[0]?.message);
   const parsedDate = plannedFor === undefined ? undefined : isoDate.safeParse(plannedFor);
-  if (parsedDate && !parsedDate.success) return { error: parsedDate.error.issues[0]?.message };
+  if (parsedDate && !parsedDate.success) return fail(parsedDate.error.issues[0]?.message);
   return guarded(async () => {
     const { supabase } = await requireUser();
     const { data, error } = await supabase
@@ -164,7 +171,7 @@ export type SkippedIdea = z.infer<typeof restorableSchema>;
 // Skips one idea. Returns its fields so the client can offer Undo.
 export async function skipSuggestion(projectId: string, id: string): Promise<Result & { skipped?: SkippedIdea }> {
   const parsed = z.string().uuid().safeParse(id);
-  if (!parsed.success) return { error: "Unknown idea." };
+  if (!parsed.success) return fail("Unknown idea.");
   return guarded(async () => {
     const { supabase } = await requireUser();
     const { data, error } = await supabase
@@ -185,7 +192,7 @@ export async function skipSuggestion(projectId: string, id: string): Promise<Res
 // Undo for skipSuggestion: puts the idea back as a waiting suggestion.
 export async function restoreSuggestion(projectId: string, idea: SkippedIdea): Promise<Result> {
   const parsed = restorableSchema.safeParse(idea);
-  if (!parsed.success) return { error: "Couldn't restore that idea." };
+  if (!parsed.success) return fail("Couldn't restore that idea.");
   return guarded(async () => {
     const { supabase, userId } = await requireUser();
     const { error } = await supabase.from("content_items").insert({
@@ -232,7 +239,7 @@ export async function createItem(
   input: z.input<typeof newItemSchema>,
 ): Promise<Result & { id?: string; count?: number }> {
   const parsed = newItemSchema.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message);
   return guarded(async () => {
     const { supabase, userId } = await requireUser();
     let channelId: string | null = null;
@@ -285,8 +292,8 @@ const moveSchema = z
 export async function moveItem(projectId: string, itemId: string, changes: z.input<typeof moveSchema>): Promise<Result> {
   const id = z.string().uuid().safeParse(itemId);
   const parsed = moveSchema.safeParse(changes);
-  if (!id.success) return { error: "Unknown post." };
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!id.success) return fail("Unknown post.");
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message);
   return guarded(async () => {
     const { supabase } = await requireUser();
     const { data, error } = await supabase

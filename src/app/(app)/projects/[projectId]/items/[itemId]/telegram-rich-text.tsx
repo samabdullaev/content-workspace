@@ -1,6 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
+import { useT } from "@/components/i18n/i18n-provider";
 import { parseBody, type InlineNode } from "@/lib/telegram-format";
 import { cn } from "@/lib/utils";
 
@@ -29,12 +30,13 @@ function Plain({ text, autoLink }: { text: string; autoLink: boolean }) {
 }
 
 function Spoiler({ children }: { children: React.ReactNode }) {
+  const t = useT();
   const [shown, setShown] = useState(false);
   return (
     <span
       role="button"
       tabIndex={0}
-      title={shown ? undefined : "Spoiler: click to reveal"}
+      title={shown ? undefined : t("Spoiler: click to reveal")}
       onClick={() => setShown((s) => !s)}
       onKeyDown={(e) => {
         if (e.key === "Enter" || e.key === " ") {
@@ -53,13 +55,14 @@ function Spoiler({ children }: { children: React.ReactNode }) {
 }
 
 function Inline({ nodes, autoLink = true }: { nodes: InlineNode[]; autoLink?: boolean }) {
+  const t = useT();
   return (
     <>
       {nodes.map((node, i) => {
         switch (node.type) {
           case "text":
             return node.unmatched ? (
-              <span key={i} className="rounded-sm bg-[#fff4ee] text-[#b23d0c]" title="This mark isn't closed, so it goes out as text.">
+              <span key={i} className="rounded-sm bg-[#fff4ee] text-[#b23d0c]" title={t("This mark isn't closed, so it goes out as text.")}>
                 {node.text}
               </span>
             ) : (
@@ -95,7 +98,7 @@ function Inline({ nodes, autoLink = true }: { nodes: InlineNode[]; autoLink?: bo
                 <Inline nodes={node.children} autoLink={false} />
               </a>
             ) : (
-              <span key={i} className="rounded-sm bg-[#fff4ee] text-[#b23d0c]" title="Not a valid link: it goes out as plain text.">
+              <span key={i} className="rounded-sm bg-[#fff4ee] text-[#b23d0c]" title={t("Not a valid link: it goes out as plain text.")}>
                 <Inline nodes={node.children} autoLink={false} />
               </span>
             );

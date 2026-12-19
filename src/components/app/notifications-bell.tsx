@@ -9,19 +9,21 @@ import { loadInbox, markInboxRead, type Inbox, type InboxEntry } from "@/app/(ap
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { useT } from "@/components/i18n/i18n-provider";
+import type { T } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
 
 const POLL_MS = 60_000;
 
-function ago(iso: string, now: number) {
+function ago(iso: string, now: number, t: T) {
   const minutes = Math.max(0, Math.round((now - new Date(iso).getTime()) / 60_000));
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 1) return t("just now");
+  if (minutes < 60) return t("{count} min ago", { count: minutes });
   const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours} h ago`;
+  if (hours < 24) return t("{count} h ago", { count: hours });
   const days = Math.round(hours / 24);
-  if (days === 1) return "yesterday";
-  if (days < 7) return `${days} days ago`;
+  if (days === 1) return t("yesterday");
+  if (days < 7) return t("{count} days ago", { count: days });
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 }
 
@@ -35,6 +37,7 @@ export function NotificationsBell() {
   const [now, setNow] = useState(0);
   const [marking, startMarking] = useTransition();
   const pathname = usePathname();
+  const t = useT();
 
   const refresh = useCallback(() => {
     loadInbox().then(
@@ -51,10 +54,10 @@ export function NotificationsBell() {
     refresh();
   }, [refresh, pathname]);
   useEffect(() => {
-    const t = setInterval(() => {
+    const timer = setInterval(() => {
       if (document.visibilityState === "visible") refresh();
     }, POLL_MS);
-    return () => clearInterval(t);
+    return () => clearInterval(timer);
   }, [refresh]);
 
   const unread = inbox?.unread ?? 0;
@@ -79,7 +82,7 @@ export function NotificationsBell() {
     void markInboxRead([entry.id]);
   }
 
-  const label = unread > 0 ? `Notifications, ${unread} unread` : "Notifications";
+  const label = unread > 0 ? t("Notifications, {count} unread", { count: unread }) : t("Notifications");
 
   return (
     <Popover
@@ -118,18 +121,18 @@ export function NotificationsBell() {
       </Tooltip>
       <PopoverContent align="start" className="w-[22rem] max-w-[calc(100vw-1rem)] gap-0 p-0">
         <div className="flex items-center justify-between gap-2 border-b px-3 py-2.5">
-          <span className="text-sm font-semibold">Notifications</span>
+          <span className="text-sm font-semibold">{t("Notifications")}</span>
           <Button variant="ghost" size="xs" disabled={unread === 0 || marking} onClick={markAll} className="text-foreground/75">
-            <CheckCheckIcon /> {marking ? "Marking…" : "Mark all as read"}
+            <CheckCheckIcon /> {marking ? t("Marking…") : t("Mark all as read")}
           </Button>
         </div>
         {inbox === null ? (
-          <p className="px-3 py-6 text-center text-sm text-muted-foreground">Loading…</p>
+          <p className="px-3 py-6 text-center text-sm text-muted-foreground">{t("Loading…")}</p>
         ) : inbox.entries.length === 0 ? (
           <div className="flex flex-col items-center gap-1 px-4 py-8 text-center">
             <BellIcon className="size-5 text-muted-foreground" />
-            <p className="text-sm font-medium">Nothing yet</p>
-            <p className="text-xs text-muted-foreground">Review requests, approvals and publish results show up here.</p>
+            <p className="text-sm font-medium">{t("Nothing yet")}</p>
+            <p className="text-xs text-muted-foreground">{t("Review requests, approvals and publish results show up here.")}</p>
           </div>
         ) : (
           <ul className="max-h-[min(26rem,70svh)] overflow-y-auto py-1">
@@ -149,8 +152,8 @@ export function NotificationsBell() {
                       {entry.text}
                     </span>
                     <span className="text-xs text-muted-foreground">
-                      {[entry.brand, now ? ago(entry.createdAt, now) : null].filter(Boolean).join(" · ")}
-                      {entry.read ? "" : <span className="sr-only"> · unread</span>}
+                      {[entry.brand, now ? ago(entry.createdAt, now, t) : null].filter(Boolean).join(" · ")}
+                      {entry.read ? "" : <span className="sr-only"> · {t("unread")}</span>}
                     </span>
                   </span>
                 </Link>

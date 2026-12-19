@@ -1,12 +1,24 @@
 import { CheckIcon } from "lucide-react";
+import { useT } from "@/components/i18n/i18n-provider";
+import type { T } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
 import { STEPS } from "./editor-utils";
 
+/** itemReason() lines are English with a number or time in two of them; those get a key with a variable. */
+function translateReason(t: T, reason: string) {
+  const goesOut = /^Goes out (.+)$/.exec(reason);
+  if (goesOut) return t("Goes out {time}", { time: goesOut[1] });
+  const drafts = /^(\d+) drafts · pick one$/.exec(reason);
+  if (drafts) return t("{count} drafts · pick one", { count: drafts[1] });
+  return t(reason);
+}
+
 /** Notes → Drafts → Edit → Review → Publish, with the "what next" line from itemReason(). */
 export function StepBar({ step, reason, onOpen }: { step: number; reason: string; onOpen: (index: number) => void }) {
+  const t = useT();
   const current = Math.min(step, STEPS.length - 1);
   return (
-    <nav aria-label="Post progress" className="flex flex-wrap items-center gap-x-4 gap-y-2">
+    <nav aria-label={t("Post progress")} className="flex flex-wrap items-center gap-x-4 gap-y-2">
       <ol className="hidden items-center gap-1 sm:flex">
         {STEPS.map((label, i) => {
           const done = i < step;
@@ -27,19 +39,21 @@ export function StepBar({ step, reason, onOpen }: { step: number; reason: string
                 )}
               >
                 {done ? <CheckIcon className="size-3" aria-hidden="true" /> : null}
-                {label}
-                {done ? <span className="sr-only"> (done)</span> : null}
+                {t(label)}
+                {done ? <span className="sr-only"> ({t("done")})</span> : null}
               </button>
             </li>
           );
         })}
       </ol>
       <span className="text-xs font-medium sm:hidden">
-        {step >= STEPS.length ? "All steps done" : `Step ${current + 1} of ${STEPS.length} · ${STEPS[current]}`}
+        {step >= STEPS.length
+          ? t("All steps done")
+          : t("Step {step} of {total} · {name}", { step: current + 1, total: STEPS.length, name: t(STEPS[current]) })}
       </span>
       {/* itemReason formats times in the runtime's timezone, so server and browser text can differ. */}
       <span className="text-sm text-muted-foreground" suppressHydrationWarning>
-        {reason}
+        {translateReason(t, reason)}
       </span>
     </nav>
   );

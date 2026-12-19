@@ -16,6 +16,7 @@ import {
 import { SCRATCH_QUESTIONS } from "@/lib/onboarding-questions";
 import { LANGUAGE_LABELS, PROJECT_TYPE_LABELS } from "@/lib/constants";
 import { Constants } from "@/lib/supabase/database.types";
+import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { TEXT_FIELDS, type Rule } from "./fields";
 
@@ -37,8 +38,15 @@ function revalidateBrain(projectId: string) {
   revalidatePath(`/projects/${projectId}/plan`);
 }
 
-function toState(error: unknown): ActionState {
-  if (error instanceof AiError) return { error: error.message };
+// Messages shown to the founder, in the UI language (keys: the English text, see src/lib/i18n/uz/brain.ts).
+async function fail(message: string | undefined): Promise<ActionState> {
+  if (!message) return { error: message };
+  const t = await getT();
+  return { error: t(message) };
+}
+
+async function toState(error: unknown): Promise<ActionState> {
+  if (error instanceof AiError) return fail(error.message);
   throw error;
 }
 
@@ -55,7 +63,7 @@ const onboardSchema = z.discriminatedUnion("path", [
 
 export async function onboardBrand(projectId: string, _: ActionState, formData: FormData): Promise<ActionState> {
   const parsed = onboardSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { error: "That's more text than we can read at once. Paste fewer posts." };
+  if (!parsed.success) return fail("That's more text than we can read at once. Paste fewer posts.");
 
   try {
     const { supabase, userId } = await requireUser();
@@ -64,7 +72,7 @@ export async function onboardBrand(projectId: string, _: ActionState, formData: 
       .select("id, name, type")
       .eq("id", projectId)
       .single();
-    if (projectError) return { error: "Project not found." };
+    if (projectError) return fail("Project not found.");
 
     // The language the founder posts in (setup asks it). It leads brand_profiles.languages, which every draft reads.
     const chosen = z.enum(Constants.public.Enums.content_language).safeParse(formData.get("language"));
@@ -73,7 +81,7 @@ export async function onboardBrand(projectId: string, _: ActionState, formData: 
     let prompt: string;
     if (parsed.data.path === "import") {
       if (parsed.data.about.trim().length + parsed.data.posts.trim().length < 80) {
-        return { error: "Add a bit more: a short description and a few past posts." };
+        return fail("Add a bit more: a short description and a few past posts.");
       }
       prompt = brandPrompt({ path: "import", ...base, about: parsed.data.about, posts: parsed.data.posts });
     } else {
@@ -81,7 +89,7 @@ export async function onboardBrand(projectId: string, _: ActionState, formData: 
         SCRATCH_QUESTIONS.map((q, i) => [q.question, String(formData.get(`q${i}`) ?? "").slice(0, 2000)]),
       );
       if (Object.values(answers).filter((a) => a.trim()).length < 3) {
-        return { error: "Answer at least three questions so Postbrain has something to work with." };
+        return fail("Answer at least three questions so Postbrain has something to work with.");
       }
       prompt = brandPrompt({ path: "scratch", ...base, answers });
     }
@@ -129,7 +137,7 @@ const reviewSchema = z.array(z.uuid()).max(50);
 // Keeps the checked onboarding proposals (active) and dismisses the rest.
 export async function reviewOnboardingRules(projectId: string, keepIds: string[]): Promise<ActionState> {
   const parsed = reviewSchema.safeParse(keepIds);
-  if (!parsed.success) return { error: "Something went wrong. Reload and try again." };
+  if (!parsed.success) return fail("Something went wrong. Reload and try again.");
   try {
     const { supabase } = await requireUser();
     if (parsed.data.length > 0) {
@@ -181,7 +189,7 @@ const profilePatchSchema = z
 
 export async function saveBrandFields(projectId: string, patch: Record<string, unknown>): Promise<ActionState> {
   const parsed = profilePatchSchema.safeParse(patch);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the fields and try again." };
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message ?? "Check the fields and try again.");
   if (Object.keys(parsed.data).length === 0) return { ok: true };
 
   try {
@@ -202,7 +210,7 @@ const ruleText = z.string().trim().min(3, "Write the rule.").max(500, "Keep a ru
 
 export async function addRule(projectId: string, input: { kind: string; text: string }): Promise<ActionState> {
   const parsed = z.object({ kind: ruleKind, text: ruleText }).safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message);
   try {
     const { supabase } = await requireUser();
     const { error } = await supabase.from("brand_rules").insert({ project_id: projectId, ...parsed.data, source: "manual" });
@@ -216,7 +224,7 @@ export async function addRule(projectId: string, input: { kind: string; text: st
 
 export async function updateRule(projectId: string, ruleId: string, patch: { kind?: string; text?: string }): Promise<ActionState> {
   const parsed = z.object({ kind: ruleKind.optional(), text: ruleText.optional() }).strict().safeParse(patch);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message);
   try {
     const { supabase } = await requireUser();
     const { error } = await supabase.from("brand_rules").update(parsed.data).eq("id", ruleId).eq("project_id", projectId);
@@ -242,7 +250,7 @@ export async function deleteRule(projectId: string, ruleId: string): Promise<Act
       .select(RULE_COLUMNS)
       .maybeSingle();
     if (error) return { error: error.message };
-    if (!data) return { error: "That rule was already gone." };
+    if (!data) return fail("That rule was already gone.");
     revalidateBrain(projectId);
     return { ok: true, rule: data };
   } catch (error) {
@@ -264,7 +272,7 @@ const restoreSchema = z.object({
 // Undo for a delete: re-inserts the same row (same id and position).
 export async function restoreRule(projectId: string, rule: Rule): Promise<ActionState> {
   const parsed = restoreSchema.safeParse(rule);
-  if (!parsed.success) return { error: "Couldn't restore the rule." };
+  if (!parsed.success) return fail("Couldn't restore the rule.");
   try {
     const { supabase } = await requireUser();
     const { error } = await supabase.from("brand_rules").insert({ ...parsed.data, project_id: projectId });
@@ -306,7 +314,7 @@ export async function testVoice(
   input: { topic: string; instruction: string; language: string },
 ): Promise<ActionState & { result?: VoiceTest }> {
   const parsed = voiceTestInput.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return fail(parsed.error.issues[0]?.message);
   try {
     const { userId } = await requireUser();
     const context = await loadBrandContext(projectId);

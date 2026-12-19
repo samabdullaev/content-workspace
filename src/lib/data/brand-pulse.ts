@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { BRAND_UTC_OFFSET_HOURS, brandNow } from "@/lib/dates";
 import { itemReason } from "@/lib/item-reason";
+import type { T } from "@/lib/i18n/translate";
 import { setupChecks } from "@/lib/setup-checks";
 import { firstPublishedPerIdea } from "@/lib/streak";
 import type { Database } from "@/lib/supabase/database.types";
@@ -281,23 +282,33 @@ export const loadBrandPulse = cache(async () => {
 });
 
 /** "3 posts need you today in 2 brands · 1 waiting for review" */
-export function summaryLine(pulses: BrandPulse[], today: string) {
+export function summaryLine(pulses: BrandPulse[], today: string, t: T) {
   const due = pulses.reduce((n, p) => n + p.counts.due, 0);
   const dueBrands = pulses.filter((p) => p.counts.due > 0).length;
   const review = pulses.reduce((n, p) => n + p.counts.inReview, 0);
   const ready = pulses.reduce((n, p) => n + p.counts.ready, 0);
 
+  const dueKey =
+    pulses.length <= 1
+      ? due === 1
+        ? "{count} post needs you today"
+        : "{count} posts need you today"
+      : dueBrands === 1
+        ? due === 1
+          ? "{count} post needs you today in 1 brand"
+          : "{count} posts need you today in 1 brand"
+        : "{count} posts need you today in {brands} brands";
   const parts = [
-    due ? `${due} post${due === 1 ? "" : "s"} need${due === 1 ? "s" : ""} you today${pulses.length > 1 ? ` in ${dueBrands} brand${dueBrands === 1 ? "" : "s"}` : ""}` : null,
-    review ? `${review} waiting for review` : null,
-    ready ? `${ready} ready to publish` : null,
+    due ? t(dueKey, { count: due, brands: dueBrands }) : null,
+    review ? t("{count} waiting for review", { count: review }) : null,
+    ready ? t("{count} ready to publish", { count: ready }) : null,
   ].filter(Boolean);
   if (parts.length) return parts.join(" · ");
 
   const next = pulses
     .flatMap((p) => (p.nextPost ? [{ ...p.nextPost, brand: p.brand.name }] : []))
     .sort((a, b) => a.date.localeCompare(b.date))[0];
-  if (!next) return "All clear today.";
-  const when = next.date === today ? "today" : dayLabel(next.date, { weekday: "short", day: "numeric", month: "short" });
-  return `All clear today. Next post: ${when} for ${next.brand}.`;
+  if (!next) return t("All clear today.");
+  const when = next.date === today ? t("today") : dayLabel(next.date, { weekday: "short", day: "numeric", month: "short" });
+  return t("All clear today. Next post: {when} for {brand}.", { when, brand: next.brand });
 }

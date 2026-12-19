@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useT } from "@/components/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 
 export type SelectOption = {
@@ -42,11 +43,13 @@ export function SelectField({
   value,
   defaultValue,
   onValueChange,
-  placeholder = "Choose…",
+  placeholder: placeholderProp,
   className,
   disabled,
   ...rest
 }: Props) {
+  const t = useT();
+  const placeholder = placeholderProp ?? t("Choose…");
   const items = options.map((o) => ({ value: o.value, label: o.label }));
   // Track the value even when uncontrolled, so the trigger can show the full label on hover.
   const [inner, setInner] = useState(defaultValue ?? "");

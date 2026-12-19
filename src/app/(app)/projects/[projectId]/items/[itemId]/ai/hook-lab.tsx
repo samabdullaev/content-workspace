@@ -4,6 +4,7 @@ import { RefreshCwIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { AiMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ENDING_TYPE_LABELS, HOOK_TYPE_LABELS, type EndingType, type HookType } from "@/lib/hook-types";
@@ -30,6 +31,7 @@ export function HookLab({
   onPick: (nextBody: string, pick: HookPick) => void;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [result, setResult] = useState<{ openings: HookOption[]; endings: EndingOption[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -50,7 +52,7 @@ export function HookLab({
     startTransition(async () => {
       // The popover is closed by now, so a failure shows as a toast.
       const res = await saveHeadlineType(projectId, itemId, option.type);
-      if (res.error) toast.error(`Couldn't save the hook type: ${res.error}`);
+      if (res.error) toast.error(t("Couldn't save the hook type: {error}", { error: res.error }));
     });
   }
 
@@ -63,15 +65,15 @@ export function HookLab({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger render={<Button type="button" variant="outline" size="sm" disabled={disabled || !body.trim()} />}>
         <AiMark className="size-4" />
-        Hooks
+        {t("Hooks")}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[28rem] max-w-[calc(100vw-2rem)] gap-3 p-3">
         <div className="flex items-center gap-2">
-          <p className="flex-1 text-sm font-semibold">Openings and endings</p>
+          <p className="flex-1 text-sm font-semibold">{t("Openings and endings")}</p>
           {result ? (
             <Button type="button" size="xs" variant="ghost" disabled={loading} onClick={write}>
               <RefreshCwIcon />
-              {loading ? "Writing…" : "New set"}
+              {loading ? t("Writing…") : t("New set")}
             </Button>
           ) : null}
         </div>
@@ -85,18 +87,17 @@ export function HookLab({
         {!result ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm text-muted-foreground">
-              Five different first lines and three endings for this post, in your voice. Nothing changes until you pick one. Uses 1
-              credit.
+              {t("Five different first lines and three endings for this post, in your voice. Nothing changes until you pick one. Uses 1 credit.")}
             </p>
             <Button type="button" size="sm" className="self-start" disabled={loading} onClick={write}>
               <AiMark className="size-4" />
-              {loading ? "Writing hooks…" : "Write hooks"}
+              {loading ? t("Writing hooks…") : t("Write hooks")}
             </Button>
           </div>
         ) : (
           <div className="flex max-h-[26rem] flex-col gap-3 overflow-y-auto overscroll-contain" aria-busy={loading}>
-            <section aria-label="Openings" className="flex flex-col gap-1">
-              <p className="px-1 text-xs font-medium text-muted-foreground">Replace the first line</p>
+            <section aria-label={t("Openings")} className="flex flex-col gap-1">
+              <p className="px-1 text-xs font-medium text-muted-foreground">{t("Replace the first line")}</p>
               {result.openings.map((o) => (
                 <button
                   key={o.type}
@@ -104,8 +105,8 @@ export function HookLab({
                   onClick={() => pickOpening(o)}
                   className="flex cursor-pointer flex-col gap-1 rounded-lg border bg-card px-2.5 py-2 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                 >
-                  <span className="w-fit rounded-full bg-[#efeafe] px-2 py-0.5 text-[11px] font-medium text-[#5b3fc4]" title={HOOK_TYPE_LABELS[o.type].hint}>
-                    {HOOK_TYPE_LABELS[o.type].label}
+                  <span className="w-fit rounded-full bg-[#efeafe] px-2 py-0.5 text-[11px] font-medium text-[#5b3fc4]" title={t(HOOK_TYPE_LABELS[o.type].hint)}>
+                    {t(HOOK_TYPE_LABELS[o.type].label)}
                   </span>
                   <span className="text-sm break-words">{o.text}</span>
                   {o.why ? <span className="text-xs text-muted-foreground">{o.why}</span> : null}
@@ -113,8 +114,8 @@ export function HookLab({
               ))}
             </section>
             {result.endings.length > 0 ? (
-              <section aria-label="Endings" className="flex flex-col gap-1">
-                <p className="px-1 text-xs font-medium text-muted-foreground">Replace the last line</p>
+              <section aria-label={t("Endings")} className="flex flex-col gap-1">
+                <p className="px-1 text-xs font-medium text-muted-foreground">{t("Replace the last line")}</p>
                 {result.endings.map((e) => (
                   <button
                     key={e.type}
@@ -123,7 +124,7 @@ export function HookLab({
                     className="flex cursor-pointer flex-col gap-1 rounded-lg border bg-card px-2.5 py-2 text-left hover:bg-muted focus-visible:bg-muted focus-visible:outline-none"
                   >
                     <span className="w-fit rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                      {ENDING_TYPE_LABELS[e.type]}
+                      {t(ENDING_TYPE_LABELS[e.type])}
                     </span>
                     <span className="text-sm break-words">{e.text}</span>
                   </button>

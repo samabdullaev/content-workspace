@@ -3,6 +3,7 @@
 import { PlusIcon, XIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -20,14 +21,27 @@ type Draft = Record<string, string | string[]>;
 type EditRequest = { section: string; focus?: string | number } | null;
 
 // The brain as section cards: read mode by default, one card in edit mode at a time.
-export function BrandSections({ projectId, profile }: { projectId: string; profile: Profile }) {
+export function BrandSections({
+  projectId,
+  profile,
+  readableChannel,
+  rules,
+}: {
+  projectId: string;
+  profile: Profile;
+  /** A public channel to read voice samples from, if the brand has one. */
+  readableChannel: { id: string; handle: string } | null;
+  /** The rules list, placed right after voice and samples. */
+  rules: React.ReactNode;
+}) {
+  const t = useT();
   const [editing, setEditing] = useState<EditRequest>(null);
   const [dirty, setDirty] = useState(false);
 
   function requestEdit(section: string, focus?: string | number) {
     if (editing && editing.section !== section && dirty) {
       const title = editing.section === "samples" ? "Voice samples" : SECTIONS.find((s) => s.id === editing.section)?.title;
-      toast.info(`Save or cancel “${title}” first.`);
+      toast.info(t("Save or cancel “{title}” first.", { title: title ? t(title) : "" }));
       return;
     }
     setDirty(false);
@@ -54,16 +68,18 @@ export function BrandSections({ projectId, profile }: { projectId: string; profi
   );
 
   return (
-    <div className="flex min-w-0 flex-col gap-4">
+    <div className="mx-auto flex w-full max-w-4xl min-w-0 flex-col gap-4">
       {card(voice)}
       <VoiceSamplesCard
         projectId={projectId}
+        readableChannel={readableChannel}
         samples={profile.voice_samples}
         editing={editing?.section === "samples" ? editing : null}
         onEdit={(focus) => requestEdit("samples", focus)}
         onClose={close}
         onDirtyChange={setDirty}
       />
+      {rules}
       {rest.map(card)}
     </div>
   );
@@ -92,6 +108,7 @@ function SectionCard({
   onClose: () => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
+  const t = useT();
   const [flash, setFlash] = useFlash();
   const [pending, startTransition] = useTransition();
 
@@ -99,7 +116,7 @@ function SectionCard({
     startTransition(async () => {
       const res = await saveBrandFields(projectId, { [field.name]: stripGuess(value) });
       if (res.error) toast.error(res.error);
-      else toast.success(`Kept “${field.label}”.`);
+      else toast.success(t("Kept “{field}”.", { field: t(field.label) }));
     });
   }
 
@@ -111,7 +128,7 @@ function SectionCard({
         initial={initialDraft(section, profile)}
         focus={typeof editing.focus === "string" ? editing.focus : section.fields[0]?.name}
         onDone={(saved) => {
-          if (saved) setFlash("Saved");
+          if (saved) setFlash(t("Saved"));
           onClose();
         }}
         onDirtyChange={onDirtyChange}
@@ -120,15 +137,15 @@ function SectionCard({
   }
 
   return (
-    <CardFrame title={section.title} description={section.description} editing={false} onEdit={() => onEdit()} flash={flash}>
+    <CardFrame title={t(section.title)} description={t(section.description)} editing={false} onEdit={() => onEdit()} flash={flash}>
       <dl className={cn("grid gap-x-6 gap-y-5", section.fields.length > 1 && "md:grid-cols-2")}>
         {section.fields.map((field) => (
           <div key={field.name} className={cn("min-w-0", field.name === "character" && "md:col-span-2")}>
             <dt className="flex flex-wrap items-center gap-2">
-              <span className="text-sm font-medium">{field.label}</span>
+              <span className="text-sm font-medium">{t(field.label)}</span>
               {field.kind === "text" && isGuess(profile[field.name]) ? <GuessChip /> : null}
             </dt>
-            {field.helper ? <p className="mt-0.5 text-xs text-muted-foreground">{field.helper}</p> : null}
+            {field.helper ? <p className="mt-0.5 text-xs text-muted-foreground">{t(field.helper)}</p> : null}
             <dd className="mt-1.5">
               <FieldValue
                 field={field}
@@ -158,6 +175,7 @@ function FieldValue({
   onAdd: () => void;
   onKeep: (value: string) => void;
 }) {
+  const t = useT();
   if (field.kind === "languages") {
     return <Pills items={profile.languages.map((l) => LANGUAGE_LABELS[l])} />;
   }
@@ -171,12 +189,12 @@ function FieldValue({
     <div className="rounded-xl border border-dashed border-[#ffb497] bg-[#fffbf8] p-3">
       <ClampedText text={stripGuess(value)} />
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <span className="mr-auto text-xs text-muted-foreground">Postbrain guessed this. Keep it or change it.</span>
+        <span className="mr-auto text-xs text-muted-foreground">{t("Postbrain guessed this. Keep it or change it.")}</span>
         <Button type="button" size="xs" onClick={() => onKeep(value)} disabled={pending}>
-          Keep
+          {t("Keep")}
         </Button>
         <Button type="button" size="xs" variant="outline" onClick={onAdd}>
-          Edit
+          {t("Edit")}
         </Button>
       </div>
     </div>
@@ -196,14 +214,15 @@ function Pills({ items }: { items: string[] }) {
 }
 
 function NotSet({ onAdd }: { onAdd: () => void }) {
+  const t = useT();
   return (
     <button
       type="button"
       onClick={onAdd}
       className="flex w-full items-center justify-between rounded-lg border border-dashed px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:border-foreground/25 hover:text-foreground"
     >
-      Not set
-      <span className="font-medium text-foreground">Add</span>
+      {t("Not set")}
+      <span className="font-medium text-foreground">{t("Add")}</span>
     </button>
   );
 }
@@ -223,6 +242,7 @@ function SectionEditor({
   onDone: (saved: boolean) => void;
   onDirtyChange: (dirty: boolean) => void;
 }) {
+  const t = useT();
   const [draft, setDraftState] = useState<Draft>(initial);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -247,14 +267,14 @@ function SectionEditor({
   const editor = useCardEditor({ dirty, onSave: save, onCancel: () => onDone(false) });
 
   return (
-    <CardFrame title={section.title} description={section.description} editing onKeyDown={editor.onKeyDown}>
+    <CardFrame title={t(section.title)} description={t(section.description)} editing onKeyDown={editor.onKeyDown}>
       <div className={cn("grid gap-4", section.fields.length > 1 && "md:grid-cols-2")}>
         {section.fields.map((field) => {
           const id = `brain-${field.name}`;
           return (
             <div key={field.name} className={cn("flex min-w-0 flex-col gap-1.5", field.name === "character" && "md:col-span-2")}>
-              <Label htmlFor={id}>{field.label}</Label>
-              {field.helper ? <p className="-mt-1 text-xs text-muted-foreground">{field.helper}</p> : null}
+              <Label htmlFor={id}>{t(field.label)}</Label>
+              {field.helper ? <p className="-mt-1 text-xs text-muted-foreground">{t(field.helper)}</p> : null}
               {field.kind === "text" ? (
                 <Textarea
                   id={id}
@@ -288,6 +308,7 @@ function SectionEditor({
 
 // Enter adds a value, Backspace on an empty input removes the last one.
 function PillInput({ id, value, onChange, autoFocus }: { id: string; value: string[]; onChange: (v: string[]) => void; autoFocus?: boolean }) {
+  const t = useT();
   const [text, setText] = useState("");
 
   function commit() {
@@ -303,7 +324,7 @@ function PillInput({ id, value, onChange, autoFocus }: { id: string; value: stri
           {item}
           <button
             type="button"
-            aria-label={`Remove ${item}`}
+            aria-label={t("Remove {item}", { item })}
             onClick={() => onChange(value.filter((v) => v !== item))}
             className="rounded-full p-0.5 text-muted-foreground hover:bg-foreground/10 hover:text-foreground"
           >
@@ -326,11 +347,11 @@ function PillInput({ id, value, onChange, autoFocus }: { id: string; value: stri
             onChange(value.slice(0, -1));
           }
         }}
-        placeholder={value.length === 0 ? "Type a value, press Enter" : "Add another…"}
+        placeholder={value.length === 0 ? t("Type a value, press Enter") : t("Add another…")}
         className="h-7 min-w-32 flex-1 border-0 bg-transparent px-1 shadow-none focus-visible:ring-0"
       />
       {text.trim() ? (
-        <Button type="button" variant="ghost" size="icon-xs" aria-label="Add value" onMouseDown={(e) => e.preventDefault()} onClick={commit}>
+        <Button type="button" variant="ghost" size="icon-xs" aria-label={t("Add value")} onMouseDown={(e) => e.preventDefault()} onClick={commit}>
           <PlusIcon />
         </Button>
       ) : null}

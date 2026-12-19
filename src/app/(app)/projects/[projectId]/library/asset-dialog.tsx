@@ -4,6 +4,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { PlatformMark } from "@/components/app/platform-mark";
 import { SelectField } from "@/components/app/controls/select-field";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -29,6 +30,7 @@ export function AssetDialog({
   channels: LibraryChannel[];
   onClose: () => void;
 }) {
+  const t = useT();
   const { kind, asset } = target;
   const copy = KIND_COPY[kind];
   const [name, setName] = useState(asset?.name ?? "");
@@ -51,7 +53,7 @@ export function AssetDialog({
         setError(res.error);
         return;
       }
-      toast.success(asset ? "Saved." : `${capitalise(copy.singular)} added.`);
+      toast.success(asset ? t("Saved.") : t(copy.added));
       onClose();
     });
   }
@@ -61,19 +63,19 @@ export function AssetDialog({
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <form onSubmit={submit} className="flex flex-col gap-4">
           <DialogHeader>
-            <DialogTitle>{asset ? `Edit ${copy.singular}` : `Add a ${copy.singular}`}</DialogTitle>
-            <DialogDescription>{copy.empty}</DialogDescription>
+            <DialogTitle>{asset ? t(copy.editTitle) : t(copy.addTitle)}</DialogTitle>
+            <DialogDescription>{t(copy.empty)}</DialogDescription>
           </DialogHeader>
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="asset-name">{copy.nameLabel}</Label>
+            <Label htmlFor="asset-name">{t(copy.nameLabel)}</Label>
             <Input
               id="asset-name"
               autoFocus
               value={name}
               maxLength={NAME_MAX}
               onChange={(e) => setName(e.target.value)}
-              placeholder={copy.namePlaceholder}
+              placeholder={t(copy.namePlaceholder)}
               className="h-10"
             />
             {kind === "snippet" ? <NameSuggestions current={name} onPick={setName} /> : null}
@@ -82,17 +84,17 @@ export function AssetDialog({
           {kind === "snippet" ? <ChannelField channels={channels} value={channel} onChange={setChannel} /> : null}
 
           <div className="flex flex-col gap-2">
-            <Label htmlFor="asset-text">{copy.textLabel}</Label>
+            <Label htmlFor="asset-text">{t(copy.textLabel)}</Label>
             <Textarea
               id="asset-text"
               value={text}
               maxLength={TEXT_MAX}
               onChange={(e) => setText(e.target.value)}
-              placeholder={copy.textPlaceholder}
+              placeholder={t(copy.textPlaceholder)}
               className={cn("font-sans", kind === "glossary" ? "min-h-16" : "min-h-36")}
             />
             {kind === "reference_post" ? (
-              <p className="text-xs text-muted-foreground">Style reference only. The AI never copies its sentences or facts.</p>
+              <p className="text-xs text-muted-foreground">{t("Style reference only. The AI never copies its sentences or facts.")}</p>
             ) : null}
           </div>
 
@@ -104,10 +106,10 @@ export function AssetDialog({
 
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
+              {t("Cancel")}
             </Button>
             <Button type="submit" disabled={pending || name.trim().length === 0}>
-              {pending ? "Saving…" : asset ? "Save" : "Add"}
+              {pending ? t("Saving…") : asset ? t("Save") : t("Add")}
             </Button>
           </DialogFooter>
         </form>
@@ -116,50 +118,52 @@ export function AssetDialog({
   );
 }
 
+// Suggested names are filled in the UI language (the name is free text).
 function NameSuggestions({ current, onPick }: { current: string; onPick: (name: string) => void }) {
+  const t = useT();
   return (
     <div className="flex flex-wrap gap-1.5">
-      {SNIPPET_NAME_SUGGESTIONS.map((s) => (
-        <button
-          key={s}
-          type="button"
-          onClick={() => onPick(s)}
-          aria-pressed={current === s}
-          className={cn(
-            "rounded-full border px-2.5 py-0.5 text-xs transition-colors hover:bg-muted",
-            current === s && "border-foreground/40 bg-muted font-medium",
-          )}
-        >
-          {s}
-        </button>
-      ))}
+      {SNIPPET_NAME_SUGGESTIONS.map((key) => {
+        const s = t(key);
+        return (
+          <button
+            key={key}
+            type="button"
+            onClick={() => onPick(s)}
+            aria-pressed={current === s}
+            className={cn(
+              "rounded-full border px-2.5 py-0.5 text-xs transition-colors hover:bg-muted",
+              current === s && "border-foreground/40 bg-muted font-medium",
+            )}
+          >
+            {s}
+          </button>
+        );
+      })}
     </div>
   );
 }
 
 function ChannelField({ channels, value, onChange }: { channels: LibraryChannel[]; value: string; onChange: (v: string) => void }) {
+  const t = useT();
   const current = channels.find((c) => c.id === value);
   return (
     <div className="flex flex-col gap-2">
-      <Label htmlFor="asset-channel">Channel</Label>
+      <Label htmlFor="asset-channel">{t("Channel")}</Label>
       <div className="flex items-center gap-2">
         <PlatformMark platform={current?.platform} channelName={current?.name} size={18} className={current ? undefined : "hidden"} />
         <SelectField
           id="asset-channel"
-          aria-label="Channel"
+          aria-label={t("Channel")}
           value={value}
           onValueChange={(v) => onChange(v || ALL_CHANNELS)}
           options={[
-            { value: ALL_CHANNELS, label: "All channels (brand-wide)" },
+            { value: ALL_CHANNELS, label: t("All channels (brand-wide)") },
             ...channels.map((c) => ({ value: c.id, label: c.name })),
           ]}
         />
       </div>
-      <p className="text-xs text-muted-foreground">Pick a channel when this snippet belongs to one channel only, like a Telegram footer.</p>
+      <p className="text-xs text-muted-foreground">{t("Pick a channel when this snippet belongs to one channel only, like a Telegram footer.")}</p>
     </div>
   );
-}
-
-function capitalise(s: string) {
-  return s.charAt(0).toUpperCase() + s.slice(1);
 }

@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { createContext, Suspense, useContext, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useT } from "@/components/i18n/i18n-provider";
 import { CreateBrandForm } from "./create-project-form";
 
 const NewBrandContext = createContext<() => void>(() => {});
@@ -12,6 +13,7 @@ const NewBrandContext = createContext<() => void>(() => {});
 // One dialog for every "+ New brand" entry point on All brands. Other pages link to /projects?new=1.
 export function NewBrandDialogProvider({ children }: { children: React.ReactNode }) {
   const [open, setOpen] = useState(false);
+  const t = useT();
   return (
     <NewBrandContext.Provider value={() => setOpen(true)}>
       {children}
@@ -21,8 +23,8 @@ export function NewBrandDialogProvider({ children }: { children: React.ReactNode
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="max-h-[calc(100svh-2rem)] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="font-heading text-lg">New brand</DialogTitle>
-            <DialogDescription>Postbrain learns each brand&apos;s voice separately. You&apos;ll set it up next.</DialogDescription>
+            <DialogTitle className="font-heading text-lg">{t("New brand")}</DialogTitle>
+            <DialogDescription>{t("Postbrain learns each brand's voice separately. You'll set it up next.")}</DialogDescription>
           </DialogHeader>
           {open ? <CreateBrandForm onCancel={() => setOpen(false)} /> : null}
         </DialogContent>
@@ -45,12 +47,13 @@ function OpenFromQuery({ onOpen }: { onOpen: (open: boolean) => void }) {
 
 export function NewBrandButton() {
   const open = useContext(NewBrandContext);
+  const t = useT();
   return (
     <>
       <Button variant="outline" onClick={open} className="max-sm:hidden">
-        <PlusIcon /> New brand
+        <PlusIcon /> {t("New brand")}
       </Button>
-      <Button variant="outline" size="icon" onClick={open} aria-label="New brand" className="sm:hidden">
+      <Button variant="outline" size="icon" onClick={open} aria-label={t("New brand")} className="sm:hidden">
         <PlusIcon />
       </Button>
     </>
@@ -59,6 +62,7 @@ export function NewBrandButton() {
 
 export function AddBrandCard() {
   const open = useContext(NewBrandContext);
+  const t = useT();
   return (
     <button
       type="button"
@@ -68,8 +72,8 @@ export function AddBrandCard() {
       <span className="flex size-9 items-center justify-center rounded-full border bg-card">
         <PlusIcon className="size-4" />
       </span>
-      <span className="font-medium">Add a brand</span>
-      <span className="text-xs">Personal, startup, business or community</span>
+      <span className="font-medium">{t("Add a brand")}</span>
+      <span className="text-xs">{t("Personal, startup, business or community")}</span>
     </button>
   );
 }

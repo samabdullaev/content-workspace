@@ -4,6 +4,7 @@ import { WandSparklesIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { AiMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -63,6 +64,7 @@ export function RewriteMenu({
   fieldId?: string;
   disabled?: boolean;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [range, setRange] = useState<Range | null>(null);
   const [instruction, setInstruction] = useState("");
@@ -88,7 +90,7 @@ export function RewriteMenu({
   function run(command: Command) {
     if (!range) return;
     const custom = command === "custom" ? instruction.trim() : undefined;
-    if (command === "custom" && !custom) return setError("Write what to change.");
+    if (command === "custom" && !custom) return setError(t("Write what to change."));
     setError(null);
     setAsked({ command, instruction: custom });
     startTransition(async () => {
@@ -110,15 +112,15 @@ export function RewriteMenu({
   function accept(alt: RewriteAlternative) {
     if (!range) return;
     // The body may have changed while the AI was writing; only replace the passage if it's still there.
-    if (body.slice(range.start, range.end) !== selection) return setError("The text changed meanwhile. Select it again.");
+    if (body.slice(range.start, range.end) !== selection) return setError(t("The text changed meanwhile. Select it again."));
     const next = body.slice(0, range.start) + alt.text + body.slice(range.end);
     onApply(next, { start: range.start, end: range.start + alt.text.length });
     setOpen(false);
     if (asked?.command === "custom" && asked.instruction) {
       const ruleText = asked.instruction;
       void proposeRuleFromInstruction(projectId, itemId, { instruction: ruleText, before: selection, after: alt.text }).then((res) => {
-        if (res.error) toast.error(`Couldn't propose the rule: ${res.error}`);
-        else if (res.proposed) toast("Proposed as a brand rule", { description: `"${ruleText}". Answer it under the post.` });
+        if (res.error) toast.error(t("Couldn't propose the rule: {error}", { error: res.error }));
+        else if (res.proposed) toast(t("Proposed as a brand rule"), { description: t("\"{rule}\". Answer it under the post.", { rule: ruleText }) });
       });
     }
   }
@@ -127,15 +129,15 @@ export function RewriteMenu({
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger render={<Button type="button" variant="outline" size="sm" disabled={disabled || !body.trim()} />}>
         <WandSparklesIcon />
-        Rewrite
+        {t("Rewrite")}
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[26rem] max-w-[calc(100vw-2rem)] gap-3 p-3">
         {!range ? (
-          <p className="text-sm text-muted-foreground">Select a sentence or a paragraph in the post first, then open Rewrite.</p>
+          <p className="text-sm text-muted-foreground">{t("Select a sentence or a paragraph in the post first, then open Rewrite.")}</p>
         ) : (
           <>
             <div className="flex flex-col gap-1">
-              <p className="text-xs font-medium text-muted-foreground">Rewrite the selected text</p>
+              <p className="text-xs font-medium text-muted-foreground">{t("Rewrite the selected text")}</p>
               <p className="line-clamp-3 rounded-lg bg-muted px-2 py-1.5 text-sm break-words whitespace-pre-wrap">{selection}</p>
             </div>
 
@@ -149,7 +151,7 @@ export function RewriteMenu({
                   disabled={loading}
                   onClick={() => run(command)}
                 >
-                  {label}
+                  {t(label)}
                 </Button>
               ))}
             </div>
@@ -161,21 +163,21 @@ export function RewriteMenu({
               }}
             >
               <Input
-                aria-label="Custom instruction"
-                placeholder="Custom: less salesy, no exclamation marks…"
+                aria-label={t("Custom instruction")}
+                placeholder={t("Custom: less salesy, no exclamation marks…")}
                 maxLength={300}
                 value={instruction}
                 onChange={(e) => setInstruction(e.target.value)}
                 className="h-7 text-sm"
               />
               <Button type="submit" size="xs" variant={asked?.command === "custom" ? "secondary" : "outline"} disabled={loading || !instruction.trim()}>
-                Go
+                {t("Go")}
               </Button>
             </form>
 
             {loading ? (
               <p className="flex items-center gap-2 text-sm text-muted-foreground" aria-live="polite">
-                <AiMark className="size-4" /> Rewriting…
+                <AiMark className="size-4" /> {t("Rewriting…")}
               </p>
             ) : null}
             {error ? (
@@ -191,17 +193,17 @@ export function RewriteMenu({
                     <div className="flex items-center gap-2">
                       {alt.what_changed ? <span className="min-w-0 flex-1 text-xs text-muted-foreground">{alt.what_changed}</span> : <span className="flex-1" />}
                       <Button type="button" size="xs" variant="ghost" onClick={() => setAlternatives((list) => list?.filter((a) => a !== alt) ?? null)}>
-                        Reject
+                        {t("Reject")}
                       </Button>
                       <Button type="button" size="xs" autoFocus={i === 0} onClick={() => accept(alt)}>
-                        Accept
+                        {t("Accept")}
                       </Button>
                     </div>
                   </div>
                 ))
               : null}
             {asked?.command === "custom" && alternatives?.length ? (
-              <p className="text-xs text-muted-foreground">Accepting also proposes your instruction as a brand rule, for you to confirm.</p>
+              <p className="text-xs text-muted-foreground">{t("Accepting also proposes your instruction as a brand rule, for you to confirm.")}</p>
             ) : null}
           </>
         )}

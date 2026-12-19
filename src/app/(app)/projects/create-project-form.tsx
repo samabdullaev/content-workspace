@@ -9,6 +9,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { PROJECT_TYPE_LABELS } from "@/lib/constants";
 import { INDUSTRY_LABELS, optionsOf } from "@/lib/profile-options";
 import type { Database } from "@/lib/supabase/database.types";
+import { useT } from "@/components/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 import { createProject, type CreateProjectState } from "./actions";
 
@@ -28,15 +29,16 @@ export function CreateBrandForm({ onCancel, autoFocus = true }: { onCancel?: () 
   const [name, setName] = useState("");
   const [type, setType] = useState<ProjectType | null>(null);
   const ready = name.trim().length > 0 && type !== null;
+  const t = useT();
 
   return (
     <form action={formAction} className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="brand-name">Brand name</Label>
+        <Label htmlFor="brand-name">{t("Brand name")}</Label>
         <Input
           id="brand-name"
           name="name"
-          placeholder="e.g. UzTech"
+          placeholder={t("e.g. UzTech")}
           required
           maxLength={80}
           autoFocus={autoFocus}
@@ -47,7 +49,7 @@ export function CreateBrandForm({ onCancel, autoFocus = true }: { onCancel?: () 
       </div>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium">What kind of brand is it?</legend>
+        <legend className="mb-2 text-sm font-medium">{t("What kind of brand is it?")}</legend>
         <input type="hidden" name="type" value={type ?? ""} />
         <RadioGroup value={type} onValueChange={(v) => setType(v as ProjectType)} className="grid grid-cols-1 gap-2 sm:grid-cols-2">
           {(Object.keys(PROJECT_TYPE_LABELS) as ProjectType[]).map((value) => (
@@ -60,8 +62,8 @@ export function CreateBrandForm({ onCancel, autoFocus = true }: { onCancel?: () 
             >
               <RadioGroupItem value={value} className="mt-0.5" />
               <span className="flex flex-col gap-0.5">
-                <span className="text-sm font-semibold">{PROJECT_TYPE_LABELS[value]}</span>
-                <span className="text-xs leading-snug text-muted-foreground">{TYPE_HINTS[value]}</span>
+                <span className="text-sm font-semibold">{t(PROJECT_TYPE_LABELS[value])}</span>
+                <span className="text-xs leading-snug text-muted-foreground">{t(TYPE_HINTS[value])}</span>
               </span>
             </Label>
           ))}
@@ -70,9 +72,9 @@ export function CreateBrandForm({ onCancel, autoFocus = true }: { onCancel?: () 
 
       <div className="flex flex-col gap-2">
         <Label htmlFor="brand-industry">
-          Industry <span className="font-normal text-muted-foreground">(optional)</span>
+          {t("Industry")} <span className="font-normal text-muted-foreground">{t("(optional)")}</span>
         </Label>
-        <SelectField id="brand-industry" name="industry" options={optionsOf(INDUSTRY_LABELS)} placeholder="Choose an industry" />
+        <SelectField id="brand-industry" name="industry" options={optionsOf(INDUSTRY_LABELS).map((o) => ({ ...o, label: t(o.label) }))} placeholder={t("Choose an industry")} />
       </div>
 
       {state.error ? (
@@ -84,11 +86,11 @@ export function CreateBrandForm({ onCancel, autoFocus = true }: { onCancel?: () 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         {onCancel ? (
           <Button type="button" variant="outline" onClick={onCancel}>
-            Cancel
+            {t("Cancel")}
           </Button>
         ) : null}
         <Button type="submit" disabled={!ready || pending}>
-          {pending ? "Creating…" : "Create and set up voice"}
+          {pending ? t("Creating…") : t("Create and set up voice")}
         </Button>
       </div>
     </form>

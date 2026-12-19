@@ -2,6 +2,7 @@
 
 import { PencilIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -27,6 +28,7 @@ export function CardFrame({
   children: React.ReactNode;
   onKeyDown?: React.KeyboardEventHandler<HTMLElement>;
 }) {
+  const t = useT();
   return (
     <section
       aria-label={title}
@@ -46,9 +48,9 @@ export function CardFrame({
           ) : null}
           {!editing ? actions : null}
           {!editing && onEdit ? (
-            <Button type="button" variant="ghost" size="sm" onClick={onEdit} aria-label={`${editLabel} ${title}`}>
+            <Button type="button" variant="ghost" size="sm" onClick={onEdit} aria-label={`${t(editLabel)} ${title}`}>
               <PencilIcon />
-              {editLabel}
+              {t(editLabel)}
             </Button>
           ) : null}
         </div>
@@ -103,6 +105,7 @@ export function EditorFooter({
   onCancel: () => void;
   onSave: () => void;
 }) {
+  const t = useT();
   return (
     <div className="mt-5 flex flex-col gap-3 border-t pt-4">
       {error ? (
@@ -112,22 +115,22 @@ export function EditorFooter({
       ) : null}
       {confirming ? (
         <div role="alert" className="flex flex-wrap items-center justify-end gap-2">
-          <span className="mr-auto text-sm">Discard your changes?</span>
+          <span className="mr-auto text-sm">{t("Discard your changes?")}</span>
           <Button type="button" variant="ghost" size="sm" onClick={onKeepEditing}>
-            Keep editing
+            {t("Keep editing")}
           </Button>
           <Button type="button" variant="destructive" size="sm" onClick={onConfirmDiscard}>
-            Discard
+            {t("Discard")}
           </Button>
         </div>
       ) : (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <span className="mr-auto hidden text-xs text-muted-foreground sm:inline">⌘/Ctrl + Enter to save · Esc to cancel</span>
+          <span className="mr-auto hidden text-xs text-muted-foreground sm:inline">{t("⌘/Ctrl + Enter to save · Esc to cancel")}</span>
           <Button type="button" variant="ghost" onClick={onCancel} disabled={pending}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="button" onClick={onSave} disabled={pending}>
-            {pending ? "Saving…" : "Save"}
+            {pending ? t("Saving…") : t("Save")}
           </Button>
         </div>
       )}
@@ -137,9 +140,10 @@ export function EditorFooter({
 
 // An AI guess the founder hasn't confirmed yet (value stored with the "Suggested:" prefix).
 export function GuessChip() {
+  const t = useT();
   return (
     <span className="inline-flex items-center rounded-full border border-dashed border-[#ffb497] bg-[#fffbf8] px-2 py-px text-[11px] font-medium text-brand-ink">
-      Guess
+      {t("Guess")}
     </span>
   );
 }
@@ -156,6 +160,7 @@ export function useFlash() {
 }
 
 export function ClampedText({ text, lines = 3 }: { text: string; lines?: 3 | 6 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const long = text.length > (lines === 3 ? 220 : 420) || text.split("\n").length > lines;
   return (
@@ -170,7 +175,7 @@ export function ClampedText({ text, lines = 3 }: { text: string; lines?: 3 | 6 }
       </p>
       {long ? (
         <button type="button" onClick={() => setOpen(!open)} className="mt-1 text-xs font-medium text-muted-foreground hover:text-foreground">
-          {open ? "Show less" : "Show more"}
+          {open ? t("Show less") : t("Show more")}
         </button>
       ) : null}
     </div>

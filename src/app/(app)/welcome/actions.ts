@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { getT } from "@/lib/i18n/server";
 import { GOAL_LABELS, REFERRAL_LABELS, ROLE_LABELS, keysOf } from "@/lib/profile-options";
 import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
@@ -20,18 +21,19 @@ const answersSchema = z.object({
 
 /** Saves "Tell us about you" (or skips it) and marks the screen as seen. RLS: profiles_update, own row only. */
 export async function finishWelcome(_: WelcomeState, formData: FormData): Promise<WelcomeState> {
+  const t = await getT();
   const skip = formData.get("intent") === "skip";
   const parsed = answersSchema.safeParse({
     role: formData.get("role"),
     goal: formData.get("goal"),
     referralSource: formData.get("referralSource"),
   });
-  if (!skip && !parsed.success) return { error: "Pick an option from the list." };
+  if (!skip && !parsed.success) return { error: t("Pick an option from the list.") };
 
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
-  if (!userId) return { error: "Your session expired. Sign in again." };
+  if (!userId) return { error: t("Your session expired. Sign in again.") };
 
   const answers = skip || !parsed.success ? {} : parsed.data;
   const { data, error } = await supabase
@@ -46,9 +48,9 @@ export async function finishWelcome(_: WelcomeState, formData: FormData): Promis
     .select("id");
   if (error) {
     console.error("finishWelcome failed", error);
-    return { error: "Couldn't save. Try again, or skip for now." };
+    return { error: t("Couldn't save. Try again, or skip for now.") };
   }
-  if (data.length === 0) return { error: "Couldn't find your profile. Sign in again." };
+  if (data.length === 0) return { error: t("Couldn't find your profile. Sign in again.") };
 
   redirect(safeNext(formData.get("next")));
 }

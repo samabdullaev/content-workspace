@@ -6,8 +6,10 @@ import Link from "next/link";
 import { createContext, useContext } from "react";
 import { PlatformMark } from "@/components/app/platform-mark";
 import { AiMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PLATFORMS, RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
+import type { T } from "@/lib/i18n/translate";
 import { itemReason } from "@/lib/item-reason";
 import { ruleLabel } from "@/lib/recurrence";
 import { cn } from "@/lib/utils";
@@ -65,28 +67,29 @@ export function RubricBar({ rubric, className }: { rubric?: Rubric; className?: 
 }
 
 /** "Telegram · UzTech", or "No channel" for posts that can't publish yet. */
-export function channelLabel(channel?: Channel) {
-  return channel ? `${PLATFORMS[channel.platform].label} · ${channel.name}` : "No channel";
+export function channelLabel(t: T, channel?: Channel) {
+  return channel ? `${PLATFORMS[channel.platform].label} · ${channel.name}` : t("No channel");
 }
 
 /** Everything a chip or card shows, as words: for aria-labels and tooltips, so nothing relies on colour or icon alone. */
-function describe(item: Item, rubric: Rubric | undefined, channel: Channel | undefined, late: boolean) {
-  const parts = [channelLabel(channel), rubric?.name ?? "No pillar", STATUS_STYLES[item.status].label];
+function describe(t: T, item: Item, rubric: Rubric | undefined, channel: Channel | undefined, late: boolean) {
+  const parts = [channelLabel(t, channel), rubric?.name ?? t("No pillar"), t(STATUS_STYLES[item.status].label)];
   if (item.status === "scheduled" && item.scheduled_at) parts.push(brandTimeOf(item.scheduled_at));
-  if (late) parts.push("late");
-  if (item.recurrence_id) parts.push(repeatsLabel(item));
+  if (late) parts.push(t("late"));
+  if (item.recurrence_id) parts.push(repeatsLabel(t, item));
   return parts.join(", ");
 }
 
 /** "repeats every Fri", "repeats every 30 days" (just "repeats" if the rule is gone). */
-export function repeatsLabel(item: Pick<Item, "recurrence">) {
-  return item.recurrence ? `repeats ${ruleLabel(item.recurrence)}` : "repeats";
+export function repeatsLabel(t: T, item: Pick<Item, "recurrence">) {
+  return item.recurrence ? t("repeats {rule}", { rule: ruleLabel(item.recurrence) }) : t("repeats");
 }
 
 /** ↻ on posts that belong to a repeat (content_items.recurrence_id). Hidden from screen readers: describe() says it; the tooltip shows the rule. */
 export function RepeatMark({ item, size = 12, className }: { item: Pick<Item, "recurrence_id" | "recurrence">; size?: number; className?: string }) {
+  const t = useT();
   if (!item.recurrence_id) return null;
-  const label = repeatsLabel(item);
+  const label = repeatsLabel(t, item);
   return (
     <span title={label.charAt(0).toUpperCase() + label.slice(1)} className="inline-flex shrink-0">
       <Repeat2Icon aria-hidden="true" className={cn("shrink-0 text-foreground/60", className)} style={{ width: size, height: size }} />
@@ -105,19 +108,22 @@ function useItemMeta(item: Item) {
 /** Status symbol + word, so status never relies on a glyph or colour alone. */
 export function StatusTag({ item, compact }: { item: Item; compact?: boolean }) {
   const style = STATUS_STYLES[item.status];
+  const t = useT();
   return (
     <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full font-medium", compact ? "px-1.5 text-[10.5px]" : "px-2 py-0.5 text-[11px]", style.className)}>
       <span aria-hidden="true">{style.symbol}</span>
-      {style.label}
+      {t(style.label)}
     </span>
   );
 }
 
 export function LateTag({ item, short }: { item: Item; short?: boolean }) {
+  const t = useT();
   return (
     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-brand-ink">
       <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-brand" />
-      Late{!short && item.planned_for ? ` · planned ${formatDay(item.planned_for)}` : ""}
+      {t("Late")}
+      {!short && item.planned_for ? ` · ${t("planned {day}", { day: formatDay(item.planned_for) })}` : ""}
     </span>
   );
 }
@@ -132,6 +138,7 @@ function useCardDrag(id: string, source: DragSource, enabled: boolean) {
 export function BoardCard({ item }: { item: Item }) {
   const { plan, rubric, channel, late } = useItemMeta(item);
   const [attachDrag, drag] = useCardDrag(`item:${item.id}`, { kind: "item", item }, canDragOnBoard(item, plan.role));
+  const t = useT();
   return (
     <Link
       ref={attachDrag}
@@ -141,7 +148,7 @@ export function BoardCard({ item }: { item: Item }) {
       onClick={(e) => {
         if (plan.consumeClick()) e.preventDefault();
       }}
-      aria-label={`${item.title}, ${describe(item, rubric, channel, late)}`}
+      aria-label={`${item.title}, ${describe(t, item, rubric, channel, late)}`}
       className={cn(
         "relative flex touch-manipulation flex-col gap-1.5 overflow-hidden rounded-xl border bg-card py-2.5 pr-2.5 pl-3.5 text-card-foreground shadow-[0_1px_2px_rgba(17,17,17,0.05)] transition outline-none hover:border-foreground/20 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50",
         drag.isDragging && "opacity-40",
@@ -155,19 +162,20 @@ export function BoardCard({ item }: { item: Item }) {
 
 function BoardCardBody({ item, rubric, channel, late }: { item: Item; rubric?: Rubric; channel?: Channel; late: boolean }) {
   const day = dayOf(item);
+  const t = useT();
   return (
     <>
       <span className="flex min-w-0 items-center gap-1.5 text-[11.5px] text-muted-foreground">
         <PlatformMark platform={channel?.platform} channelName={channel?.name} size={14} />
         <span className="truncate">
-          <span className="font-medium text-foreground/80">{channel?.name ?? "No channel"}</span>
+          <span className="font-medium text-foreground/80">{channel?.name ?? t("No channel")}</span>
           {rubric ? ` · ${rubric.name}` : ""}
         </span>
         <RepeatMark item={item} className="ml-auto" />
       </span>
       <span className="line-clamp-3 text-[13px] leading-snug font-semibold">{item.title}</span>
       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
-        <span>{itemReason(item)}</span>
+        <span>{itemReason(item, t)}</span>
         <span aria-hidden="true">·</span>
         {late ? (
           <LateTag item={item} short />
@@ -177,7 +185,7 @@ function BoardCardBody({ item, rubric, channel, late }: { item: Item; rubric?: R
             {item.status === "scheduled" && item.scheduled_at ? ` · ${brandTimeOf(item.scheduled_at)}` : ""}
           </span>
         ) : (
-          <span>No date</span>
+          <span>{t("No date")}</span>
         )}
       </span>
     </>
@@ -192,6 +200,7 @@ export function DragPreview({ source }: { source: DragSource }) {
   const rubric = rubricId ? plan.rubrics.get(rubricId) : undefined;
   const channelId = source.kind === "item" ? source.item.channel_id : (rubric?.channel_id ?? null);
   const channel = channelId ? plan.channels.get(channelId) : undefined;
+  const t = useT();
   return (
     <div
       className={cn(
@@ -202,10 +211,10 @@ export function DragPreview({ source }: { source: DragSource }) {
       {source.kind === "item" ? <RubricBar rubric={rubric} /> : null}
       <span className="flex min-w-0 items-center gap-1.5 text-[11px] text-muted-foreground">
         <PlatformMark platform={channel?.platform} channelName={channel?.name} size={14} />
-        <span className="truncate">{[channel?.name ?? "No channel", rubric?.name].filter(Boolean).join(" · ")}</span>
+        <span className="truncate">{[channel?.name ?? t("No channel"), rubric?.name].filter(Boolean).join(" · ")}</span>
       </span>
       <span className="line-clamp-2 text-[13px] leading-snug font-semibold">{title}</span>
-      {source.kind === "item" ? <StatusTag item={source.item} compact /> : <span className="text-[11px] text-muted-foreground">AI idea</span>}
+      {source.kind === "item" ? <StatusTag item={source.item} compact /> : <span className="text-[11px] text-muted-foreground">{t("AI idea")}</span>}
     </div>
   );
 }
@@ -220,7 +229,8 @@ export function CalendarChip({ item, draggable = true }: { item: Item; draggable
   const status = STATUS_STYLES[item.status];
   const published = item.status === "published";
   const time = item.status === "scheduled" && item.scheduled_at ? brandTimeOf(item.scheduled_at) : null;
-  const description = describe(item, rubric, channel, late);
+  const t = useT();
+  const description = describe(t, item, rubric, channel, late);
   return (
     <Tooltip disabled={plan.active !== null}>
       <TooltipTrigger
@@ -251,7 +261,7 @@ export function CalendarChip({ item, draggable = true }: { item: Item; draggable
           {late ? (
             <span className="ml-auto inline-flex items-center gap-1 font-semibold text-brand-ink">
               <span aria-hidden="true" className="size-1.5 rounded-full bg-brand" />
-              Late
+              {t("Late")}
             </span>
           ) : (
             <span aria-hidden="true" className="ml-auto text-[12px] leading-none">
@@ -274,6 +284,7 @@ export function CalendarChip({ item, draggable = true }: { item: Item; draggable
 /** Always-visible Add / Skip buttons for an AI idea. They never start a drag. */
 function IdeaButtons({ idea, size }: { idea: Suggestion; size: "sm" | "xs" }) {
   const plan = usePlan();
+  const t = useT();
   if (plan.role === "reviewer") return null;
   const stop = { onPointerDown: (e: React.PointerEvent) => e.stopPropagation(), onKeyDown: (e: React.KeyboardEvent) => e.stopPropagation() };
   const base = cn(
@@ -287,22 +298,22 @@ function IdeaButtons({ idea, size }: { idea: Suggestion; size: "sm" | "xs" }) {
         {...stop}
         disabled={plan.pendingIdeas}
         onClick={() => plan.accept(idea)}
-        aria-label={`Add "${idea.title}" to the plan`}
+        aria-label={t("Add “{title}” to the plan", { title: idea.title })}
         className={cn(base, "border-foreground/15 hover:border-foreground hover:bg-foreground hover:text-background")}
       >
         <CheckIcon className={size === "sm" ? "size-3.5" : "size-3"} />
-        {size === "sm" ? "Add" : null}
+        {size === "sm" ? t("Add") : null}
       </button>
       <button
         type="button"
         {...stop}
         disabled={plan.pendingIdeas}
         onClick={() => plan.skip(idea)}
-        aria-label={`Skip "${idea.title}"`}
+        aria-label={t("Skip “{title}”", { title: idea.title })}
         className={cn(base, "border-foreground/10 text-muted-foreground hover:border-foreground/30 hover:text-foreground")}
       >
         <XIcon className={size === "sm" ? "size-3.5" : "size-3"} />
-        {size === "sm" ? "Skip" : null}
+        {size === "sm" ? t("Skip") : null}
       </button>
     </span>
   );
@@ -315,6 +326,7 @@ export function GhostCard({ idea, variant }: { idea: Suggestion; variant: "board
   // Ideas have no channel of their own yet: they get the rubric's channel when added.
   const channel = rubric?.channel_id ? plan.channels.get(rubric.channel_id) : undefined;
   const [attachDrag, drag] = useCardDrag(`idea:${variant}:${idea.id}`, { kind: "idea", idea }, variant === "chip" && plan.role !== "reviewer");
+  const t = useT();
   const dragKeyDown = (drag.props as { onKeyDown?: (e: React.KeyboardEvent) => void }).onKeyDown;
   const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     if (e.target === e.currentTarget && !plan.active) {
@@ -323,7 +335,7 @@ export function GhostCard({ idea, variant }: { idea: Suggestion; variant: "board
     }
     dragKeyDown?.(e);
   };
-  const label = `AI idea: ${idea.title}, ${channelLabel(channel)}${rubric ? `, ${rubric.name}` : ""}${idea.planned_for ? `, proposed for ${formatDay(idea.planned_for, true)}` : ""}. Enter adds it, Backspace skips it.`;
+  const label = `${t("AI idea")}: ${idea.title}, ${channelLabel(t, channel)}${rubric ? `, ${rubric.name}` : ""}${idea.planned_for ? `, ${t("proposed for {day}", { day: formatDay(idea.planned_for, true) })}` : ""}. ${t("Enter adds it, Backspace skips it.")}`;
 
   if (variant === "chip") {
     return (
@@ -362,14 +374,14 @@ export function GhostCard({ idea, variant }: { idea: Suggestion; variant: "board
         <AiMark className="size-4 shrink-0 rounded-[5px] [&_svg]:size-2.5" />
         <PlatformMark platform={channel?.platform} channelName={channel?.name} size={14} />
         <span className="truncate">
-          <span className="font-medium text-foreground/80">{channel?.name ?? "No channel"}</span>
+          <span className="font-medium text-foreground/80">{channel?.name ?? t("No channel")}</span>
           {rubric ? ` · ${rubric.name}` : ""}
         </span>
       </span>
       <span className="text-[13.5px] leading-snug font-semibold">{idea.title}</span>
       {idea.angle || idea.raw_input ? <span className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">{idea.angle || idea.raw_input}</span> : null}
       <span className="flex items-center justify-between gap-2">
-        <span className="text-xs text-muted-foreground">{idea.planned_for ? formatDay(idea.planned_for, true) : "No date"}</span>
+        <span className="text-xs text-muted-foreground">{idea.planned_for ? formatDay(idea.planned_for, true) : t("No date")}</span>
         <IdeaButtons idea={idea} size="sm" />
       </span>
     </div>
@@ -402,6 +414,7 @@ export function dropClasses(t: DropState) {
 }
 
 export function DropReason({ target }: { target: DropState }) {
+  const t = useT();
   if (!target.reason) return null;
-  return <span className="rounded-full bg-card px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground shadow-sm">{target.reason}</span>;
+  return <span className="rounded-full bg-card px-2 py-0.5 text-[10.5px] font-medium text-muted-foreground shadow-sm">{t(target.reason)}</span>;
 }

@@ -3,6 +3,7 @@
 import { ArrowLeftIcon, ArrowRightIcon } from "lucide-react";
 import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { AiMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -59,6 +60,7 @@ function useStoredAnswers(projectId: string) {
 }
 
 export function BrandOnboarding({ projectId }: { projectId: string }) {
+  const t = useT();
   const [state, dispatch, pending] = useActionState<ActionState, FormData>(onboardBrand.bind(null, projectId), {});
   const [data, setData, clearStored] = useStoredAnswers(projectId);
   const [startedAt, setStartedAt] = useState(0);
@@ -98,15 +100,17 @@ export function BrandOnboarding({ projectId }: { projectId: string }) {
   const elapsed = startedAt ? Math.max(0, Math.round((now - startedAt) / 1000)) : 0;
   const reading =
     data.path === "import"
-      ? `Reading ${posts} ${posts === 1 ? "post" : "posts"}${data.about.trim() ? " and your bio" : ""}…`
-      : `Reading your ${answered} answers…`;
+      ? data.about.trim()
+        ? t(posts === 1 ? "Reading {count} post and your bio…" : "Reading {count} posts and your bio…", { count: posts })
+        : t(posts === 1 ? "Reading {count} post…" : "Reading {count} posts…", { count: posts })
+      : t("Reading your {count} answers…", { count: answered });
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_340px]">
       <section className="flex min-w-0 flex-col gap-5 rounded-2xl border bg-card p-4 sm:p-6">
         <div>
-          <h2 className="font-heading text-lg font-semibold">Teach Postbrain this brand</h2>
-          <p className="mt-1 text-sm text-muted-foreground">About two minutes. Postbrain drafts the brain; you review and edit everything after.</p>
+          <h2 className="font-heading text-lg font-semibold">{t("Teach Postbrain this brand")}</h2>
+          <p className="mt-1 text-sm text-muted-foreground">{t("About two minutes. Postbrain drafts the brain; you review and edit everything after.")}</p>
         </div>
 
         <PathPicker value={data.path} onChange={(path) => update({ path })} disabled={pending} />
@@ -119,10 +123,10 @@ export function BrandOnboarding({ projectId }: { projectId: string }) {
 
         {state.error && !pending ? (
           <div role="alert" className="flex flex-wrap items-center gap-2 rounded-xl bg-destructive/10 p-3 text-sm text-destructive">
-            <span className="mr-auto">{state.error} Your answers are still here.</span>
+            <span className="mr-auto">{state.error} {t("Your answers are still here.")}</span>
             {data.path === "scratch" ? (
               <Button type="button" size="sm" variant="outline" onClick={() => update({ step: 0 })}>
-                Edit answers
+                {t("Edit answers")}
               </Button>
             ) : null}
           </div>
@@ -130,17 +134,19 @@ export function BrandOnboarding({ projectId }: { projectId: string }) {
 
         <div className="flex flex-wrap items-center gap-3 border-t pt-4">
           <Button type="button" onClick={build} disabled={pending || !canBuild}>
-            {pending ? "Building your brand brain…" : state.error ? "Try again" : "Build brand brain"}
+            {pending ? t("Building your brand brain…") : state.error ? t("Try again") : t("Build brand brain")}
           </Button>
           {pending ? (
             <span role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
               <AiMark className="size-6 motion-safe:animate-pulse" />
               {reading}
-              {elapsed >= 10 ? <span className="tabular-nums">{elapsed}s · up to a minute</span> : null}
+              {elapsed >= 10 ? <span className="tabular-nums">{t("{seconds}s · up to a minute", { seconds: elapsed })}</span> : null}
             </span>
           ) : !canBuild ? (
             <span className="text-sm text-muted-foreground">
-              {data.path === "import" ? "Paste a few posts or a short description first." : `Answer at least ${MIN_ANSWERS} questions (${answered}/${MIN_ANSWERS}).`}
+              {data.path === "import"
+                ? t("Paste a few posts or a short description first.")
+                : t("Answer at least {min} questions ({answered}/{min}).", { min: MIN_ANSWERS, answered })}
             </span>
           ) : null}
         </div>
@@ -152,6 +158,7 @@ export function BrandOnboarding({ projectId }: { projectId: string }) {
 }
 
 function PathPicker({ value, onChange, disabled }: { value: Path; onChange: (p: Path) => void; disabled: boolean }) {
+  const t = useT();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   function onKeyDown(event: React.KeyboardEvent) {
     if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
@@ -161,7 +168,7 @@ function PathPicker({ value, onChange, disabled }: { value: Path; onChange: (p: 
     refs.current[PATHS.indexOf(next)]?.focus();
   }
   return (
-    <div role="radiogroup" aria-label="How do you want to start?" className="grid gap-2 sm:grid-cols-2" onKeyDown={onKeyDown}>
+    <div role="radiogroup" aria-label={t("How do you want to start?")} className="grid gap-2 sm:grid-cols-2" onKeyDown={onKeyDown}>
       {PATHS.map((p, i) => {
         const checked = p.value === value;
         return (
@@ -188,10 +195,10 @@ function PathPicker({ value, onChange, disabled }: { value: Path; onChange: (p: 
               >
                 {checked ? <span className="size-2 rounded-full bg-foreground" /> : null}
               </span>
-              <span className="text-sm font-semibold">{p.title}</span>
-              <span className="ml-auto rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground">~2 min</span>
+              <span className="text-sm font-semibold">{t(p.title)}</span>
+              <span className="ml-auto rounded-full bg-secondary px-2 py-0.5 text-[11px] text-muted-foreground">{t("~2 min")}</span>
             </span>
-            <span className="pl-6 text-xs text-muted-foreground">{p.text}</span>
+            <span className="pl-6 text-xs text-muted-foreground">{t(p.text)}</span>
           </button>
         );
       })}
@@ -200,18 +207,19 @@ function PathPicker({ value, onChange, disabled }: { value: Path; onChange: (p: 
 }
 
 function ImportStep({ data, update, posts, words }: { data: Answers; update: (p: Partial<Answers>) => void; posts: number; words: number }) {
+  const t = useT();
   const enough = words >= ENOUGH_WORDS;
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="posts">Your posts</Label>
-        <p className="-mt-0.5 text-xs text-muted-foreground">5–10 posts you&apos;re proud of, separated by a blank line. Uzbek, English or Russian.</p>
+        <Label htmlFor="posts">{t("Your posts")}</Label>
+        <p className="-mt-0.5 text-xs text-muted-foreground">{t("5–10 posts you're proud of, separated by a blank line. Uzbek, English or Russian.")}</p>
         <Textarea
           id="posts"
           value={data.posts}
           onChange={(e) => update({ posts: e.target.value })}
           maxLength={30_000}
-          placeholder={"First post…\n\nSecond post…"}
+          placeholder={t("First post…\n\nSecond post…")}
           className="max-h-[50dvh] min-h-48"
         />
         <div className="flex items-center gap-2 text-xs">
@@ -222,20 +230,21 @@ function ImportStep({ data, update, posts, words }: { data: Answers; update: (p:
             />
           </div>
           <span className={enough ? "text-[#18794e]" : "text-muted-foreground"}>
-            {posts} {posts === 1 ? "post" : "posts"} · ~{words} words · {enough ? "enough" : `aim for ${ENOUGH_WORDS}+`}
+            {t(posts === 1 ? "{count} post" : "{count} posts", { count: posts })} · {t("~{words} words", { words })} ·{" "}
+            {enough ? t("enough") : t("aim for {target}+", { target: ENOUGH_WORDS })}
           </span>
         </div>
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="about">
-          About the brand <span className="font-normal text-muted-foreground">(optional with enough posts)</span>
+          {t("About the brand")} <span className="font-normal text-muted-foreground">{t("(optional with enough posts)")}</span>
         </Label>
         <Textarea
           id="about"
           value={data.about}
           onChange={(e) => update({ about: e.target.value })}
           maxLength={30_000}
-          placeholder="Your bio, website text or channel description."
+          placeholder={t("Your bio, website text or channel description.")}
           className="min-h-20"
         />
       </div>
@@ -244,6 +253,7 @@ function ImportStep({ data, update, posts, words }: { data: Answers; update: (p:
 }
 
 function ScratchStep({ data, update, onFinish }: { data: Answers; update: (p: Partial<Answers>) => void; onFinish: () => void }) {
+  const t = useT();
   const step = Math.min(data.step, SCRATCH_QUESTIONS.length - 1);
   const q = SCRATCH_QUESTIONS[step];
   const last = step === SCRATCH_QUESTIONS.length - 1;
@@ -251,12 +261,12 @@ function ScratchStep({ data, update, onFinish }: { data: Answers; update: (p: Pa
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center gap-1.5" aria-label={`Question ${step + 1} of ${SCRATCH_QUESTIONS.length}`}>
+      <div className="flex items-center gap-1.5" aria-label={t("Question {number} of {total}", { number: step + 1, total: SCRATCH_QUESTIONS.length })}>
         {SCRATCH_QUESTIONS.map((sq, i) => (
           <button
             key={sq.question}
             type="button"
-            aria-label={`Question ${i + 1}${data.answers[i].trim() ? ", answered" : ""}`}
+            aria-label={t(data.answers[i].trim() ? "Question {number}, answered" : "Question {number}", { number: i + 1 })}
             aria-current={i === step ? "step" : undefined}
             onClick={() => go(i)}
             className="flex h-6 items-center"
@@ -275,9 +285,9 @@ function ScratchStep({ data, update, onFinish }: { data: Answers; update: (p: Pa
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor={`q${step}`} className="font-heading text-lg leading-snug font-semibold sm:text-xl">
-          {q.question}
+          {t(q.question)}
         </Label>
-        <p className="text-sm text-muted-foreground">{q.hint}</p>
+        <p className="text-sm text-muted-foreground">{t(q.hint)}</p>
         <Textarea
           key={step}
           id={`q${step}`}
@@ -294,20 +304,20 @@ function ScratchStep({ data, update, onFinish }: { data: Answers; update: (p: Pa
           }}
           className="min-h-24 text-base"
         />
-        <p className="text-xs text-muted-foreground">Enter to continue · Shift + Enter for a new line</p>
+        <p className="text-xs text-muted-foreground">{t("Enter to continue · Shift + Enter for a new line")}</p>
       </div>
       <div className="flex items-center gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={() => go(step - 1)} disabled={step === 0}>
           <ArrowLeftIcon />
-          Back
+          {t("Back")}
         </Button>
         {!last ? (
           <>
             <Button type="button" variant="link" size="sm" className="ml-auto text-muted-foreground" onClick={() => go(step + 1)}>
-              Skip
+              {t("Skip")}
             </Button>
             <Button type="button" variant="outline" size="sm" onClick={() => go(step + 1)}>
-              Next
+              {t("Next")}
               <ArrowRightIcon />
             </Button>
           </>
@@ -318,19 +328,23 @@ function ScratchStep({ data, update, onFinish }: { data: Answers; update: (p: Pa
 }
 
 function BrainPreview({ data, posts, words }: { data: Answers; posts: number; words: number }) {
+  const t = useT();
   const rows =
     data.path === "import"
       ? [
-          { label: "Voice samples", value: posts ? `${posts} ${posts === 1 ? "post" : "posts"} · ~${words} words` : "" },
-          { label: "About", value: data.about.trim() },
+          {
+            label: t("Voice samples"),
+            value: posts ? `${t(posts === 1 ? "{count} post" : "{count} posts", { count: posts })} · ${t("~{words} words", { words })}` : "",
+          },
+          { label: t("About"), value: data.about.trim() },
         ]
-      : SCRATCH_QUESTIONS.map((q, i) => ({ label: q.previewLabel, value: data.answers[i].trim(), current: i === data.step }));
+      : SCRATCH_QUESTIONS.map((q, i) => ({ label: t(q.previewLabel), value: data.answers[i].trim(), current: i === data.step }));
   const filled = rows.filter((r) => r.value).length;
 
   return (
-    <aside aria-label="Brain preview" className="rounded-2xl border bg-panel p-4 sm:p-5 lg:sticky lg:top-4">
+    <aside aria-label={t("Brain preview")} className="rounded-2xl border bg-panel p-4 sm:p-5 lg:sticky lg:top-4">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="font-heading text-sm font-semibold">Brain preview</h2>
+        <h2 className="font-heading text-sm font-semibold">{t("Brain preview")}</h2>
         <span className="text-xs text-muted-foreground tabular-nums">
           {filled}/{rows.length}
         </span>
@@ -346,12 +360,12 @@ function BrainPreview({ data, posts, words }: { data: Answers; posts: number; wo
             )}
           >
             <dt className="text-xs font-medium text-muted-foreground">{row.label}</dt>
-            <dd className={cn("mt-0.5 line-clamp-3 text-sm break-words", !row.value && "text-muted-foreground/70")}>{row.value || "Not yet"}</dd>
+            <dd className={cn("mt-0.5 line-clamp-3 text-sm break-words", !row.value && "text-muted-foreground/70")}>{row.value || t("Not yet")}</dd>
           </div>
         ))}
       </dl>
       <p className="mt-3 text-xs text-muted-foreground">
-        From this, Postbrain drafts your voice, audience, brand platform and a first set of rules. Anything it isn&apos;t sure about is marked as a guess.
+        {t("From this, Postbrain drafts your voice, audience, brand platform and a first set of rules. Anything it isn't sure about is marked as a guess.")}
       </p>
     </aside>
   );

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AiError } from "@/lib/ai/client";
 import { brandToday } from "@/lib/dates";
+import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { runResultsReview, type Observation } from "./review";
 import { METRIC_KEYS } from "./stats";
@@ -27,10 +28,10 @@ const resultsSchema = z.object({
 export type ResultsInput = z.input<typeof resultsSchema>;
 
 async function editor(projectId: string) {
-  const supabase = await createClient();
+  const [supabase, t] = await Promise.all([createClient(), getT()]);
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims.sub;
-  if (!userId) return { error: "Your session expired. Sign in again." } as const;
+  if (!userId) return { error: t("Your session expired. Sign in again.") } as const;
   const { data: member, error } = await supabase
     .from("project_members")
     .select("role")
@@ -38,7 +39,7 @@ async function editor(projectId: string) {
     .eq("user_id", userId)
     .maybeSingle();
   if (error) return { error: error.message } as const;
-  if (member?.role !== "owner" && member?.role !== "editor") return { error: "Only owners and editors can log results." } as const;
+  if (member?.role !== "owner" && member?.role !== "editor") return { error: t("Only owners and editors can log results.") } as const;
   return { supabase, userId } as const;
 }
 
@@ -48,13 +49,14 @@ function refresh(projectId: string) {
 
 /** Adds one capture for a published post. Rows, not updates: earlier captures stay as history. */
 export async function logResults(projectId: string, itemId: string, input: ResultsInput): Promise<Result> {
-  if (!uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success) return { error: "Invalid post." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success) return { error: t("Invalid post.") };
   const parsed = resultsSchema.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: parsed.error.issues[0] && t(parsed.error.issues[0].message) };
   const values = parsed.data;
   const note = values.note || null;
   if (METRIC_KEYS.every((k) => values[k] === null) && values.felt_right === null && !note) {
-    return { error: "Enter at least one number." };
+    return { error: t("Enter at least one number.") };
   }
 
   const auth = await editor(projectId);
@@ -66,8 +68,8 @@ export async function logResults(projectId: string, itemId: string, input: Resul
     .eq("project_id", projectId)
     .maybeSingle();
   if (itemError) return { error: itemError.message };
-  if (!item) return { error: "Post not found." };
-  if (item.status !== "published") return { error: "Only published posts have results." };
+  if (!item) return { error: t("Post not found.") };
+  if (item.status !== "published") return { error: t("Only published posts have results.") };
 
   const { error } = await auth.supabase.from("post_metrics").insert({ project_id: projectId, item_id: itemId, ...values, note });
   if (error) return { error: error.message };
@@ -79,9 +81,10 @@ const subscribersSchema = z.number().int("Whole numbers only.").min(0, "Can't be
 
 /** Today's channel size. One row per channel per day; logging again the same day corrects it. */
 export async function saveSubscribers(projectId: string, channelId: string, subscribers: number): Promise<Result> {
-  if (!uuid.safeParse(projectId).success || !uuid.safeParse(channelId).success) return { error: "Invalid channel." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(channelId).success) return { error: t("Invalid channel.") };
   const parsed = subscribersSchema.safeParse(subscribers);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: parsed.error.issues[0] && t(parsed.error.issues[0].message) };
   const auth = await editor(projectId);
   if ("error" in auth) return { error: auth.error };
   const { error } = await auth.supabase
@@ -101,7 +104,8 @@ export async function reviewWhatWorked(
   projectId: string,
   month: string,
 ): Promise<Result & { observations?: Observation[]; proposed?: number }> {
-  if (!uuid.safeParse(projectId).success || !monthSchema.safeParse(month).success) return { error: "Invalid month." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success || !monthSchema.safeParse(month).success) return { error: t("Invalid month.") };
   const auth = await editor(projectId);
   if ("error" in auth) return { error: auth.error };
 
@@ -113,7 +117,7 @@ export async function reviewWhatWorked(
     }
     return { observations: outcome.observations, proposed: outcome.proposed };
   } catch (error) {
-    if (error instanceof AiError) return { error: error.message };
+    if (error instanceof AiError) return { error: t(error.message) };
     throw error;
   }
 }

@@ -1,4 +1,6 @@
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import type { Locale } from "@/lib/i18n/config";
+import { makeT } from "@/lib/i18n/translate";
 import { SectionHeading } from "./section-heading";
 
 const FAQ = [
@@ -10,15 +12,16 @@ const FAQ = [
   ["Can my team use it?", "Yes. Invite editors and reviewers to each brand."],
 ];
 
-export function Faq() {
+export function Faq({ locale }: { locale: Locale }) {
+  const t = makeT(locale);
   return (
     <section id="faq" className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-26 sm:px-6">
-      <SectionHeading eyebrow="FAQ" title="Questions, answered" />
+      <SectionHeading eyebrow={t("FAQ")} title={t("Questions, answered")} />
       <Accordion className="mx-auto grid max-w-3xl gap-2.5">
         {FAQ.map(([q, a]) => (
           <AccordionItem key={q} value={q} className="rounded-2xl border bg-card px-5">
-            <AccordionTrigger className="text-[15px] font-semibold">{q}</AccordionTrigger>
-            <AccordionContent className="text-sm leading-relaxed text-muted-foreground">{a}</AccordionContent>
+            <AccordionTrigger className="text-[15px] font-semibold">{t(q)}</AccordionTrigger>
+            <AccordionContent className="text-sm leading-relaxed text-muted-foreground">{t(a)}</AccordionContent>
           </AccordionItem>
         ))}
       </Accordion>

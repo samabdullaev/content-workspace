@@ -27,13 +27,34 @@ export const ASSET_COLUMNS = "id, kind, name, text_value, channel_id, auto_appen
 export const NAME_MAX = 120;
 export const TEXT_MAX = 4000;
 
+// Whole sentences per kind (not "Add " + singular), so each one can be translated as a unit with t().
 export const KIND_COPY: Record<
   TextAssetKind,
-  { label: string; singular: string; nameLabel: string; namePlaceholder: string; textLabel: string; textPlaceholder: string; empty: string }
+  {
+    label: string;
+    add: string;
+    addTitle: string;
+    editTitle: string;
+    added: string;
+    deleted: string;
+    none: string;
+    addFirst: string;
+    nameLabel: string;
+    namePlaceholder: string;
+    textLabel: string;
+    textPlaceholder: string;
+    empty: string;
+  }
 > = {
   snippet: {
     label: "Snippets",
-    singular: "snippet",
+    add: "Add snippet",
+    addTitle: "Add a snippet",
+    editTitle: "Edit snippet",
+    added: "Snippet added.",
+    deleted: "Snippet deleted",
+    none: "No snippets yet.",
+    addFirst: "Add your first snippet.",
     nameLabel: "Name",
     namePlaceholder: "Header, Footer, Event block…",
     textLabel: "Text (inserted exactly as written)",
@@ -42,7 +63,13 @@ export const KIND_COPY: Record<
   },
   glossary: {
     label: "Glossary",
-    singular: "term",
+    add: "Add term",
+    addTitle: "Add a term",
+    editTitle: "Edit term",
+    added: "Term added.",
+    deleted: "Term deleted",
+    none: "No glossary yet.",
+    addFirst: "Add your first term.",
     nameLabel: "Term (kept exactly as written)",
     namePlaceholder: "Claude Code, meetup, oʻ",
     textLabel: "Note (optional)",
@@ -51,7 +78,13 @@ export const KIND_COPY: Record<
   },
   reference_post: {
     label: "Reference posts",
-    singular: "reference post",
+    add: "Add reference post",
+    addTitle: "Add a reference post",
+    editTitle: "Edit reference post",
+    added: "Reference post added.",
+    deleted: "Reference post deleted",
+    none: "No reference posts yet.",
+    addFirst: "Add your first reference post.",
     nameLabel: "Label",
     namePlaceholder: "Launch post we love, competitor recap…",
     textLabel: "Post text",

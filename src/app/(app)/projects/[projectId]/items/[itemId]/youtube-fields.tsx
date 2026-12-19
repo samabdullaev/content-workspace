@@ -3,6 +3,7 @@
 import { XIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -61,6 +62,7 @@ export function YoutubeFields({
   editable: boolean;
   onChange: (fields: Fields) => void;
 }) {
+  const t = useT();
   const [fields, setFields] = useState<Fields>(initial);
   const [chaptersText, setChaptersText] = useState(formatChapters(initial.chapters));
   const [tagDraft, setTagDraft] = useState("");
@@ -80,9 +82,9 @@ export function YoutubeFields({
       setState(result.error ? { kind: "error", message: result.error } : { kind: "saved" });
     } catch (err) {
       console.error("platform fields save failed:", err);
-      setState({ kind: "error", message: "Couldn't reach the server." });
+      setState({ kind: "error", message: t("Couldn't reach the server.") });
     }
-  }, [projectId, itemId]);
+  }, [projectId, itemId, t]);
 
   // Send anything still queued when leaving the post.
   const saveRef = useRef(save);
@@ -98,7 +100,8 @@ export function YoutubeFields({
     if (!parsed.success) {
       clearTimeout(timer.current);
       queued.current = null;
-      setState({ kind: "invalid", message: parsed.error.issues[0]?.message });
+      const message = parsed.error.issues[0]?.message;
+      setState({ kind: "invalid", message: message ? t(message) : undefined });
       return;
     }
     queued.current = parsed.data;
@@ -116,7 +119,7 @@ export function YoutubeFields({
     const tags = [...fields.tags];
     for (const tag of incoming) if (!tags.includes(tag)) tags.push(tag.slice(0, 100));
     if (youtubeTagsLength(tags) > YOUTUBE_TAGS_TOTAL_MAX) {
-      setTagError(`That goes over ${YOUTUBE_TAGS_TOTAL_MAX} characters of tags. Remove one first.`);
+      setTagError(t("That goes over {max} characters of tags. Remove one first.", { max: YOUTUBE_TAGS_TOTAL_MAX }));
       return;
     }
     setTagError(undefined);
@@ -124,10 +127,11 @@ export function YoutubeFields({
     update({ ...fields, tags });
   }
 
-  function copy(text: string, what: string) {
+  /** `copied` is the whole toast, e.g. t("Title copied."). */
+  function copy(text: string, copied: string) {
     navigator.clipboard.writeText(text).then(
-      () => toast.success(`${what} copied.`),
-      () => toast.error("Couldn't copy. Select the text and copy it by hand."),
+      () => toast.success(copied),
+      () => toast.error(t("Couldn't copy. Select the text and copy it by hand.")),
     );
   }
 
@@ -137,35 +141,35 @@ export function YoutubeFields({
   const fullDescription = chapterBlock ? `${description.trimEnd()}\n\n${chapterBlock}` : description;
 
   return (
-    <section aria-label="YouTube details" className="flex flex-col gap-4 rounded-2xl border bg-card p-4">
+    <section aria-label={t("{platform} details", { platform: "YouTube" })} className="flex flex-col gap-4 rounded-2xl border bg-card p-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-sm font-semibold">YouTube details</h2>
+        <h2 className="text-sm font-semibold">{t("{platform} details", { platform: "YouTube" })}</h2>
         <span
           aria-live="polite"
           className={cn("text-xs", state.kind === "invalid" || state.kind === "error" ? "text-destructive" : "text-muted-foreground")}
         >
           {state.kind === "saving"
-            ? "Saving…"
+            ? t("Saving…")
             : state.kind === "saved"
-              ? "Saved"
+              ? t("Saved")
               : state.kind === "invalid"
-                ? `Not saved: ${state.message}`
+                ? t("Not saved: {error}", { error: state.message ?? "" })
                 : state.kind === "error"
-                  ? `Couldn't save: ${state.message}`
+                  ? t("Couldn't save: {error}", { error: state.message ?? "" })
                   : null}
         </span>
       </div>
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="yt-title" extra={<Counter used={fields.title.length} max={YOUTUBE_TITLE_MAX} />}>
-          Video title
+          {t("Video title")}
         </Label>
         <Input
           id="yt-title"
           value={fields.title}
           readOnly={!editable}
           maxLength={YOUTUBE_TITLE_MAX}
-          placeholder="Main keyword first, under 100 characters"
+          placeholder={t("Main keyword first, under 100 characters")}
           onChange={(e) => update({ ...fields, title: e.target.value })}
           onBlur={() => void save()}
         />
@@ -173,17 +177,17 @@ export function YoutubeFields({
 
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="yt-tags" extra={<Counter used={youtubeTagsLength(fields.tags)} max={YOUTUBE_TAGS_TOTAL_MAX} />}>
-          Tags
+          {t("Tags")}
         </Label>
         {fields.tags.length ? (
-          <ul className="flex flex-wrap gap-1.5" aria-label="Tags">
+          <ul className="flex flex-wrap gap-1.5" aria-label={t("Tags")}>
             {fields.tags.map((tag) => (
               <li key={tag} className="flex max-w-full items-center gap-1 rounded-full border bg-muted/50 py-0.5 pr-1 pl-2.5 text-xs">
                 <span className="truncate">{tag}</span>
                 {editable ? (
                   <button
                     type="button"
-                    aria-label={`Remove tag ${tag}`}
+                    aria-label={t("Remove tag {tag}", { tag })}
                     onClick={() => {
                       update({ ...fields, tags: fields.tags.filter((t) => t !== tag) });
                       setTagError(undefined);
@@ -201,7 +205,7 @@ export function YoutubeFields({
           <Input
             id="yt-tags"
             value={tagDraft}
-            placeholder="Type a tag, press Enter or comma"
+            placeholder={t("Type a tag, press Enter or comma")}
             onChange={(e) => {
               const value = e.target.value;
               if (value.includes(",")) addTags(value);
@@ -227,18 +231,18 @@ export function YoutubeFields({
       </div>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1.5 text-sm font-medium">Thumbnail brief</legend>
+        <legend className="mb-1.5 text-sm font-medium">{t("Thumbnail brief")}</legend>
         <div className="grid gap-2 sm:grid-cols-3">
           <div className="flex flex-col gap-1">
             <label htmlFor="yt-thumb-subject" className="text-xs text-muted-foreground">
-              Subject
+              {t("Subject")}
             </label>
             <Input
               id="yt-thumb-subject"
               value={brief.subject}
               readOnly={!editable}
               maxLength={200}
-              placeholder="Speaker on stage"
+              placeholder={t("Speaker on stage")}
               onChange={(e) => update({ ...fields, thumbnail_brief: { ...brief, subject: e.target.value } })}
               onBlur={() => void save()}
             />
@@ -246,9 +250,9 @@ export function YoutubeFields({
           <div className="flex flex-col gap-1">
             <div className="flex items-baseline justify-between gap-2">
               <label htmlFor="yt-thumb-text" className="text-xs text-muted-foreground">
-                Text on it
+                {t("Text on it")}
               </label>
-              <Counter used={thumbWords} max={YOUTUBE_THUMBNAIL_WORDS_MAX} unit=" words" />
+              <Counter used={thumbWords} max={YOUTUBE_THUMBNAIL_WORDS_MAX} unit={` ${t("words")}`} />
             </div>
             <Input
               id="yt-thumb-text"
@@ -256,21 +260,21 @@ export function YoutubeFields({
               readOnly={!editable}
               maxLength={60}
               aria-invalid={thumbWords > YOUTUBE_THUMBNAIL_WORDS_MAX || undefined}
-              placeholder="4 words at most"
+              placeholder={t("4 words at most")}
               onChange={(e) => update({ ...fields, thumbnail_brief: { ...brief, text: e.target.value } })}
               onBlur={() => void save()}
             />
           </div>
           <div className="flex flex-col gap-1">
             <label htmlFor="yt-thumb-emotion" className="text-xs text-muted-foreground">
-              Emotion
+              {t("Emotion")}
             </label>
             <Input
               id="yt-thumb-emotion"
               value={brief.emotion}
               readOnly={!editable}
               maxLength={60}
-              placeholder="Surprise"
+              placeholder={t("Surprise")}
               onChange={(e) => update({ ...fields, thumbnail_brief: { ...brief, emotion: e.target.value } })}
               onBlur={() => void save()}
             />
@@ -279,8 +283,8 @@ export function YoutubeFields({
       </fieldset>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="yt-chapters" extra={<span className="text-xs text-muted-foreground">Optional</span>}>
-          Chapters
+        <Label htmlFor="yt-chapters" extra={<span className="text-xs text-muted-foreground">{t("Optional")}</span>}>
+          {t("Chapters")}
         </Label>
         <Textarea
           id="yt-chapters"
@@ -295,18 +299,18 @@ export function YoutubeFields({
           onBlur={() => void save()}
           className="min-h-20 font-mono text-xs md:text-xs"
         />
-        <p className="text-xs text-muted-foreground">One per line. They are added to the end of the description when you copy it.</p>
+        <p className="text-xs text-muted-foreground">{t("One per line. They are added to the end of the description when you copy it.")}</p>
       </div>
 
       <div className="flex flex-wrap gap-2 border-t pt-3">
-        <Button size="sm" variant="outline" disabled={!fields.title.trim()} onClick={() => copy(fields.title, "Title")}>
-          Copy title
+        <Button size="sm" variant="outline" disabled={!fields.title.trim()} onClick={() => copy(fields.title, t("Title copied."))}>
+          {t("Copy title")}
         </Button>
-        <Button size="sm" variant="outline" disabled={!description.trim()} onClick={() => copy(fullDescription, "Description")}>
-          Copy description
+        <Button size="sm" variant="outline" disabled={!description.trim()} onClick={() => copy(fullDescription, t("Description copied."))}>
+          {t("Copy description")}
         </Button>
-        <Button size="sm" variant="outline" disabled={fields.tags.length === 0} onClick={() => copy(fields.tags.join(", "), "Tags")}>
-          Copy tags
+        <Button size="sm" variant="outline" disabled={fields.tags.length === 0} onClick={() => copy(fields.tags.join(", "), t("Tags copied."))}>
+          {t("Copy tags")}
         </Button>
       </div>
     </section>

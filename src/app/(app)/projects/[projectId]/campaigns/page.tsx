@@ -1,9 +1,9 @@
 import { Suspense } from "react";
-import { PageBody, PageHeader } from "@/components/app/page-header";
+import { PageBody } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
-import { CampaignsView, type CampaignWithItems } from "./campaigns-view";
+import { CampaignsHeader, CampaignsView, type CampaignWithItems } from "./campaigns-view";
 
 async function Campaigns({ params }: Pick<PageProps<"/projects/[projectId]/campaigns">, "params">) {
   const { projectId } = await params;
@@ -24,7 +24,7 @@ async function Campaigns({ params }: Pick<PageProps<"/projects/[projectId]/campa
 export default function CampaignsPage({ params }: PageProps<"/projects/[projectId]/campaigns">) {
   return (
     <PageBody>
-      <PageHeader title="Campaigns" description="Got an event or launch coming? Postbrain plans the posts before, on and after the day." />
+      <CampaignsHeader />
       <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
         <Campaigns params={params} />
       </Suspense>

@@ -2,6 +2,7 @@
 
 import { ArrowRightIcon, CheckIcon, RefreshCwIcon } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { FORMAT_LABELS, GOAL_LABELS, RUBRIC_COLOR_STYLES } from "@/lib/constants";
 import { Constants } from "@/lib/supabase/database.types";
@@ -36,6 +37,7 @@ function briefPillars(state: SetupState): RubricSuggestion[] {
 export function StepPillars({ state }: { state: SetupState }) {
   const { projectId, rubrics } = state;
   const { go, refresh } = useStartNav(projectId);
+  const t = useT();
   const hasAny = rubrics.length > 0;
   const fromBrief = briefPillars(state);
   // Market research (if it ran) already recommends pillars: use those and skip the AI call.
@@ -61,9 +63,9 @@ export function StepPillars({ state }: { state: SetupState }) {
 
   if (!state.brand.onboarded) {
     return (
-      <StepFrame step="pillars" title="Pillars" description="Pillars come from the brand brain, so build that first." onSkip={() => go("post")}>
+      <StepFrame step="pillars" title={t("Pillars")} description={t("Pillars come from the brand brain, so build that first.")} onSkip={() => go("post")}>
         <Button type="button" className="self-start" onClick={() => go("brand")}>
-          Go to About your brand
+          {t("Go to About your brand")}
         </Button>
       </StepFrame>
     );
@@ -101,32 +103,32 @@ export function StepPillars({ state }: { state: SetupState }) {
   return (
     <StepFrame
       step="pillars"
-      title="Your content pillars"
-      description="Pillars are the recurring series you post: a weekly tip, a member story, an event recap. Postbrain plans and writes around them. Untick any you don't want."
+      title={t("Your content pillars")}
+      description={t("Pillars are the recurring series you post: a weekly tip, a member story, an event recap. Postbrain plans and writes around them. Untick any you don't want.")}
       onSkip={hasAny || showList ? undefined : () => go("post")}
       actions={
         <>
           {showList && count > 0 ? (
             <Button type="button" onClick={useSelected} disabled={saving}>
-              {saving ? "Saving…" : `Use ${count} ${count === 1 ? "pillar" : "pillars"}`}
+              {saving ? t("Saving…") : t(count === 1 ? "Use {count} pillar" : "Use {count} pillars", { count })}
               <ArrowRightIcon />
             </Button>
           ) : hasAny ? (
             <Button type="button" onClick={() => go("post")}>
-              Continue
+              {t("Continue")}
               <ArrowRightIcon />
             </Button>
           ) : null}
           {suggestions !== null || hasAny ? (
             <Button type="button" variant="outline" onClick={again} disabled={loading || saving}>
-              <RefreshCwIcon /> {hasAny && suggestions === null ? "Suggest more" : "Suggest again"}
+              <RefreshCwIcon /> {hasAny && suggestions === null ? t("Suggest more") : t("Suggest again")}
             </Button>
           ) : null}
         </>
       }
     >
       {hasAny ? (
-        <div className="flex flex-wrap gap-1.5" aria-label="Your pillars">
+        <div className="flex flex-wrap gap-1.5" aria-label={t("Your pillars")}>
           {rubrics.map((r) => (
             <span key={r.id} className={cn("rounded-full px-2.5 py-1 text-xs font-semibold", RUBRIC_COLOR_STYLES[r.color].className)}>
               {r.name}
@@ -134,10 +136,10 @@ export function StepPillars({ state }: { state: SetupState }) {
           ))}
         </div>
       ) : null}
-      {loading ? <Thinking text="Matching pillars to your goal and audience…" /> : null}
-      <ErrorLine message={error} />
+      {loading ? <Thinking text={t("Matching pillars to your goal and audience…")} /> : null}
+      <ErrorLine message={error && t(error)} />
       {showList ? (
-        <ul className="grid gap-3 md:grid-cols-2" aria-label="Suggested pillars">
+        <ul className="grid gap-3 md:grid-cols-2" aria-label={t("Suggested pillars")}>
           {suggestions.map((s) => {
             const on = selected.has(s.name);
             return (
@@ -164,12 +166,12 @@ export function StepPillars({ state }: { state: SetupState }) {
                       {on ? <CheckIcon className="size-3" /> : null}
                     </span>
                     <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", RUBRIC_COLOR_STYLES[s.color].className)}>{s.name}</span>
-                    <span className="ml-auto font-mono text-xs text-muted-foreground">{s.per_month}/mo</span>
+                    <span className="ml-auto font-mono text-xs text-muted-foreground">{t("{count}/mo", { count: s.per_month })}</span>
                   </span>
                   <span className="text-sm leading-relaxed break-words">{s.description}</span>
-                  {s.why ? <span className="text-xs break-words text-brand-ink">Why: {s.why}</span> : null}
+                  {s.why ? <span className="text-xs break-words text-brand-ink">{t("Why: {why}", { why: s.why })}</span> : null}
                   <span className="text-xs text-muted-foreground">
-                    {GOAL_LABELS[s.goal]} · {FORMAT_LABELS[s.format]} · e.g. “{s.example}”
+                    {t(GOAL_LABELS[s.goal])} · {t(FORMAT_LABELS[s.format])} · {t("e.g. “{example}”", { example: s.example })}
                   </span>
                 </button>
               </li>

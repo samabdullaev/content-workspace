@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { PageBody, PageHeader } from "@/components/app/page-header";
+import { PageBody } from "@/components/app/page-header";
+import { TPageHeader } from "@/components/i18n/translated-page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createClient } from "@/lib/supabase/server";
 import { ASSET_COLUMNS, TEXT_ASSET_KINDS, type Asset } from "./fields";
@@ -37,7 +38,7 @@ async function Library({ params }: Pick<PageProps<"/projects/[projectId]/library
 export default function LibraryPage({ params }: PageProps<"/projects/[projectId]/library">) {
   return (
     <PageBody>
-      <PageHeader
+      <TPageHeader
         title="Library"
         description="Text Postbrain reuses as-is: sign-offs and links, names to spell exactly, and posts whose style you like."
       />

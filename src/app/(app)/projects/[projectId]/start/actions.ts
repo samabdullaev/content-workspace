@@ -6,6 +6,7 @@ import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { brandToday } from "@/lib/dates";
+import { getT } from "@/lib/i18n/server";
 import { FIRST_IDEAS_SYSTEM, firstIdeasSchema } from "@/lib/onboarding/prompts";
 import { TelegramPreviewError, fetchChannelPreview, parseChannelHandle, type ChannelPreview } from "@/lib/onboarding/telegram-preview";
 import { createClient } from "@/lib/supabase/server";
@@ -44,9 +45,12 @@ async function requireEditor(projectId: string) {
 
 async function guarded<T extends Result>(fn: () => Promise<T>): Promise<T | Result> {
   try {
-    return await fn();
+    const result = await fn();
+    if (!result.error) return result;
+    const t = await getT();
+    return { ...result, error: t(result.error) };
   } catch (error) {
-    if (error instanceof AiError || error instanceof TelegramPreviewError) return { error: error.message };
+    if (error instanceof AiError || error instanceof TelegramPreviewError) return { error: (await getT())(error.message) };
     throw error;
   }
 }
@@ -56,15 +60,16 @@ async function guarded<T extends Result>(fn: () => Promise<T>): Promise<T | Resu
 const handleInput = z.string().trim().min(1, "Enter the channel's @username or t.me link.").max(200);
 
 export async function readTelegramChannel(projectId: string, input: string): Promise<Result & { preview?: ChannelPreview }> {
+  const t = await getT();
   const parsed = handleInput.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: parsed.error.issues[0] ? t(parsed.error.issues[0].message) : undefined };
   const handle = parseChannelHandle(parsed.data);
-  if (!handle) return { error: "Use a public channel's @username or t.me link, for example @durov." };
+  if (!handle) return { error: t("Use a public channel's @username or t.me link, for example @durov.") };
   return guarded(async () => {
     await requireEditor(projectId);
     const preview = await fetchChannelPreview(handle);
     if (preview.posts.length === 0) {
-      return { error: `@${handle} has no text posts in its public preview. Paste a few posts instead.` };
+      return { error: t("@{handle} has no text posts in its public preview. Paste a few posts instead.", { handle }) };
     }
     return { preview };
   });
@@ -171,7 +176,7 @@ const firstPostSchema = z.object({
 /** Creates the post for today (with its rubric and channel), then writes the three drafts (existing action). */
 export async function startFirstPost(projectId: string, input: z.input<typeof firstPostSchema>): Promise<Result & { itemId?: string }> {
   const parsed = firstPostSchema.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: parsed.error.issues[0] ? (await getT())(parsed.error.issues[0].message) : undefined };
   return guarded(async () => {
     const { supabase, userId } = await requireEditor(projectId);
     const { title, angle, notes, rubricId, fromAi } = parsed.data;
@@ -260,7 +265,7 @@ export async function publishFirstPost(
   input: z.input<typeof publishSchema>,
 ): Promise<Result & { url?: string }> {
   const parsed = publishSchema.safeParse(input);
-  if (!parsed.success) return { error: "Pick a channel and a time." };
+  if (!parsed.success) return { error: (await getT())("Pick a channel and a time.") };
   const { itemId, channelId, when } = parsed.data;
   return guarded(async () => {
     const { supabase } = await requireEditor(projectId);

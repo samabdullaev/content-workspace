@@ -5,6 +5,7 @@ import { after } from "next/server";
 import { z } from "zod";
 import { parseAccounts, parseYouTube, PASTE_PLATFORMS, type AccountsInput } from "@/lib/history/accounts";
 import { loadHistoryRun } from "@/lib/history/data";
+import { getT } from "@/lib/i18n/server";
 import type { HistoryRunView } from "@/lib/history/insights";
 import { createHistoryRun, executeHistoryRun, runInProgress, type PastedAccount, type PlannedImport } from "@/lib/history/run";
 import { TelegramPreviewError, fetchChannelPage, parseChannelHandle } from "@/lib/onboarding/telegram-preview";
@@ -84,17 +85,18 @@ function startInBackground(runId: string) {
 
 /** "Your accounts": adds the brand's channels, stores pasted posts, and starts reading the rest. */
 export async function startHistoryImport(projectId: string, input: AccountsInput): Promise<Result & { run?: HistoryRunView }> {
+  const t = await getT();
   const parsed = parseAccounts(input);
-  if ("error" in parsed) return { error: parsed.error };
+  if ("error" in parsed) return { error: t(parsed.error) };
   const a = parsed.accounts;
   const hasPaste = Object.values(a.pasted).some((p) => p && p.length > 0);
   if (!a.telegram && !a.youtube && !a.website && !hasPaste && Object.keys(a.profiles).length === 0) {
-    return { error: "Add at least one account, or skip this step." };
+    return { error: t("Add at least one account, or skip this step.") };
   }
 
   const auth = await requireEditor(projectId);
-  if ("error" in auth) return { error: auth.error };
-  if (await runInProgress(projectId)) return { error: "An import is already running for this brand. Wait for it to finish." };
+  if ("error" in auth) return { error: auth.error && t(auth.error) };
+  if (await runInProgress(projectId)) return { error: t("An import is already running for this brand. Wait for it to finish.") };
 
   const { channels, language } = await brandBasics(auth.supabase, projectId);
   const planned: PlannedImport[] = [];
@@ -105,21 +107,21 @@ export async function startHistoryImport(projectId: string, input: AccountsInput
     let title = `@${a.telegram}`;
     try {
       const page = await fetchChannelPage(a.telegram);
-      if (page.posts.length === 0) return { error: `@${a.telegram} has no public posts to read. Check it's a public channel.` };
+      if (page.posts.length === 0) return { error: t("@{handle} has no public posts to read. Check it's a public channel.", { handle: a.telegram }) };
       title = page.title || title;
     } catch (error) {
-      if (error instanceof TelegramPreviewError) return { error: error.message };
+      if (error instanceof TelegramPreviewError) return { error: t(error.message) };
       throw error;
     }
     const ch = await ensureChannel(projectId, channels, "telegram", `@${a.telegram}`, title, language);
-    if (ch.error) return { error: ch.error };
+    if (ch.error) return { error: t(ch.error) };
     planned.push({ platform: "telegram", account: `@${a.telegram}`, channelId: ch.id! });
   }
   if (a.youtube) {
     const account = a.youtube.kind === "channel" ? a.youtube.id : `@${a.youtube.handle}`;
     const link = a.youtube.kind === "channel" ? `https://www.youtube.com/channel/${a.youtube.id}` : `https://www.youtube.com/@${a.youtube.handle}`;
     const ch = await ensureChannel(projectId, channels, "youtube", link, a.youtube.kind === "handle" ? `@${a.youtube.handle}` : "YouTube", language);
-    if (ch.error) return { error: ch.error };
+    if (ch.error) return { error: t(ch.error) };
     planned.push({ platform: "youtube", account, channelId: ch.id! });
   }
   if (a.website) planned.push({ platform: "website", account: a.website.toString(), channelId: null });
@@ -129,7 +131,7 @@ export async function startHistoryImport(projectId: string, input: AccountsInput
     let channelId: string | null = null;
     if (handle) {
       const ch = await ensureChannel(projectId, channels, p, handle, handle, language);
-      if (ch.error) return { error: ch.error };
+      if (ch.error) return { error: t(ch.error) };
       channelId = ch.id!;
     }
     const posts = a.pasted[p] ?? [];
@@ -149,26 +151,27 @@ export async function startHistoryImport(projectId: string, input: AccountsInput
 
 /** Channels → "Import history" / "Re-import" for one Telegram or YouTube channel. */
 export async function importChannelHistory(projectId: string, channelId: string): Promise<Result & { run?: HistoryRunView }> {
-  if (!uuid.safeParse(channelId).success) return { error: "Channel not found." };
+  const t = await getT();
+  if (!uuid.safeParse(channelId).success) return { error: t("Channel not found.") };
   const auth = await requireEditor(projectId);
-  if ("error" in auth) return { error: auth.error };
+  if ("error" in auth) return { error: auth.error && t(auth.error) };
   const { data: channel } = await auth.supabase.from("channels").select("id, platform, handle").eq("id", channelId).eq("project_id", projectId).maybeSingle();
-  if (!channel) return { error: "Channel not found." };
+  if (!channel) return { error: t("Channel not found.") };
 
   let plan: PlannedImport;
   if (channel.platform === "telegram") {
     const handle = channel.handle ? parseChannelHandle(channel.handle) : null;
-    if (!handle) return { error: "Add the channel's public @username first (Edit)." };
+    if (!handle) return { error: t("Add the channel's public @username first (Edit).") };
     plan = { platform: "telegram", account: `@${handle}`, channelId };
   } else if (channel.platform === "youtube") {
     const ref = channel.handle ? parseYouTube(channel.handle) : null;
-    if (!ref) return { error: "Set the handle to the channel link (youtube.com/@name or youtube.com/channel/UC…) first." };
+    if (!ref) return { error: t("Set the handle to the channel link (youtube.com/@name or youtube.com/channel/UC…) first.") };
     plan = { platform: "youtube", account: ref.kind === "channel" ? ref.id : `@${ref.handle}`, channelId };
   } else {
-    return { error: "This platform doesn't allow reading posts without its approval. Paste a few posts in setup instead." };
+    return { error: t("This platform doesn't allow reading posts without its approval. Paste a few posts in setup instead.") };
   }
 
-  if (await runInProgress(projectId)) return { error: "An import is already running for this brand. Wait for it to finish." };
+  if (await runInProgress(projectId)) return { error: t("An import is already running for this brand. Wait for it to finish.") };
   const runId = await createHistoryRun(projectId, auth.userId, [plan], []);
   startInBackground(runId);
   return { run: (await loadHistoryRun(projectId, runId)) ?? undefined };

@@ -7,6 +7,7 @@ import { SelectField } from "@/components/app/controls/select-field";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { AutopilotSummary } from "@/lib/autopilot/types";
+import { useT } from "@/components/i18n/i18n-provider";
 import { runAutopilotNow, updateAutopilot } from "./autopilot-actions";
 
 // Settings → Autopilot: on/off, weekly budget, what it does, the last run, Run now.
@@ -40,15 +41,17 @@ const BUDGETS = [
 ];
 
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
+  const t = useT();
   return (
     <div className="grid gap-1 px-5 py-4 md:grid-cols-[200px_minmax(0,1fr)] md:gap-6">
-      <p className="text-sm font-medium">{label}</p>
+      <p className="text-sm font-medium">{t(label)}</p>
       <div className="min-w-0 text-sm">{children}</div>
     </div>
   );
 }
 
 function SummaryFacts({ s }: { s: AutopilotSummary }) {
+  const t = useT();
   const facts = [
     ["Results logged", s.results_logged],
     ["Ideas planned", s.ideas_planned],
@@ -62,20 +65,25 @@ function SummaryFacts({ s }: { s: AutopilotSummary }) {
       <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-3">
         {facts.map(([label, n]) => (
           <div key={label} className="flex items-baseline justify-between gap-2">
-            <dt className="text-muted-foreground">{label}</dt>
+            <dt className="text-muted-foreground">{t(label)}</dt>
             <dd className="font-medium tabular-nums">{n}</dd>
           </div>
         ))}
       </dl>
       {s.top_opportunity ? (
         <p className="text-muted-foreground">
-          Top opportunity: <span className="text-foreground">{s.top_opportunity.title}</span>
+          {t("Top opportunity:")} <span className="text-foreground">{s.top_opportunity.title}</span>
         </p>
       ) : null}
       <p className="text-xs text-muted-foreground">
-        {s.research_refreshed ? "Market research refreshed. " : ""}
-        {s.actions_used} AI {s.actions_used === 1 ? "call" : "calls"} from this week&apos;s budget. Credits are charged once per run, not per call.
-        {s.complete ? "" : " Part of the run continues within the hour."}
+        {s.research_refreshed ? `${t("Market research refreshed.")} ` : ""}
+        {t(
+          s.actions_used === 1
+            ? "{count} AI call from this week's budget. Credits are charged once per run, not per call."
+            : "{count} AI calls from this week's budget. Credits are charged once per run, not per call.",
+          { count: s.actions_used },
+        )}
+        {s.complete ? "" : ` ${t("Part of the run continues within the hour.")}`}
       </p>
       {s.notes.length > 0 ? (
         <ul className="list-disc pl-5 text-xs text-muted-foreground">
@@ -90,6 +98,7 @@ function SummaryFacts({ s }: { s: AutopilotSummary }) {
 
 export function AutopilotSettings({ projectId, data, canEdit }: { projectId: string; data: AutopilotSettingsData; canEdit: boolean }) {
   const router = useRouter();
+  const t = useT();
   const [pending, startTransition] = useTransition();
 
   const save = (changes: Parameters<typeof updateAutopilot>[1], done: string) =>
@@ -104,7 +113,7 @@ export function AutopilotSettings({ projectId, data, canEdit }: { projectId: str
       const r = await runAutopilotNow(projectId);
       if (r.error) toast.error(r.error);
       else {
-        toast.success(r.message ?? "Autopilot started.");
+        toast.success(r.message ?? t("Autopilot started."));
         router.refresh();
       }
     });
@@ -116,57 +125,64 @@ export function AutopilotSettings({ projectId, data, canEdit }: { projectId: str
           <Switch
             checked={data.enabled}
             disabled={!canEdit || pending || (data.everyDays === null && !data.enabled)}
-            onCheckedChange={(on) => save({ enabled: on }, on ? "Autopilot is on." : "Autopilot is off.")}
-            aria-label="Autopilot on or off"
+            onCheckedChange={(on) => save({ enabled: on }, on ? t("Autopilot is on.") : t("Autopilot is off."))}
+            aria-label={t("Autopilot on or off")}
           />
           <span className="text-muted-foreground">
             {data.everyDays === null
-              ? "Not included in the Free plan."
+              ? t("Not included in the Free plan.")
               : data.enabled
-                ? `On. Runs ${data.everyDays === 7 ? "once a week" : `every ${data.everyDays} days`} by itself; each run uses AI credits from the owner's plan.`
-                : "Off. Nothing runs until you turn it back on."}
+                ? data.everyDays === 7
+                  ? t("On. Runs once a week by itself; each run uses AI credits from the owner's plan.")
+                  : t("On. Runs every {days} days by itself; each run uses AI credits from the owner's plan.", { days: data.everyDays })
+                : t("Off. Nothing runs until you turn it back on.")}
           </span>
         </div>
       </Line>
       <Line label="What it does">
         <ul className="flex list-disc flex-col gap-1 pl-5 text-muted-foreground">
           {STEPS.map((s) => (
-            <li key={s}>{s}</li>
+            <li key={s}>{t(s)}</li>
           ))}
         </ul>
       </Line>
       <Line label="Weekly budget">
         <div className="flex flex-col gap-1">
           <SelectField
-            aria-label="Weekly Autopilot budget"
+            aria-label={t("Weekly Autopilot budget")}
             value={String(data.weeklyBudget)}
             disabled={!canEdit || pending}
-            onValueChange={(v) => save({ weekly_budget_actions: Number(v) }, "Budget saved.")}
-            options={BUDGETS.some((b) => Number(b.value) === data.weeklyBudget) ? BUDGETS : [...BUDGETS, { value: String(data.weeklyBudget), label: `${data.weeklyBudget} a week` }]}
+            onValueChange={(v) => save({ weekly_budget_actions: Number(v) }, t("Budget saved."))}
+            options={[
+              ...BUDGETS.map((b) => ({ ...b, label: t(b.label), description: t(b.description) })),
+              ...(BUDGETS.some((b) => Number(b.value) === data.weeklyBudget)
+                ? []
+                : [{ value: String(data.weeklyBudget), label: t("{count} a week", { count: data.weeklyBudget }) }]),
+            ]}
             className="w-full max-w-72"
           />
-          <p className="text-xs text-muted-foreground">A safety cap on Autopilot&apos;s AI calls over 7 days. When it runs out, Autopilot waits for its next run.</p>
+          <p className="text-xs text-muted-foreground">{t("A safety cap on Autopilot's AI calls over 7 days. When it runs out, Autopilot waits for its next run.")}</p>
         </div>
       </Line>
       <Line label="Last run">
         <div className="flex flex-col gap-3">
           {!data.onboarded ? (
-            <p className="text-muted-foreground">Starts once the brand brain is set up.</p>
+            <p className="text-muted-foreground">{t("Starts once the brand brain is set up.")}</p>
           ) : data.running ? (
-            <p className="text-muted-foreground">Running now…</p>
+            <p className="text-muted-foreground">{t("Running now…")}</p>
           ) : data.summary && data.lastRunLabel ? (
             <>
               <p>{data.lastRunLabel}</p>
               <SummaryFacts s={data.summary} />
             </>
           ) : (
-            <p className="text-muted-foreground">Not run yet.</p>
+            <p className="text-muted-foreground">{t("Not run yet.")}</p>
           )}
-          {data.enabled && data.nextRunLabel ? <p className="text-xs text-muted-foreground">Next run: {data.nextRunLabel}</p> : null}
+          {data.enabled && data.nextRunLabel ? <p className="text-xs text-muted-foreground">{t("Next run: {when}", { when: data.nextRunLabel })}</p> : null}
           {canEdit ? (
             <div>
               <Button variant="outline" disabled={pending || !data.enabled || data.running || !data.onboarded} onClick={runNow}>
-                {pending ? "Starting…" : "Run now"}
+                {pending ? t("Starting…") : t("Run now")}
               </Button>
             </div>
           ) : null}

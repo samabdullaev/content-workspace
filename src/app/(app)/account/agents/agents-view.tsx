@@ -4,6 +4,7 @@ import { useState } from "react";
 import { CopyButton } from "@/app/(app)/projects/[projectId]/library/copy-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { Database } from "@/lib/supabase/database.types";
+import { useT } from "@/components/i18n/i18n-provider";
 import { KeysPanel } from "./keys-panel";
 
 type Tables = Database["public"]["Tables"];
@@ -56,6 +57,7 @@ function prompts(brand: string | null): { lang: string; text: string }[] {
 }
 
 export function ConnectPanel({ mcpUrl, freshKey, brandName = null }: { mcpUrl: string; freshKey: string | null; brandName?: string | null }) {
+  const t = useT();
   const key = freshKey ?? "<your key>";
   const claudeCode = `claude mcp add --transport http postbrain ${mcpUrl} --header "Authorization: Bearer ${key}"`;
   const cursor = JSON.stringify({ mcpServers: { postbrain: { url: mcpUrl, headers: { Authorization: `Bearer ${key}` } } } }, null, 2);
@@ -77,11 +79,13 @@ export function ConnectPanel({ mcpUrl, freshKey, brandName = null }: { mcpUrl: s
     <div className="grid max-w-3xl gap-4">
       <Card>
         <CardHeader>
-          <CardTitle>Connect your assistant</CardTitle>
+          <CardTitle>{t("Connect your assistant")}</CardTitle>
           <CardDescription>
             {freshKey
-              ? "Your new key is filled in below. Copy the snippet for your tool now: the key won't be shown again."
-              : "Create a key in Settings → API keys first, then paste it where it says <your key>. Your assistant writes with your tokens; Postbrain keeps the brain and learns from your corrections — we never read your chats."}
+              ? t("Your new key is filled in below. Copy the snippet for your tool now: the key won't be shown again.")
+              : t(
+                  "Create a key in Settings → API keys first, then paste it where it says <your key>. Your assistant writes with your tokens; Postbrain keeps the brain and learns from your corrections — we never read your chats.",
+                )}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
@@ -89,19 +93,20 @@ export function ConnectPanel({ mcpUrl, freshKey, brandName = null }: { mcpUrl: s
           <Snippet label="Cursor (~/.cursor/mcp.json)" text={cursor} />
           <Snippet label="Claude Desktop (claude_desktop_config.json, needs Node.js)" text={desktop} />
           <p className="text-sm text-muted-foreground">
-            Other tools (ChatGPT developer mode, Windsurf, your own agent): add a remote MCP server with the URL{" "}
-            <code className="rounded bg-muted px-1 font-mono text-xs">{mcpUrl}</code> and the header{" "}
-            <code className="rounded bg-muted px-1 font-mono text-xs">Authorization: Bearer &lt;your key&gt;</code>, if the tool
-            lets you set one.
+            {t("Other tools (ChatGPT developer mode, Windsurf, your own agent): add a remote MCP server with the URL")}{" "}
+            <code className="rounded bg-muted px-1 font-mono text-xs">{mcpUrl}</code> {t("and the header")}{" "}
+            <code className="rounded bg-muted px-1 font-mono text-xs">Authorization: Bearer &lt;your key&gt;</code>
+            {t(", if the tool lets you set one.")}
           </p>
         </CardContent>
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Try asking</CardTitle>
+          <CardTitle>{t("Try asking")}</CardTitle>
           <CardDescription>
-            Your assistant reads the brand brain first, writes the draft itself and sends it to Postbrain for checks, so it doesn&apos;t use your
-            Postbrain credits. When you correct it (&ldquo;no hype words&rdquo;), it proposes a rule you approve in Brain.
+            {t(
+              "Your assistant reads the brand brain first, writes the draft itself and sends it to Postbrain for checks, so it doesn't use your Postbrain credits. When you correct it (“no hype words”), it proposes a rule you approve in Brain.",
+            )}
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -112,7 +117,7 @@ export function ConnectPanel({ mcpUrl, freshKey, brandName = null }: { mcpUrl: s
                   <span className="mr-2 text-xs text-muted-foreground">{p.lang}</span>
                   {p.text}
                 </span>
-                <CopyButton text={p.text} label="prompt" />
+                <CopyButton text={p.text} label={t("prompt")} />
               </li>
             ))}
           </ul>

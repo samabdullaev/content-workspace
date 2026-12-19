@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { after } from "next/server";
 import { z } from "zod";
 import { brandToday } from "@/lib/dates";
+import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { proposeMonth } from "../plan/actions";
 import { monthBounds, shiftMonth } from "../plan/plan-rules";
@@ -33,6 +34,7 @@ function firstMonth(today: string) {
 
 async function startAutopilot(projectId: string): Promise<{ started: boolean; message: string }> {
   const supabase = await createClient();
+  const t = await getT();
   const [settings, cadence] = await Promise.all([
     supabase.from("brand_autopilot").select("enabled").eq("project_id", projectId).maybeSingle(),
     supabase.rpc("project_autopilot_every_days", { p_project_id: projectId }),
@@ -40,7 +42,7 @@ async function startAutopilot(projectId: string): Promise<{ started: boolean; me
   if (settings.error) return { started: false, message: settings.error.message };
   if (cadence.error) return { started: false, message: cadence.error.message };
   // Free plan: Autopilot isn't included (guard_autopilot_plan). Say so instead of failing.
-  if (cadence.data === null) return { started: false, message: "Autopilot isn't included in the Free plan. See Plan & credits to turn it on." };
+  if (cadence.data === null) return { started: false, message: t("Autopilot isn't included in the Free plan. See Plan & credits to turn it on.") };
   if (!settings.data?.enabled) {
     const on = await updateAutopilot(projectId, { enabled: true });
     if (on.error) return { started: false, message: on.error };
@@ -49,12 +51,15 @@ async function startAutopilot(projectId: string): Promise<{ started: boolean; me
   if (run.error) return { started: false, message: run.error };
   return {
     started: true,
-    message: `Autopilot is running now: it drafts the posts due this week, then runs ${cadence.data === 7 ? "every week" : `every ${cadence.data} days`}.`,
+    message:
+      cadence.data === 7
+        ? t("Autopilot is running now: it drafts the posts due this week, then runs every week.")
+        : t("Autopilot is running now: it drafts the posts due this week, then runs every {days} days.", { days: cadence.data }),
   };
 }
 
 export async function planFirstMonth(projectId: string): Promise<MonthPlanResult> {
-  if (!z.uuid().safeParse(projectId).success) return { error: "Brand not found." };
+  if (!z.uuid().safeParse(projectId).success) return { error: (await getT())("Brand not found.") };
   const month = firstMonth(brandToday());
   // proposeMonth checks the session, the brand brain, pillars and AI credits; RLS guards the writes.
   const plan = await proposeMonth(projectId, month);

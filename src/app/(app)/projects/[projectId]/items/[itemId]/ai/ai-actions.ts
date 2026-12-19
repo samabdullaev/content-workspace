@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getT } from "@/lib/i18n/server";
 import { AiError, generate, HAIKU } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { CHECK_SYSTEM, checkSchema } from "@/lib/ai/prompts/check";
@@ -29,22 +30,24 @@ function itemPath(projectId: string, itemId: string) {
 
 // Owners and editors only, checked before an AI call costs anything. RLS still guards every write.
 async function requireEditor(projectId: string) {
+  const t = await getT();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims.sub;
-  if (!userId) throw new AiError("Your session expired. Sign in again.");
+  if (!userId) throw new AiError(t("Your session expired. Sign in again."));
   const { data: membership } = await supabase
     .from("project_members")
     .select("role")
     .eq("project_id", projectId)
     .eq("user_id", userId)
     .maybeSingle();
-  if (!membership || membership.role === "reviewer") throw new AiError("Only owners and editors can do this.");
+  if (!membership || membership.role === "reviewer") throw new AiError(t("Only owners and editors can do this."));
   return { supabase, userId };
 }
 
 /** The item plus its brand context, for an AI action on it. */
 async function loadForAi(projectId: string, itemId: string) {
+  const t = await getT();
   const { supabase, userId } = await requireEditor(projectId);
   const { data: item, error } = await supabase
     .from("content_items")
@@ -52,20 +55,20 @@ async function loadForAi(projectId: string, itemId: string) {
     .eq("id", itemId)
     .eq("project_id", projectId)
     .single();
-  if (error) throw new AiError("Post not found.");
+  if (error) throw new AiError(t("Post not found."));
   const context = await loadBrandContext(projectId);
-  if (!context.onboarded) throw new AiError("Set up the brand brain first.");
+  if (!context.onboarded) throw new AiError(t("Set up the brand brain first."));
   const channel = context.channels.find((c) => c.id === item.channel_id);
   const platform = channel?.platform ?? "telegram";
   const language = channel?.language ?? item.language;
   return { supabase, userId, item, context, platform, language };
 }
 
-async function run<T>(fn: () => Promise<T>): Promise<T | { error: string }> {
+async function run<R>(fn: () => Promise<R>): Promise<R | { error: string }> {
   try {
     return await fn();
   } catch (error) {
-    if (error instanceof AiError) return { error: error.message };
+    if (error instanceof AiError) return { error: (await getT())(error.message) };
     throw error;
   }
 }
@@ -74,7 +77,8 @@ async function run<T>(fn: () => Promise<T>): Promise<T | { error: string }> {
 
 /** Library glossary terms, kept exactly as written when converting scripts. No AI. */
 export async function getGlossaryTerms(projectId: string): Promise<Result & { terms?: string[] }> {
-  if (!uuid.safeParse(projectId).success) return { error: "Invalid brand." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success) return { error: t("Invalid brand.") };
   const supabase = await createClient();
   const { data, error } = await supabase.from("assets").select("name").eq("project_id", projectId).eq("kind", "glossary");
   if (error) return { error: error.message };
@@ -91,9 +95,10 @@ export async function generateHooks(
   itemId: string,
   body: string,
 ): Promise<Result & { openings?: HookOption[]; endings?: EndingOption[] }> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   const text = body.trim().slice(0, MAX_BODY);
-  if (!text) return { error: "Write or pick the post text first." };
+  if (!text) return { error: t("Write or pick the post text first.") };
   return run(async () => {
     const { supabase, userId, item, context, platform, language } = await loadForAi(projectId, itemId);
     const { data: recent } = await supabase
@@ -145,7 +150,7 @@ Write five openings and three endings.`,
     const openings = result.openings.filter((o) => o.text.trim() && !seen.has(o.type) && seen.add(o.type)).slice(0, 5);
     seen.clear();
     const endings = result.endings.filter((e) => e.text.trim() && !seen.has(e.type) && seen.add(e.type)).slice(0, 3);
-    if (openings.length === 0) return { error: "The AI returned no openings. Try again." };
+    if (openings.length === 0) return { error: t("The AI returned no openings. Try again.") };
     return {
       openings: openings.map((o) => ({ type: o.type, text: o.text.trim(), why: o.why.trim() })),
       endings: endings.map((e) => ({ type: e.type, text: e.text.trim() })),
@@ -155,8 +160,9 @@ Write five openings and three endings.`,
 
 /** Records which kind of opening the post uses, so Results can compare hook types. */
 export async function saveHeadlineType(projectId: string, itemId: string, type: HookType): Promise<Result> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
-  if (!z.enum(HOOK_TYPES).safeParse(type).success) return { error: "Unknown hook type." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
+  if (!z.enum(HOOK_TYPES).safeParse(type).success) return { error: t("Unknown hook type.") };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("content_items")
@@ -165,7 +171,7 @@ export async function saveHeadlineType(projectId: string, itemId: string, type: 
     .eq("project_id", projectId)
     .select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Post not found, or you can't edit it." };
+  if (!data?.length) return { error: t("Post not found, or you can't edit it.") };
   revalidatePath(itemPath(projectId, itemId));
   revalidatePath(`/projects/${projectId}/results`);
   return {};
@@ -192,9 +198,10 @@ export async function rewriteSelection(
   itemId: string,
   input: RewriteInput,
 ): Promise<Result & { alternatives?: RewriteAlternative[] }> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   const parsed = rewriteInput.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "") };
   const { selection, command, instruction } = parsed.data;
   const before = parsed.data.before.slice(-CONTEXT_CHARS);
   const after = parsed.data.after.slice(0, CONTEXT_CHARS);
@@ -237,7 +244,7 @@ Rewrite the selection.`,
       .filter((a) => a.text.trim() && a.text.trim() !== selection.trim())
       .slice(0, 2);
     if (alternatives.length === 0) {
-      return { error: command === "fix_uzbek" ? "No Uzbek mistakes found in this passage." : "The AI kept the passage as it was. Try another command." };
+      return { error: t(command === "fix_uzbek" ? "No Uzbek mistakes found in this passage." : "The AI kept the passage as it was. Try another command.") };
     }
     return { alternatives };
   });
@@ -267,9 +274,10 @@ export async function proposeRuleFromInstruction(
   itemId: string,
   input: z.input<typeof ruleInput>,
 ): Promise<Result & { proposed?: boolean }> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   const parsed = ruleInput.safeParse(input);
-  if (!parsed.success) return { error: "Nothing to learn from this rewrite." };
+  if (!parsed.success) return { error: t("Nothing to learn from this rewrite.") };
   const { instruction, before, after } = parsed.data;
   const supabase = await createClient();
   const { data: rules, error } = await supabase.from("brand_rules").select("text").eq("project_id", projectId);
@@ -315,9 +323,10 @@ function locate(body: string, quote: string) {
 }
 
 export async function checkWithBrain(projectId: string, itemId: string, body: string): Promise<Result & { findings?: BrainFinding[] }> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   const text = body.trim() ? body.slice(0, MAX_BODY) : "";
-  if (!text) return { error: "Write or pick the post text first." };
+  if (!text) return { error: t("Write or pick the post text first.") };
   return run(async () => {
     const { userId, item, context, platform, language } = await loadForAi(projectId, itemId);
     const result = await generate({

@@ -3,12 +3,14 @@
 import { PanelLeftCloseIcon, PanelLeftOpenIcon } from "lucide-react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useSidebar } from "@/components/ui/sidebar";
+import { useT } from "@/components/i18n/i18n-provider";
 
 // Desktop-only: hide or show the sidebar for more room (also ⌘B). Lives in the sidebar header, next to the bell,
 // so it never sits on top of page content. Mobile uses the sheet trigger.
 export function SidebarToggle() {
   const { open, toggleSidebar } = useSidebar();
-  const label = open ? "Hide sidebar" : "Show sidebar";
+  const t = useT();
+  const label = open ? t("Hide sidebar") : t("Show sidebar");
   return (
     <Tooltip>
       <TooltipTrigger

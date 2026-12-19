@@ -6,6 +6,7 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { brandTodayIso } from "@/components/app/controls/date-picker";
 import { RepeatPicker } from "@/components/app/repeat-picker";
+import { useT } from "@/components/i18n/i18n-provider";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,6 +49,7 @@ export function RepeatControl({
 }
 
 function RepeatChip({ projectId, itemId, recurrence, canStop }: { projectId: string; itemId: string; recurrence: NonNullable<Recurrence>; canStop: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
@@ -62,7 +64,9 @@ function RepeatChip({ projectId, itemId, recurrence, canStop }: { projectId: str
       }
       setConfirming(false);
       toast.success(
-        res.removed ? `Stopped. ${res.removed} future idea${res.removed === 1 ? "" : "s"} removed.` : "Stopped repeating. Nothing was removed.",
+        res.removed
+          ? t(res.removed === 1 ? "Stopped. {count} future idea removed." : "Stopped. {count} future ideas removed.", { count: res.removed })
+          : t("Stopped repeating. Nothing was removed."),
       );
       router.refresh();
     });
@@ -72,26 +76,27 @@ function RepeatChip({ projectId, itemId, recurrence, canStop }: { projectId: str
     <span className="inline-flex items-center gap-1.5 rounded-full border bg-card py-0.5 pr-0.5 pl-2.5 text-xs">
       <Repeat2Icon aria-hidden="true" className="size-3.5 text-foreground/70" />
       <span>
-        Repeats {ruleLabel(recurrence)} · until {until}
+        {t("Repeats {rule} · until {date}", { rule: ruleLabel(recurrence), date: until })}
       </span>
       {canStop ? (
         <>
           <Button type="button" variant="ghost" size="xs" className="h-6 rounded-full px-2" onClick={() => setConfirming(true)}>
-            Stop
+            {t("Stop")}
           </Button>
           <AlertDialog open={confirming} onOpenChange={setConfirming}>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Stop repeating?</AlertDialogTitle>
+                <AlertDialogTitle>{t("Stop repeating?")}</AlertDialogTitle>
                 <AlertDialogDescription>
-                  Future ideas from this repeat that nobody has written or edited yet are removed. This post and any post someone worked on
-                  stay in your plan.
+                  {t(
+                    "Future ideas from this repeat that nobody has written or edited yet are removed. This post and any post someone worked on stay in your plan.",
+                  )}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Keep repeating</AlertDialogCancel>
+                <AlertDialogCancel>{t("Keep repeating")}</AlertDialogCancel>
                 <AlertDialogAction variant="destructive" disabled={pending} onClick={stop}>
-                  {pending ? "Stopping…" : "Stop repeating"}
+                  {pending ? t("Stopping…") : t("Stop repeating")}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -103,6 +108,7 @@ function RepeatChip({ projectId, itemId, recurrence, canStop }: { projectId: str
 }
 
 function RepeatButton({ projectId, itemId, plannedFor }: { projectId: string; itemId: string; plannedFor: string | null }) {
+  const t = useT();
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [startsOn, setStartsOn] = useState(plannedFor ?? "");
@@ -123,7 +129,7 @@ function RepeatButton({ projectId, itemId, plannedFor }: { projectId: string; it
 
   function save() {
     if (REPEAT_KINDS[rule.every ?? "week"].usesWeekdays && rule.weekdays.length === 0) {
-      setError("Pick at least one day.");
+      setError(t("Pick at least one day."));
       return;
     }
     startTransition(async () => {
@@ -134,7 +140,7 @@ function RepeatButton({ projectId, itemId, plannedFor }: { projectId: string; it
         return;
       }
       setOpen(false);
-      toast.success(`Repeating ${ruleLabel(rule)}: ${res.count ?? 0} posts in your plan`);
+      toast.success(t("Repeating {rule}: {count} posts in your plan", { rule: ruleLabel(rule), count: res.count ?? 0 }));
       router.refresh();
     });
   }
@@ -144,14 +150,14 @@ function RepeatButton({ projectId, itemId, plannedFor }: { projectId: string; it
       <PopoverTrigger
         render={
           <Button type="button" variant="outline" size="xs" className="h-7 rounded-full bg-card px-2.5">
-            <Repeat2Icon /> Repeat
+            <Repeat2Icon /> {t("Repeat")}
           </Button>
         }
       />
       <PopoverContent align="start" className="w-[22rem] max-w-[calc(100vw-1rem)] gap-3 p-3">
         <div>
-          <p className="text-sm font-semibold">Repeat this post</p>
-          <p className="text-xs text-muted-foreground">Plans an idea with the same title, notes, pillar and channel on each day.</p>
+          <p className="text-sm font-semibold">{t("Repeat this post")}</p>
+          <p className="text-xs text-muted-foreground">{t("Plans an idea with the same title, notes, pillar and channel on each day.")}</p>
         </div>
         {startsOn ? <RepeatPicker value={rule} onChange={setRule} startsOn={startsOn} /> : null}
         {error ? (
@@ -161,10 +167,10 @@ function RepeatButton({ projectId, itemId, plannedFor }: { projectId: string; it
         ) : null}
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" onClick={() => setOpen(false)}>
-            Cancel
+            {t("Cancel")}
           </Button>
           <Button type="button" size="sm" disabled={pending} onClick={save}>
-            {pending ? "Planning…" : "Repeat"}
+            {pending ? t("Planning…") : t("Repeat")}
           </Button>
         </div>
       </PopoverContent>

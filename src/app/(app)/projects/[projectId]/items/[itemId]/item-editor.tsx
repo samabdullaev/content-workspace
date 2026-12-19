@@ -1,6 +1,7 @@
 "use client";
 
 import { ActivityList } from "@/components/collab/activity-list";
+import { useT } from "@/components/i18n/i18n-provider";
 import { CommentsPanel } from "@/components/collab/comments-panel";
 import { ShareForReviewButton } from "@/components/collab/share-for-review-button";
 import { QueueButton } from "@/components/app/queue-button";
@@ -99,6 +100,7 @@ const UNSAVED =
 
 /** Per-action pending and error state, so one slow action never freezes the others. */
 function useActions() {
+  const t = useT();
   const [pending, setPending] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string | undefined>>({});
   const run = useCallback(
@@ -119,14 +121,14 @@ function useActions() {
         console.error(`${name} failed:`, err);
         setErrors((e) => ({
           ...e,
-          [name]: "Something went wrong. Try again.",
+          [name]: t("Something went wrong. Try again."),
         }));
         return null;
       } finally {
         setPending((p) => ({ ...p, [name]: false }));
       }
     },
-    [],
+    [t],
   );
   const clear = useCallback(
     (name: string) => setErrors((e) => ({ ...e, [name]: undefined })),
@@ -144,25 +146,26 @@ function SaveIndicator({
   savedAt: string;
   onRetry: () => void;
 }) {
+  const t = useT();
   if (state.kind === "error") {
     return (
       <span
         className="flex items-center gap-1 text-xs text-destructive"
         role="alert"
       >
-        Not saved
+        {t("Not saved")}
         <Button size="xs" variant="ghost" onClick={onRetry}>
-          Retry
+          {t("Retry")}
         </Button>
       </span>
     );
   }
   const text =
     state.kind === "saving"
-      ? "Saving…"
+      ? t("Saving…")
       : state.kind === "dirty"
-        ? "Editing…"
-        : `Saved · ${formatBrandTime(state.at ?? savedAt)}`;
+        ? t("Editing…")
+        : t("Saved · {time}", { time: formatBrandTime(state.at ?? savedAt) });
   return (
     <span
       className="text-xs whitespace-nowrap text-muted-foreground"
@@ -230,6 +233,7 @@ function PostFrame({
   silent?: boolean;
   children: React.ReactNode;
 }) {
+  const t = useT();
   if (platform === "telegram") {
     return (
       <TelegramBubble
@@ -249,7 +253,7 @@ function PostFrame({
         <PlatformMark platform={platform} size={16} />
         <span className="truncate">{channelName}</span>
         <span className="font-normal text-muted-foreground">
-          · {platform === "youtube" ? "Description" : PLATFORMS[platform].label}
+          · {platform === "youtube" ? t("Description") : PLATFORMS[platform].label}
         </span>
       </div>
       {children}
@@ -280,6 +284,7 @@ export function ItemEditor({
   canEdit: boolean;
   recurrence: Recurrence;
 }) {
+  const t = useT();
   const [title, setTitle] = useState(item.title);
   const [notes, setNotes] = useState(item.raw_input ?? "");
   const [body, setBody] = useState(item.body ?? "");
@@ -309,14 +314,14 @@ export function ItemEditor({
 
   useEffect(() => {
     if (autosave.state.kind !== "error") return;
-    toast.error(`Couldn't save: ${autosave.state.error}`, {
+    toast.error(t("Couldn't save: {error}", { error: autosave.state.error ?? "" }), {
       id: "autosave",
-      action: { label: "Retry", onClick: () => void flush() },
+      action: { label: t("Retry"), onClick: () => void flush() },
     });
-  }, [autosave.state, flush]);
+  }, [autosave.state, flush, t]);
 
   const platform = channel?.platform ?? "telegram";
-  const channelName = channel?.name ?? "Your channel";
+  const channelName = channel?.name ?? t("Your channel");
   const status = item.status;
   const chosen = options.find((o) => o.chosen);
   const focused = Math.max(0, Math.min(focusedRaw, options.length - 1));
@@ -400,15 +405,15 @@ export function ItemEditor({
   function learn() {
     setLearnNote(undefined);
     void run("learn", async () => {
-      if (!(await flush())) return { error: UNSAVED };
+      if (!(await flush())) return { error: t(UNSAVED) };
       return learnFromEdit(projectId, item.id);
     }).then((r) => {
       if (!r) return;
       const n = r.proposed ?? 0;
       setLearnNote(
         n
-          ? `${n} new rule${n > 1 ? "s" : ""} from your edit, below.`
-          : (r.skipped ?? "Nothing general to learn from this edit."),
+          ? t(n > 1 ? "{count} new rules from your edit, below." : "{count} new rule from your edit, below.", { count: n })
+          : (r.skipped ?? t("Nothing general to learn from this edit.")),
       );
     });
   }
@@ -416,7 +421,7 @@ export function ItemEditor({
   function move(to: Status) {
     const from = status;
     void run("move", async () => {
-      if (!(await flush())) return { error: UNSAVED };
+      if (!(await flush())) return { error: t(UNSAVED) };
       return moveStatus(projectId, item.id, from, to);
     }).then((r) => {
       // Learning runs once, when the post leaves editing, and only if the text was changed.
@@ -438,7 +443,7 @@ export function ItemEditor({
 
   function publish() {
     void run("publish", async () => {
-      if (!(await flush())) return { error: UNSAVED };
+      if (!(await flush())) return { error: t(UNSAVED) };
       return publishNow(projectId, item.id);
     }).then((r) => {
       if (r?.url) setPostUrl(r.url);
@@ -448,16 +453,16 @@ export function ItemEditor({
 
   function updateLive() {
     void run("publish", async () => {
-      if (!(await flush())) return { error: UNSAVED };
+      if (!(await flush())) return { error: t(UNSAVED) };
       return updatePublished(projectId, item.id);
     }).then((r) => {
-      if (r) toast.success("Updated in Telegram.");
+      if (r) toast.success(t("Updated in Telegram."));
     });
   }
 
   function schedule(iso: string) {
     void run("schedule", async () => {
-      if (!(await flush())) return { error: UNSAVED };
+      if (!(await flush())) return { error: t(UNSAVED) };
       if (status === "scheduled") {
         const cancelled = await cancelSchedule(projectId, item.id);
         if (cancelled.error) return cancelled;
@@ -472,11 +477,11 @@ export function ItemEditor({
     const previous = item.scheduled_at;
     void run("cancel", () => cancelSchedule(projectId, item.id)).then((r) => {
       if (!r) return;
-      toast("Schedule cancelled", {
+      toast(t("Schedule cancelled"), {
         duration: 10_000,
         action: previous
           ? {
-              label: "Undo",
+              label: t("Undo"),
               onClick: () =>
                 void run("schedule", () =>
                   schedulePost(projectId, item.id, previous),
@@ -489,7 +494,7 @@ export function ItemEditor({
 
   function copyAndOpen() {
     // Plain text: these platforms have no formatting, so links go as "label (url)".
-    void copyPlain(body, platform);
+    void copyPlain(body, platform, t);
     const compose = PLATFORM_COMPOSE_URLS[platform];
     if (compose) window.open(compose, "_blank", "noopener,noreferrer");
   }
@@ -518,132 +523,132 @@ export function ItemEditor({
   let primary: Action | null = null;
   const secondary: Action[] = [];
   let note: React.ReactNode = null;
-  const fillLabel = `Fill ${slots.length} slot${slots.length === 1 ? "" : "s"} to approve`;
+  const fillLabel = t(slots.length === 1 ? "Fill {count} slot to approve" : "Fill {count} slots to approve", { count: slots.length });
 
   if (status === "archived") {
-    note = "Archived. Restore it from Plan to keep working on it.";
+    note = t("Archived. Restore it from Plan to keep working on it.");
   } else if (step === 0) {
     primary = {
-      label: "Write 3 drafts",
+      label: t("Write 3 drafts"),
       onClick: requestDrafts,
       pending: pending.draft,
-      pendingLabel: "Writing…",
+      pendingLabel: t("Writing…"),
       kbd: "⌘⏎",
     };
   } else if (step === 1) {
     const option = options[focused];
     primary = {
-      label: `Use ${OPTION_STYLES[option.label].label}`,
+      label: t("Use {draft}", { draft: t(OPTION_STYLES[option.label].label) }),
       onClick: () => pick(option),
       pending: pending.pick,
       kbd: "⏎",
     };
     secondary.push({
-      label: "Write new drafts",
+      label: t("Write new drafts"),
       onClick: requestDrafts,
       pending: pending.draft,
-      pendingLabel: "Writing…",
+      pendingLabel: t("Writing…"),
     });
   } else if (status === "idea" || status === "drafting") {
     primary = {
-      label: "Send for review",
+      label: t("Send for review"),
       onClick: () => move("in_review"),
       pending: pending.move,
       disabled: !body.trim(),
       kbd: "⌘⏎",
     };
     secondary.push({
-      label: slots.length ? fillLabel : "Approve now",
+      label: slots.length ? fillLabel : t("Approve now"),
       onClick: approveOrFill,
       pending: pending.move,
       disabled: !body.trim(),
     });
   } else if (status === "in_review") {
     primary = {
-      label: slots.length ? fillLabel : "Approve",
+      label: slots.length ? fillLabel : t("Approve"),
       onClick: approveOrFill,
       pending: pending.move,
       disabled: !body.trim(),
       kbd: "⌘⏎",
     };
     secondary.push({
-      label: "Back to drafting",
+      label: t("Back to drafting"),
       onClick: () => move("drafting"),
       pending: pending.move,
     });
   } else if (status === "approved") {
     if (telegramReady) {
       primary = {
-        label: "Publish now",
+        label: t("Publish now"),
         onClick: publish,
         pending: pending.publish,
-        pendingLabel: "Publishing…",
+        pendingLabel: t("Publishing…"),
         kbd: "⌘⏎",
       };
       secondary.push({
-        label: "Schedule…",
+        label: t("Schedule…"),
         onClick: () => setScheduleOpen((o) => !o),
       });
     } else if (channel && channel.platform !== "telegram") {
       primary = {
         label: PLATFORM_COMPOSE_URLS[channel.platform]
-          ? `Copy & open ${PLATFORMS[channel.platform].label}`
-          : "Copy text",
+          ? t("Copy & open {platform}", { platform: PLATFORMS[channel.platform].label })
+          : t("Copy text"),
         onClick: copyAndOpen,
         kbd: "⌘⏎",
       };
-      note = "Post it, then paste the live link above to mark it posted.";
+      note = t("Post it, then paste the live link above to mark it posted.");
     } else if (channel) {
       primary = {
-        label: "Connect channel",
+        label: t("Connect channel"),
         href: `/projects/${projectId}/channels`,
       };
-      note = `Connect ${channel.handle ?? channel.name} to publish.`;
+      note = t("Connect {channel} to publish.", { channel: channel.handle ?? channel.name });
     } else {
-      note = "This post has no channel. Set one on Plan to publish.";
+      note = t("This post has no channel. Set one on Plan to publish.");
     }
     secondary.push({
-      label: "Back to drafting",
+      label: t("Back to drafting"),
       onClick: () => move("drafting"),
       pending: pending.move,
     });
   } else if (status === "scheduled") {
     note = item.scheduled_at
-      ? `◕ Goes out ${formatBrandDateTime(item.scheduled_at)} (Tashkent)`
-      : "Publishing now…";
+      ? t("◕ Goes out {date} (Tashkent)", { date: formatBrandDateTime(item.scheduled_at) })
+      : t("Publishing now…");
     if (item.scheduled_at) {
       primary = {
-        label: "Reschedule",
+        label: t("Reschedule"),
         onClick: () => setScheduleOpen((o) => !o),
       };
       secondary.push({
-        label: "Cancel schedule",
+        label: t("Cancel schedule"),
         onClick: cancel,
         pending: pending.cancel,
-        pendingLabel: "Cancelling…",
+        pendingLabel: t("Cancelling…"),
       });
     }
   } else if (status === "published") {
     note = (
       <span className="text-[#18794e]">
-        ✓ Published
+        {t("✓ Published")}
         {item.published_at ? ` ${formatBrandDateTime(item.published_at)}` : ""}
       </span>
     );
     if (liveEdit && liveChanged) {
       primary = {
-        label: "Update in Telegram",
+        label: t("Update in Telegram"),
         onClick: updateLive,
         pending: pending.publish,
-        pendingLabel: "Updating…",
+        pendingLabel: t("Updating…"),
         kbd: "⌘⏎",
       };
-      if (url) secondary.push({ label: "View on Telegram", href: url });
+      if (url) secondary.push({ label: t("View on Telegram"), href: url });
     } else if (url) {
-      primary = { label: "View on Telegram", href: url };
+      primary = { label: t("View on Telegram"), href: url };
     } else if (item.published_url && channel) {
       primary = {
-        label: `View on ${PLATFORMS[channel.platform].label}`,
+        label: t("View on {platform}", { platform: PLATFORMS[channel.platform].label }),
         href: item.published_url,
       };
     }
@@ -739,11 +744,11 @@ export function ItemEditor({
           href={`/projects/${projectId}/plan`}
           className="w-fit text-sm text-muted-foreground hover:text-foreground"
         >
-          ← Plan
+          ← {t("Plan")}
         </Link>
         <Textarea
           id="post-title"
-          aria-label="Post title"
+          aria-label={t("Post title")}
           rows={1}
           maxLength={200}
           value={title}
@@ -769,7 +774,7 @@ export function ItemEditor({
               status_.className,
             )}
           >
-            {status_.symbol} {status_.label}
+            {status_.symbol} {t(status_.label)}
           </span>
           {rubric ? (
             <span
@@ -787,15 +792,15 @@ export function ItemEditor({
             ) : channel ? (
               <PlatformMark platform={channel.platform} size={14} />
             ) : null}
-            {channel ? (channel.handle ?? channel.name) : "No channel"}
+            {channel ? (channel.handle ?? channel.name) : t("No channel")}
           </span>
           <span className="rounded-full border bg-card px-2.5 py-1 text-xs">
             {LANGUAGE_LABELS[item.language]}
           </span>
           <DatePicker
-            aria-label="Planned date"
+            aria-label={t("Planned date")}
             defaultValue={item.planned_for ?? ""}
-            placeholder="Plan a date"
+            placeholder={t("Plan a date")}
             onChange={(iso) =>
               void run("planned", () =>
                 updateItem(projectId, item.id, { planned_for: iso || null }),
@@ -845,7 +850,7 @@ export function ItemEditor({
               className="flex flex-wrap items-center gap-2 rounded-2xl border border-[#f5c2c0] bg-[#fdeceb] px-4 py-3 text-sm text-[#9b1c1c]"
             >
               <span className="min-w-0 flex-1">
-                <b className="font-semibold">Didn&apos;t go out.</b>{" "}
+                <b className="font-semibold">{t("Didn't go out.")}</b>{" "}
                 {item.publish_error}
               </span>
               {telegramReady ? (
@@ -855,14 +860,14 @@ export function ItemEditor({
                     disabled={pending.publish}
                     onClick={publish}
                   >
-                    {pending.publish ? "Publishing…" : "Try again"}
+                    {pending.publish ? t("Publishing…") : t("Try again")}
                   </Button>
                   <Button
                     size="sm"
                     variant="ghost"
                     onClick={() => setScheduleOpen(true)}
                   >
-                    Reschedule
+                    {t("Reschedule")}
                   </Button>
                 </>
               ) : null}
@@ -878,7 +883,7 @@ export function ItemEditor({
                     htmlFor="notes-field"
                     className="text-sm font-semibold"
                   >
-                    Your notes
+                    {t("Your notes")}
                   </label>
                   {step > 0 ? (
                     <Button
@@ -886,7 +891,7 @@ export function ItemEditor({
                       variant="ghost"
                       onClick={() => setNotesOpen(false)}
                     >
-                      Collapse
+                      {t("Collapse")}
                     </Button>
                   ) : null}
                 </div>
@@ -895,21 +900,21 @@ export function ItemEditor({
                   <div className="mt-2 flex gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs leading-relaxed">
                     <AiMark className="mt-px size-4 shrink-0 rounded-[5px] [&_svg]:size-2.5" />
                     <p>
-                      <span className="font-medium text-foreground">Postbrain&apos;s idea: </span>
+                      <span className="font-medium text-foreground">{t("Postbrain's idea:")} </span>
                       <span className="text-muted-foreground">{item.angle}</span>
                     </p>
                   </div>
                 ) : null}
                 <p className="mt-2 text-xs text-muted-foreground">
                   {item.angle
-                    ? "Add what really happened: a number, a name, a moment. Postbrain writes facts only from your notes."
-                    : "What actually happened. Postbrain writes facts only from these notes."}
+                    ? t("Add what really happened: a number, a name, a moment. Postbrain writes facts only from your notes.")
+                    : t("What actually happened. Postbrain writes facts only from these notes.")}
                 </p>
                 <Textarea
                   id="notes-field"
                   value={notes}
                   readOnly={!editable}
-                  placeholder="Date, time, place, speaker, one number, one quote…"
+                  placeholder={t("Date, time, place, speaker, one number, one quote…")}
                   onChange={(e) => {
                     setNotes(e.target.value);
                     autosave.queue({ raw_input: e.target.value });
@@ -920,8 +925,8 @@ export function ItemEditor({
                 {!notes.trim() ? (
                   <p className="mt-2 text-xs text-muted-foreground">
                     {item.angle
-                      ? "No notes yet: drafts follow Postbrain's idea and leave [slots] for the facts."
-                      : "No notes: drafts will leave [slots] for missing facts."}
+                      ? t("No notes yet: drafts follow Postbrain's idea and leave [slots] for the facts.")
+                      : t("No notes: drafts will leave [slots] for missing facts.")}
                   </p>
                 ) : null}
               </div>
@@ -931,13 +936,13 @@ export function ItemEditor({
                 onClick={() => setNotesOpen(true)}
                 className="flex w-full cursor-pointer items-center gap-2 rounded-2xl border bg-card px-4 py-2.5 text-left text-sm hover:border-foreground/40"
               >
-                <span className="font-semibold">Notes</span>
+                <span className="font-semibold">{t("Notes")}</span>
                 <span className="min-w-0 flex-1 truncate text-muted-foreground">
                   {notes.trim()
-                    ? `${notes.length} chars · ${notes.trim().split("\n")[0]}`
-                    : "No notes"}
+                    ? `${t("{count} chars", { count: notes.length })} · ${notes.trim().split("\n")[0]}`
+                    : t("No notes")}
                 </span>
-                <span className="text-xs font-medium">Edit</span>
+                <span className="text-xs font-medium">{t("Edit")}</span>
               </button>
             )}
           </section>
@@ -946,7 +951,7 @@ export function ItemEditor({
           {pending.draft || options.length > 0 ? (
             <section
               id="drafts"
-              aria-label="Drafts"
+              aria-label={t("Drafts")}
               className="flex scroll-mt-4 flex-col gap-3"
             >
               {step >= 2 && !pending.draft ? (
@@ -962,7 +967,7 @@ export function ItemEditor({
                         disabled={pending.draft}
                         onClick={requestDrafts}
                       >
-                        Write new drafts
+                        {t("Write new drafts")}
                       </Button>
                     ) : null
                   }
@@ -991,15 +996,15 @@ export function ItemEditor({
           {step >= 2 ? (
             <section
               id="edit"
-              aria-label="Final post"
+              aria-label={t("Final post")}
               className="flex scroll-mt-4 flex-col gap-3"
             >
               <div className="flex flex-wrap items-center gap-2">
-                <h2 className="shrink-0 text-sm font-semibold whitespace-nowrap">Final post</h2>
+                <h2 className="shrink-0 text-sm font-semibold whitespace-nowrap">{t("Final post")}</h2>
                 {textEditable ? (
                   <span
                     role="tablist"
-                    aria-label="Post view"
+                    aria-label={t("Post view")}
                     className="flex rounded-full border bg-card p-0.5 text-xs"
                   >
                     {(["write", "preview"] as const).map((v) => (
@@ -1016,7 +1021,7 @@ export function ItemEditor({
                             : "text-muted-foreground hover:text-foreground",
                         )}
                       >
-                        {v}
+                        {t(v === "write" ? "Write" : "Preview")}
                       </button>
                     ))}
                   </span>
@@ -1026,7 +1031,7 @@ export function ItemEditor({
                 ) : null}
                 {editable && !showPreview ? (
                   <span className="order-last flex basis-full flex-wrap items-center gap-1 border-t pt-2">
-                    <span className="mr-1 text-xs text-muted-foreground">AI tools</span>
+                    <span className="mr-1 text-xs text-muted-foreground">{t("AI tools")}</span>
                     <RewriteMenu
                       projectId={projectId}
                       itemId={item.id}
@@ -1073,7 +1078,7 @@ export function ItemEditor({
                       onClick={learn}
                     >
                       <AiMark className="size-4" />
-                      {pending.learn ? "Learning…" : "Learn from my edit"}
+                      {pending.learn ? t("Learning…") : t("Learn from my edit")}
                     </Button>
                   ) : null}
                 </span>
@@ -1105,10 +1110,10 @@ export function ItemEditor({
                     <Textarea
                       id="body"
                       aria-label={
-                        platform === "youtube" ? "Video description" : "Post text"
+                        platform === "youtube" ? t("Video description") : t("Post text")
                       }
                       value={body}
-                      placeholder="Write the post here…"
+                      placeholder={t("Write the post here…")}
                       onChange={(e) => changeBody(e.target.value)}
                       onKeyDown={(e) => {
                         if (platform === "telegram") formatShortcut(e, changeBody);
@@ -1136,19 +1141,18 @@ export function ItemEditor({
                     onClick={() => selectProblem("body", slots[0])}
                     className="cursor-pointer rounded-full border border-[#ffd3bf] bg-[#fff4ee] px-2 py-0.5 text-[#b23d0c] hover:border-[#b23d0c]"
                   >
-                    {slots.length} slot{slots.length > 1 ? "s" : ""} to fill
+                    {t(slots.length > 1 ? "{count} slots to fill" : "{count} slot to fill", { count: slots.length })}
                   </button>
                 ) : null}
                 {phrases.length ? (
                   <span className="rounded-full border border-[#e2d9fd] bg-[#f6f3ff] px-2 py-0.5 text-[#5b3fc4]">
-                    {phrases.length} AI-sounding phrase
-                    {phrases.length > 1 ? "s" : ""}
+                    {t(phrases.length > 1 ? "{count} AI-sounding phrases" : "{count} AI-sounding phrase", { count: phrases.length })}
                   </span>
                 ) : null}
                 {pending.learn ? (
                   <span className="flex items-center gap-1.5 text-muted-foreground">
                     <AiMark className="size-4 motion-safe:animate-pulse" />{" "}
-                    Learning from your edit…
+                    {t("Learning from your edit…")}
                   </span>
                 ) : learnNote ? (
                   <span className="text-muted-foreground">{learnNote}</span>
@@ -1175,9 +1179,9 @@ export function ItemEditor({
               {liveEdit ? (
                 <p className="text-xs text-muted-foreground">
                   {liveChanged
-                    ? "You changed this post since it went out. Press Update in Telegram to send the changes."
-                    : "Published. Edit the text or buttons here and update the post in Telegram."}{" "}
-                  To delete it, delete it in Telegram: bots can only delete posts in the first 48 hours.
+                    ? t("You changed this post since it went out. Press Update in Telegram to send the changes.")
+                    : t("Published. Edit the text or buttons here and update the post in Telegram.")}{" "}
+                  {t("To delete it, delete it in Telegram: bots can only delete posts in the first 48 hours.")}
                 </p>
               ) : null}
               {channel &&
@@ -1221,7 +1225,7 @@ export function ItemEditor({
           <div className="sticky bottom-3 z-20 flex flex-col gap-2 rounded-2xl border bg-card/90 p-2.5 shadow-[0_8px_24px_rgba(17,17,17,0.08)] backdrop-blur">
             {scheduleOpen && status === "approved" && item.channel_id ? (
               <div className="flex flex-wrap items-center gap-2 px-1 text-sm text-muted-foreground">
-                Or use your posting times:
+                {t("Or use your posting times:")}
                 <QueueButton projectId={projectId} itemId={item.id} channelId={item.channel_id} status={status} showNext onQueued={() => setScheduleOpen(false)} />
               </div>
             ) : null}
@@ -1250,7 +1254,7 @@ export function ItemEditor({
                     )
                   }
                 >
-                  Dismiss
+                  {t("Dismiss")}
                 </Button>
               </p>
             ) : null}
@@ -1258,11 +1262,11 @@ export function ItemEditor({
               <div className="flex flex-wrap items-center gap-2 px-1">
                 <span className="min-w-0 flex-1 text-sm">
                   {confirm.kind === "pick"
-                    ? `Replace your edited text with ${OPTION_STYLES[confirm.option.label].label}?`
-                    : `Replace the ${options.length} drafts with new ones? Your post text stays.`}
+                    ? t("Replace your edited text with {draft}?", { draft: t(OPTION_STYLES[confirm.option.label].label) })
+                    : t("Replace the {count} drafts with new ones? Your post text stays.", { count: options.length })}
                 </span>
                 <Button variant="ghost" onClick={() => setConfirm(null)}>
-                  {confirm.kind === "pick" ? "Keep mine" : "Cancel"}
+                  {confirm.kind === "pick" ? t("Keep mine") : t("Cancel")}
                 </Button>
                 <Button
                   onClick={() =>
@@ -1271,7 +1275,7 @@ export function ItemEditor({
                       : writeDrafts()
                   }
                 >
-                  {confirm.kind === "pick" ? "Replace" : "Write new drafts"}
+                  {confirm.kind === "pick" ? t("Replace") : t("Write new drafts")}
                 </Button>
               </div>
             ) : (
@@ -1300,7 +1304,7 @@ export function ItemEditor({
         {showRail ? (
           <aside className="flex flex-col gap-4 xl:sticky xl:top-5">
             <section className="rounded-2xl border bg-card p-4">
-              <h2 className="mb-1 text-sm font-semibold">Checks</h2>
+              <h2 className="mb-1 text-sm font-semibold">{t("Checks")}</h2>
               <Checks
                 title={title}
                 body={body}
@@ -1331,9 +1335,9 @@ export function ItemEditor({
               </section>
             ) : null}
             <section className="rounded-2xl border bg-card p-4">
-              <h2 className="mb-2 text-sm font-semibold">Production</h2>
+              <h2 className="mb-2 text-sm font-semibold">{t("Production")}</h2>
               <Production projectId={projectId} item={item} />
-              <h2 className="mt-4 mb-1 text-sm font-semibold">Details</h2>
+              <h2 className="mt-4 mb-1 text-sm font-semibold">{t("Details")}</h2>
               <Details
                 item={item}
                 channel={channel}
@@ -1342,8 +1346,8 @@ export function ItemEditor({
             </section>
             {status === "in_review" || status === "approved" ? (
               <section className="flex flex-col gap-2 rounded-2xl border bg-card p-4">
-                <h2 className="text-sm font-semibold">Get a client&apos;s OK</h2>
-                <p className="text-xs text-muted-foreground">Share a link: they can approve or ask for changes without an account.</p>
+                <h2 className="text-sm font-semibold">{t("Get a client's OK")}</h2>
+                <p className="text-xs text-muted-foreground">{t("Share a link: they can approve or ask for changes without an account.")}</p>
                 <ShareForReviewButton projectId={projectId} itemId={item.id} canShare={canEdit} />
               </section>
             ) : null}

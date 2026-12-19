@@ -6,6 +6,7 @@ import { PlatformMark } from "@/components/app/platform-mark";
 import { Button } from "@/components/ui/button";
 import type { ComposerChannel } from "@/app/(app)/projects/[projectId]/new-post-actions";
 import type { Signature } from "@/lib/signatures";
+import { useT } from "@/components/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 
 /** Channel multi-select as chips. The first picked channel holds the original; the others get versions. */
@@ -22,19 +23,20 @@ export function ChannelChips({
   projectId: string;
   disabled?: boolean;
 }) {
+  const t = useT();
   if (channels.length === 0) {
     return (
       <p className="text-xs text-muted-foreground">
-        No channels yet.{" "}
+        {t("No channels yet.")}{" "}
         <Link href={`/projects/${projectId}/channels`} className="font-medium text-foreground underline-offset-4 hover:underline">
-          Add a channel
+          {t("Add a channel")}
         </Link>{" "}
-        to preview and publish. You can still save the post.
+        {t("to preview and publish. You can still save the post.")}
       </p>
     );
   }
   return (
-    <div role="group" aria-label="Channels" className="flex flex-wrap gap-1.5">
+    <div role="group" aria-label={t("Channels")} className="flex flex-wrap gap-1.5">
       {channels.map((c) => {
         const on = selected.includes(c.id);
         return (
@@ -66,31 +68,32 @@ export type SignatureNote = { signature: Signature; on: boolean; keys: string[];
  * addable back. They're appended on save (and shown in the preview), never typed into the field.
  */
 export function SignatureNotes({ notes, onToggle, projectId }: { notes: SignatureNote[]; onToggle: (keys: string[], on: boolean) => void; projectId: string }) {
+  const t = useT();
   if (notes.length === 0) return null;
   return (
-    <ul className="flex flex-col gap-1.5" aria-label="Signatures">
+    <ul className="flex flex-col gap-1.5" aria-label={t("Signatures")}>
       {notes.map(({ signature, on, keys, where }) => (
         <li key={`${signature.id}-${keys.join()}`} className={cn("rounded-xl border border-dashed px-3 py-2", on ? "bg-muted/40" : "bg-transparent")}>
           <div className="flex items-center gap-2 text-xs">
             <StarIcon aria-hidden="true" className={cn("size-3.5 shrink-0", on ? "fill-current text-[#d98a00]" : "text-muted-foreground")} />
             <span className="min-w-0 flex-1">
-              <span className="font-medium">{on ? "Signature added" : "Signature removed"}</span>
+              <span className="font-medium">{on ? t("Signature added") : t("Signature removed")}</span>
               <span className="text-muted-foreground">
                 {" "}
                 · “{signature.name}” · {where} ·{" "}
                 <Link href={`/projects/${projectId}/library`} className="underline-offset-4 hover:underline">
-                  Library
+                  {t("Library")}
                 </Link>
               </span>
             </span>
-            <Button type="button" variant="ghost" size="xs" onClick={() => onToggle(keys, !on)} aria-label={on ? `Remove signature ${signature.name}` : `Add signature ${signature.name} back`}>
+            <Button type="button" variant="ghost" size="xs" onClick={() => onToggle(keys, !on)} aria-label={on ? t("Remove signature {name}", { name: signature.name }) : t("Add signature {name} back", { name: signature.name })}>
               {on ? (
                 <>
-                  <XIcon /> Remove
+                  <XIcon /> {t("Remove")}
                 </>
               ) : (
                 <>
-                  <PlusIcon /> Add back
+                  <PlusIcon /> {t("Add back")}
                 </>
               )}
             </Button>

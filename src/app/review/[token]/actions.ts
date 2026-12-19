@@ -1,6 +1,7 @@
 "use server";
 
 import { z } from "zod";
+import { getT } from "@/lib/i18n/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export type DecideResult = { ok?: "approved" | "changes_requested"; error?: string };
@@ -27,14 +28,15 @@ const MESSAGES: Record<string, string> = {
 // transaction: the token (hash, expiry, revocation), the post's scope, and the only allowed moves
 // (in_review → approved, in_review → drafting with a comment). The token is never logged.
 export async function decide(args: z.input<typeof input>): Promise<DecideResult> {
+  const t = await getT();
   const parsed = input.safeParse(args);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     const field = issue?.path[0];
-    return { error: field === "guestName" || field === "comment" ? issue!.message : "Something's off with this link. Reload the page." };
+    return { error: t(field === "guestName" || field === "comment" ? issue!.message : "Something's off with this link. Reload the page.") };
   }
   const { token, itemId, decision, guestName, comment } = parsed.data;
-  if (decision === "request_changes" && !comment) return { error: MESSAGES.comment_required };
+  if (decision === "request_changes" && !comment) return { error: t(MESSAGES.comment_required) };
   const { data, error } = await createAdminClient().rpc("review_decide", {
     p_token: token,
     p_item_id: itemId,
@@ -42,7 +44,7 @@ export async function decide(args: z.input<typeof input>): Promise<DecideResult>
     p_guest_name: guestName,
     p_comment: comment,
   });
-  if (error) return { error: "Couldn't save that. Try again." };
+  if (error) return { error: t("Couldn't save that. Try again.") };
   if (data === "approved" || data === "changes_requested") return { ok: data };
-  return { error: MESSAGES[data] ?? "Couldn't save that. Try again." };
+  return { error: t(MESSAGES[data] ?? "Couldn't save that. Try again.") };
 }

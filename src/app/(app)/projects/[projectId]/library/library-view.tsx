@@ -4,6 +4,7 @@ import { FileImageIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, StarIcon, Tras
 import { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { PlatformMark } from "@/components/app/platform-mark";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -50,6 +51,7 @@ export function LibraryView({
           : a,
     );
   });
+  const t = useT();
   const [, startTransition] = useTransition();
   const [tab, setTab] = useState<Tab>("snippet");
   const [dialog, setDialog] = useState<DialogTarget | null>(null);
@@ -59,14 +61,14 @@ export function LibraryView({
       changeOptimistic({ remove: asset.id });
       const res = await deleteAsset(projectId, asset.id);
       if (res.error || !res.asset) {
-        toast.error(res.error ?? "Couldn't delete it.");
+        toast.error(res.error ?? t("Couldn't delete it."));
         return;
       }
       const deleted = res.asset;
-      toast(`${KIND_COPY[deleted.kind].singular.replace(/^./, (c) => c.toUpperCase())} deleted`, {
+      toast(t(KIND_COPY[deleted.kind].deleted), {
         description: deleted.name,
         action: {
-          label: "Undo",
+          label: t("Undo"),
           onClick: () => {
             startTransition(async () => {
               const undo = await restoreAsset(projectId, deleted);
@@ -86,8 +88,14 @@ export function LibraryView({
         toast.error(res.error);
         return;
       }
-      const scope = asset.channel_id ? `${channels.find((c) => c.id === asset.channel_id)?.name ?? "this channel"} posts` : "every new post";
-      toast.success(on ? `“${asset.name}” is added to ${scope}` : `“${asset.name}” is no longer added automatically`);
+      const channelName = asset.channel_id ? (channels.find((c) => c.id === asset.channel_id)?.name ?? t("this channel")) : null;
+      toast.success(
+        !on
+          ? t("“{name}” is no longer added automatically", { name: asset.name })
+          : channelName
+            ? t("“{name}” is added to {channel} posts", { name: asset.name, channel: channelName })
+            : t("“{name}” is added to every new post", { name: asset.name }),
+      );
     });
   }
 
@@ -97,18 +105,18 @@ export function LibraryView({
     <>
       {canEdit ? null : (
         <p className="rounded-xl border bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
-          You can read the Library. Owners and editors can change it.
+          {t("You can read the Library. Owners and editors can change it.")}
         </p>
       )}
       <Tabs value={tab} onValueChange={(v) => setTab(v as Tab)} className="min-w-0 gap-4">
         <TabsList className="h-auto w-full max-w-full justify-start overflow-x-auto sm:w-fit">
           {TEXT_ASSET_KINDS.map((kind) => (
             <TabsTrigger key={kind} value={kind} className="flex-none">
-              {KIND_COPY[kind].label} <span className="text-xs text-muted-foreground tabular-nums">{byKind(kind).length}</span>
+              {t(KIND_COPY[kind].label)} <span className="text-xs text-muted-foreground tabular-nums">{byKind(kind).length}</span>
             </TabsTrigger>
           ))}
           <TabsTrigger value="files" className="flex-none">
-            Files
+            {t("Files")}
           </TabsTrigger>
         </TabsList>
 
@@ -163,22 +171,24 @@ function KindSection({
   onDelete: (asset: Asset) => void;
   onStar: (asset: Asset, on: boolean) => void;
 }) {
+  const t = useT();
   const copy = KIND_COPY[kind];
   const Row = kind === "snippet" ? SnippetRow : kind === "glossary" ? GlossaryRow : ReferenceRow;
   return (
-    <section aria-label={copy.label} className="flex flex-col gap-4 rounded-2xl border bg-card p-4 sm:p-5">
+    <section aria-label={t(copy.label)} className="flex flex-col gap-4 rounded-2xl border bg-card p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{copy.empty}</p>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground">{t(copy.empty)}</p>
         {canEdit ? (
           <Button type="button" size="sm" onClick={onAdd}>
             <PlusIcon />
-            Add {copy.singular}
+            {t(copy.add)}
           </Button>
         ) : null}
       </div>
       {assets.length === 0 ? (
         <p className="rounded-xl border border-dashed px-4 py-8 text-center text-sm text-muted-foreground">
-          No {copy.label.toLowerCase()} yet.{canEdit ? ` Add your first ${copy.singular}.` : ""}
+          {t(copy.none)}
+          {canEdit ? ` ${t(copy.addFirst)}` : ""}
         </p>
       ) : (
         <ul className={cn("grid gap-3", kind !== "glossary" && "lg:grid-cols-2")}>
@@ -200,8 +210,9 @@ function KindSection({
 }
 
 function SnippetRow({ asset, channels, canEdit, onEdit, onDelete, onStar }: RowProps) {
+  const t = useT();
   const channel = channels.find((c) => c.id === asset.channel_id);
-  const scope = channel ? `every new ${channel.name} post` : "every new post";
+  const vars = { channel: channel?.name ?? "" };
   return (
     <li className={cn("flex min-w-0 flex-col gap-3 rounded-xl border p-3 sm:p-4", asset.auto_append && "border-foreground/30")}>
       <div className="flex items-start gap-2">
@@ -211,10 +222,10 @@ function SnippetRow({ asset, channels, canEdit, onEdit, onDelete, onStar }: RowP
             {channel ? (
               <>
                 <PlatformMark platform={channel.platform} channelName={channel.name} />
-                <span className="truncate">{channel.name} only</span>
+                <span className="truncate">{t("{channel} only", vars)}</span>
               </>
             ) : (
-              "All channels"
+              t("All channels")
             )}
           </p>
         </div>
@@ -229,15 +240,24 @@ function SnippetRow({ asset, channels, canEdit, onEdit, onDelete, onStar }: RowP
             variant={asset.auto_append ? "secondary" : "outline"}
             size="sm"
             aria-pressed={asset.auto_append}
-            title={asset.auto_append ? `Added to ${scope} and to AI drafts. Click to stop.` : `Signature: add it to ${scope} and to AI drafts`}
+            title={
+              asset.auto_append
+                ? channel
+                  ? t("Added to every new {channel} post and to AI drafts. Click to stop.", vars)
+                  : t("Added to every new post and to AI drafts. Click to stop.")
+                : channel
+                  ? t("Signature: add it to every new {channel} post and to AI drafts", vars)
+                  : t("Signature: add it to every new post and to AI drafts")
+            }
             onClick={() => onStar(!asset.auto_append)}
           >
             <StarIcon className={cn(asset.auto_append && "fill-current text-[#d98a00]")} />
-            {asset.auto_append ? "Added to every new post" : "Add to every new post"}
+            {asset.auto_append ? t("Added to every new post") : t("Add to every new post")}
           </Button>
         ) : asset.auto_append ? (
           <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-            <StarIcon className="size-3.5 fill-current text-[#d98a00]" aria-hidden="true" /> Added to {scope}
+            <StarIcon className="size-3.5 fill-current text-[#d98a00]" aria-hidden="true" />{" "}
+            {channel ? t("Added to every new {channel} post", vars) : t("Added to every new post")}
           </span>
         ) : null}
       </div>
@@ -260,6 +280,7 @@ function GlossaryRow({ asset, canEdit, onEdit, onDelete }: RowProps) {
 const PREVIEW_CHARS = 400;
 
 function ReferenceRow({ asset, canEdit, onEdit, onDelete }: RowProps) {
+  const t = useT();
   const [expanded, setExpanded] = useState(false);
   const long = asset.text_value.length > PREVIEW_CHARS;
   const shown = long && !expanded ? `${asset.text_value.slice(0, PREVIEW_CHARS).trimEnd()}…` : asset.text_value;
@@ -268,7 +289,7 @@ function ReferenceRow({ asset, canEdit, onEdit, onDelete }: RowProps) {
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h3 className="font-medium break-words">{asset.name}</h3>
-          <p className="mt-0.5 text-xs text-muted-foreground">Style only, never copied</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("Style only, never copied")}</p>
         </div>
         <RowMenu name={asset.name} canEdit={canEdit} onEdit={onEdit} onDelete={onDelete} />
       </div>
@@ -280,7 +301,7 @@ function ReferenceRow({ asset, canEdit, onEdit, onDelete }: RowProps) {
           aria-expanded={expanded}
           className="self-start text-sm font-medium underline-offset-4 hover:underline"
         >
-          {expanded ? "Show less" : "Show the whole post"}
+          {expanded ? t("Show less") : t("Show the whole post")}
         </button>
       ) : null}
     </li>
@@ -288,23 +309,24 @@ function ReferenceRow({ asset, canEdit, onEdit, onDelete }: RowProps) {
 }
 
 function RowMenu({ name, canEdit, onEdit, onDelete }: { name: string; canEdit: boolean; onEdit: () => void; onDelete: () => void }) {
+  const t = useT();
   if (!canEdit) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button type="button" variant="ghost" size="icon-sm" className="-mt-1 -mr-1.5 text-muted-foreground" aria-label={`Actions for ${name}`} />}
+        render={<Button type="button" variant="ghost" size="icon-sm" className="-mt-1 -mr-1.5 text-muted-foreground" aria-label={t("Actions for {name}", { name })} />}
       >
         <MoreHorizontalIcon />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-40">
         <DropdownMenuItem onClick={onEdit}>
           <PencilIcon />
-          Edit
+          {t("Edit")}
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={onDelete}>
           <Trash2Icon />
-          Delete
+          {t("Delete")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
@@ -312,13 +334,15 @@ function RowMenu({ name, canEdit, onEdit, onDelete }: { name: string; canEdit: b
 }
 
 function FilesComingNext() {
+  const t = useT();
   return (
-    <section aria-label="Files" className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card/60 px-6 py-12 text-center">
+    <section aria-label={t("Files")} className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card/60 px-6 py-12 text-center">
       <FileImageIcon className="size-8 text-muted-foreground" aria-hidden="true" />
-      <h2 className="font-heading text-lg font-semibold">Files (logos, photos, documents): coming next</h2>
+      <h2 className="font-heading text-lg font-semibold">{t("Files (logos, photos, documents): coming next")}</h2>
       <p className="max-w-md text-sm leading-relaxed text-muted-foreground">
-        Uploads aren&apos;t built yet. Next up: event photos you can attach to a Telegram post, then logos, brand colours and documents.
-        For now, the Library holds text.
+        {t(
+          "Uploads aren't built yet. Next up: event photos you can attach to a Telegram post, then logos, brand colours and documents. For now, the Library holds text.",
+        )}
       </p>
     </section>
   );

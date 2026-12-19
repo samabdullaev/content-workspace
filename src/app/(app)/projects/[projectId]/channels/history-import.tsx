@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTransition } from "react";
 import { toast } from "sonner";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import type { ChannelImportInfo } from "@/lib/history/data";
 import type { HistoryRunView } from "@/lib/history/insights";
@@ -30,18 +31,19 @@ export function HistoryImportRow({
   info: ChannelImportInfo | undefined;
   canEdit: boolean;
 }) {
+  const t = useT();
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [run, setRun] = useHistoryRun(projectId, null, (done: HistoryRunView) => {
     router.refresh();
     const mine = done.imports.find((i) => i.channelId === channelId);
     if (done.status === "done") {
-      toast.success(`Imported ${mine?.postsFound ?? 0} ${platform === "youtube" ? "videos" : "posts"}`, {
-        description: "See what Postbrain learned from them.",
-        action: { label: "Open", onClick: () => router.push(startHref(projectId, "accounts")) },
+      toast.success(t(platform === "youtube" ? "Imported {count} videos" : "Imported {count} posts", { count: mine?.postsFound ?? 0 }), {
+        description: t("See what Postbrain learned from them."),
+        action: { label: t("Open"), onClick: () => router.push(startHref(projectId, "accounts")) },
       });
     } else {
-      toast.error(mine?.status === "failed" ? (mine.message ?? "Couldn't read this channel.") : (done.message ?? "The import stopped."));
+      toast.error(mine?.status === "failed" ? t(mine.message ?? "Couldn't read this channel.") : t(done.message ?? "The import stopped."));
     }
   });
 
@@ -53,13 +55,17 @@ export function HistoryImportRow({
   if (run && isActive(run)) {
     status =
       run.status === "learning"
-        ? "Learning your style…"
+        ? t("Learning your style…")
         : mine?.status === "running"
-          ? `Reading 12 months… ${mine.postsFound} ${platform === "youtube" ? "videos" : "posts"}`
-          : "Starting…";
-  } else if (info?.running) status = "Import running…";
-  else if (info?.lastImportAt) status = `History imported ${DAY.format(new Date(info.lastImportAt))} · ${info.posts} ${platform === "youtube" ? "videos" : "posts"}`;
-  else status = readable ? "Past posts not imported yet" : "Can't be imported: paste posts instead";
+          ? t(platform === "youtube" ? "Reading 12 months… {count} videos" : "Reading 12 months… {count} posts", { count: mine.postsFound })
+          : t("Starting…");
+  } else if (info?.running) status = t("Import running…");
+  else if (info?.lastImportAt)
+    status = t(platform === "youtube" ? "History imported {date} · {count} videos" : "History imported {date} · {count} posts", {
+      date: DAY.format(new Date(info.lastImportAt)),
+      count: info.posts,
+    });
+  else status = readable ? t("Past posts not imported yet") : t("Can't be imported: paste posts instead");
 
   return (
     <div className="flex flex-wrap items-center gap-2 border-t px-3 py-2 text-xs">
@@ -75,17 +81,17 @@ export function HistoryImportRow({
           onClick={() =>
             startTransition(async () => {
               const res = await importChannelHistory(projectId, channelId);
-              if (res.error || !res.run) return void toast.error(res.error ?? "Couldn't start the import.");
+              if (res.error || !res.run) return void toast.error(res.error ?? t("Couldn't start the import."));
               setRun(res.run);
             })
           }
         >
-          {pending ? "Starting…" : info?.lastImportAt ? "Re-import" : "Import history"}
+          {pending ? t("Starting…") : info?.lastImportAt ? t("Re-import") : t("Import history")}
         </Button>
       ) : null}
       {canEdit && !readable ? (
         <Button type="button" size="sm" variant="outline" nativeButton={false} render={<Link href={startHref(projectId, "accounts")} />}>
-          Paste posts
+          {t("Paste posts")}
         </Button>
       ) : null}
     </div>

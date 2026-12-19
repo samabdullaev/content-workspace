@@ -671,14 +671,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "beta_until": string | null,"created_at": string,"full_name": string | null,"goal": string | null,"id": string,"onboarded_at": string | null,"plan": string,"referral_source": string | null,"role": string | null
+                    "beta_until": string | null,"created_at": string,"full_name": string | null,"goal": string | null,"id": string,"onboarded_at": string | null,"plan": string,"referral_source": string | null,"role": string | null,"ui_language": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "beta_until"?: string | null,"created_at"?: string,"full_name"?: string | null,"goal"?: string | null,"id": string,"onboarded_at"?: string | null,"plan"?: string,"referral_source"?: string | null,"role"?: string | null
+                    "beta_until"?: string | null,"created_at"?: string,"full_name"?: string | null,"goal"?: string | null,"id": string,"onboarded_at"?: string | null,"plan"?: string,"referral_source"?: string | null,"role"?: string | null,"ui_language"?: string | null
                   }
                   Update: {
-                    "beta_until"?: string | null,"created_at"?: string,"full_name"?: string | null,"goal"?: string | null,"id"?: string,"onboarded_at"?: string | null,"plan"?: string,"referral_source"?: string | null,"role"?: string | null
+                    "beta_until"?: string | null,"created_at"?: string,"full_name"?: string | null,"goal"?: string | null,"id"?: string,"onboarded_at"?: string | null,"plan"?: string,"referral_source"?: string | null,"role"?: string | null,"ui_language"?: string | null
                   }
                   Relationships: [
                     {

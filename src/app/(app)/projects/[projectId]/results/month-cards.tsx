@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { T } from "@/lib/i18n/translate";
 import type { MonthPlanStats } from "./month-stats";
 
 type Card = { label: string; value: string; helper: string; href?: string; progress?: number };
@@ -32,6 +33,7 @@ function StatCard({ card }: { card: Card }) {
 
 /** Top of Results: how the month went. Planned and rules open the page that owns the number. */
 export function MonthCards({
+  t,
   projectId,
   month,
   isCurrentMonth,
@@ -39,6 +41,7 @@ export function MonthCards({
   published,
   withResults,
 }: {
+  t: T;
   projectId: string;
   month: string;
   isCurrentMonth: boolean;
@@ -50,14 +53,20 @@ export function MonthCards({
   const plan = isCurrentMonth ? `${base}/plan` : `${base}/plan?month=${month}`;
   const cards: Card[] = [
     stats.target > 0
-      ? { label: "Planned", value: `${stats.planned} of ${stats.target}`, helper: "posts on the calendar, against your pillars' goal", href: plan, progress: stats.planned / stats.target }
-      : { label: "Planned", value: String(stats.planned), helper: "posts on the calendar · set a goal in Pillars", href: plan },
-    { label: "Published", value: String(published), helper: "posts that went out" },
-    { label: "Results logged", value: String(withResults), helper: "published posts with views or reactions added" },
-    { label: "Rules learned", value: String(stats.rulesLearned), helper: "from your edits and results", href: `${base}/brain` },
+      ? {
+          label: t("Planned"),
+          value: t("{planned} of {target}", { planned: stats.planned, target: stats.target }),
+          helper: t("posts on the calendar, against your pillars' goal"),
+          href: plan,
+          progress: stats.planned / stats.target,
+        }
+      : { label: t("Planned"), value: String(stats.planned), helper: t("posts on the calendar · set a goal in Pillars"), href: plan },
+    { label: t("Published"), value: String(published), helper: t("posts that went out") },
+    { label: t("Results logged"), value: String(withResults), helper: t("published posts with views or reactions added") },
+    { label: t("Rules learned"), value: String(stats.rulesLearned), helper: t("from your edits and results"), href: `${base}/brain` },
   ];
   return (
-    <ul aria-label="This month" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+    <ul aria-label={t("This month")} className="grid grid-cols-2 gap-3 lg:grid-cols-4">
       {cards.map((card) => (
         <StatCard key={card.label} card={card} />
       ))}

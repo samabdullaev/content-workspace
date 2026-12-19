@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { useT } from "@/components/i18n/i18n-provider";
 import { createReviewLink } from "./actions";
 import { linkFor, ShareLink } from "./share-link";
 
@@ -37,6 +38,7 @@ export function ShareForReviewButton({
   canShare?: boolean;
   className?: string;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const [days, setDays] = useState("7");
   const [url, setUrl] = useState<string>();
@@ -48,7 +50,7 @@ export function ShareForReviewButton({
     <>
       <Button variant="outline" size="sm" className={className} onClick={() => setOpen(true)}>
         <Share2Icon />
-        Share for review
+        {t("Share for review")}
       </Button>
       <Dialog
         open={open}
@@ -62,14 +64,15 @@ export function ShareForReviewButton({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Share this post for review</DialogTitle>
+            <DialogTitle>{t("Share this post for review")}</DialogTitle>
             <DialogDescription>
-              Anyone with the link can read this post and, while it&apos;s in review, approve it or ask for
-              changes. No account needed. They never see your brand brain, rules or team.
+              {t(
+                "Anyone with the link can read this post and, while it's in review, approve it or ask for changes. No account needed. They never see your brand brain, rules or team.",
+              )}
             </DialogDescription>
           </DialogHeader>
           {url ? (
-            <ShareLink url={url} text="Please review this post" />
+            <ShareLink url={url} text={t("Please review this post")} />
           ) : (
             <form
               className="flex flex-col gap-3"
@@ -84,8 +87,13 @@ export function ShareForReviewButton({
               }}
             >
               <label className="flex flex-col gap-1.5 text-sm font-medium">
-                Link works for
-                <SelectField aria-label="Link works for" value={days} onValueChange={setDays} options={REVIEW_LINK_EXPIRY_OPTIONS} />
+                {t("Link works for")}
+                <SelectField
+                  aria-label={t("Link works for")}
+                  value={days}
+                  onValueChange={setDays}
+                  options={REVIEW_LINK_EXPIRY_OPTIONS.map((o) => ({ ...o, label: t(o.label), description: o.description && t(o.description) }))}
+                />
               </label>
               {error ? (
                 <p role="alert" className="text-sm text-destructive">
@@ -93,7 +101,7 @@ export function ShareForReviewButton({
                 </p>
               ) : null}
               <Button type="submit" disabled={pending}>
-                {pending ? "Creating…" : "Create link"}
+                {pending ? t("Creating…") : t("Create link")}
               </Button>
             </form>
           )}

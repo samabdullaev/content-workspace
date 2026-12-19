@@ -10,6 +10,8 @@ import { findSlots } from "@/lib/ai/style";
 import { BRAND_UTC_OFFSET_HOURS, brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import { schedulePost } from "./items/[itemId]/actions";
+import type { T } from "@/lib/i18n/translate";
+import { getT } from "@/lib/i18n/server";
 
 type Result = { error?: string };
 type Client = Awaited<ReturnType<typeof createClient>>;
@@ -83,7 +85,7 @@ async function session() {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims.sub;
-  if (!userId) return { error: "Your session expired. Sign in again." } as const;
+  if (!userId) return { error: (await getT())("Your session expired. Sign in again.") } as const;
   return { supabase, userId } as const;
 }
 
@@ -91,7 +93,7 @@ async function requireEditor(projectId: string) {
   const s = await session();
   if ("error" in s) return s;
   const { data } = await s.supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", s.userId).maybeSingle();
-  if (!data || data.role === "reviewer") return { error: "Only owners and editors can do this." } as const;
+  if (!data || data.role === "reviewer") return { error: (await getT())("Only owners and editors can do this.") } as const;
   return s;
 }
 
@@ -150,9 +152,10 @@ const slotsSchema = z
   .max(70, "That's more than 10 posts a day. Keep it under 70 times a week.");
 
 export async function setChannelSlots(projectId: string, channelId: string, slots: z.input<typeof slotsSchema>): Promise<Result> {
-  if (!uuid.safeParse(projectId).success || !uuid.safeParse(channelId).success) return { error: "Unknown channel." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(channelId).success) return { error: t("Unknown channel.") };
   const parsed = slotsSchema.safeParse(slots);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "") };
   const s = await requireEditor(projectId);
   if ("error" in s) return { error: s.error };
   const { error } = await s.supabase.rpc("set_channel_slots", { p_project_id: projectId, p_channel_id: channelId, p_slots: parsed.data });
@@ -166,31 +169,32 @@ export async function setChannelSlots(projectId: string, channelId: string, slot
 
 /** The next posting time on this channel that no scheduled or planned post holds. excludeItemId: the post being queued. */
 export async function nextFreeSlot(projectId: string, channelId: string, excludeItemId?: string): Promise<Result & { slot?: QueueSlot }> {
-  if (!uuid.safeParse(projectId).success || !uuid.safeParse(channelId).success) return { error: "Pick a channel first." };
-  if (excludeItemId !== undefined && !uuid.safeParse(excludeItemId).success) return { error: "Unknown post." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(channelId).success) return { error: t("Pick a channel first.") };
+  if (excludeItemId !== undefined && !uuid.safeParse(excludeItemId).success) return { error: t("Unknown post.") };
   const s = await session();
   if ("error" in s) return { error: s.error };
   const slots = (await loadSlots(s.supabase, projectId, [channelId])).get(channelId) ?? [];
-  if (slots.length === 0) return { error: NO_TIMES };
+  if (slots.length === 0) return { error: t(NO_TIMES) };
   const from = Date.now() + LEAD_MS;
   const until = from + QUEUE_HORIZON_DAYS * 24 * HOUR;
   const busy = await loadBusy(s.supabase, projectId, channelId, from, until, new Set(excludeItemId ? [excludeItemId] : []));
   const [next] = freeSlots(slots, busy, from, until, 1);
-  if (next === undefined) return { error: `Every posting time in the next ${QUEUE_HORIZON_DAYS} days is taken. Add more times.` };
+  if (next === undefined) return { error: t("Every posting time in the next {days} days is taken. Add more times.", { days: QUEUE_HORIZON_DAYS }) };
   return { slot: slotOf(next) };
 }
 
 type QueueTarget = { mode: "schedule" } | { mode: "plan" } | { mode: "skip"; reason: string };
 
 /** Approved posts on a connected Telegram channel get scheduled; everything else is planned for the slot's day. */
-function queueMode(item: { status: string; body: string | null }, channel: { platform: string; external_id: string | null }): QueueTarget {
+function queueMode(item: { status: string; body: string | null }, channel: { platform: string; external_id: string | null }, t: T): QueueTarget {
   if (item.status !== "approved") return { mode: "plan" };
   if (channel.platform !== "telegram") return { mode: "plan" };
-  if (!channel.external_id) return { mode: "skip", reason: "Connect this Telegram channel first (Channels page)." };
+  if (!channel.external_id) return { mode: "skip", reason: t("Connect this Telegram channel first (Channels page).") };
   const body = item.body?.trim() ?? "";
-  if (!body) return { mode: "skip", reason: "The post is empty." };
+  if (!body) return { mode: "skip", reason: t("The post is empty.") };
   const gaps = findSlots(body);
-  if (gaps.length) return { mode: "skip", reason: `Fill these first: ${gaps.map((g) => g.text).join(" ")}` };
+  if (gaps.length) return { mode: "skip", reason: t("Fill these first: {slots}", { slots: gaps.map((g) => g.text).join(" ") }) };
   return { mode: "schedule" };
 }
 
@@ -199,7 +203,8 @@ function queueMode(item: { status: string; body: string | null }, channel: { pla
  * posts still being written are planned for that slot's day.
  */
 export async function queueItem(projectId: string, itemId: string): Promise<Result & { slot?: QueueSlot; mode?: "schedule" | "plan" }> {
-  if (!uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success) return { error: "Unknown post." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success) return { error: t("Unknown post.") };
   const s = await requireEditor(projectId);
   if ("error" in s) return { error: s.error };
   const { data: item, error } = await s.supabase
@@ -210,17 +215,17 @@ export async function queueItem(projectId: string, itemId: string): Promise<Resu
     .eq("is_suggestion", false)
     .maybeSingle();
   if (error) return { error: error.message };
-  if (!item) return { error: "Post not found." };
-  if (!item.channel_id || !item.channel) return { error: "Pick a channel for this post first." };
-  if (!(WORKING as readonly string[]).includes(item.status)) return { error: "This post is already scheduled or published." };
-  const target = queueMode(item, item.channel);
-  if (target.mode === "skip") return { error: target.reason };
+  if (!item) return { error: t("Post not found.") };
+  if (!item.channel_id || !item.channel) return { error: t("Pick a channel for this post first.") };
+  if (!(WORKING as readonly string[]).includes(item.status)) return { error: t("This post is already scheduled or published.") };
+  const target = queueMode(item, item.channel, t);
+  if (target.mode === "skip") return { error: t(target.reason) };
 
   const next = await nextFreeSlot(projectId, item.channel_id, itemId);
   if (!next.slot) return { error: next.error };
   if (target.mode === "schedule") {
     const result = await schedulePost(projectId, itemId, next.slot.at);
-    if (result.error) return { error: result.error };
+    if (result.error) return { error: t(result.error) };
   } else {
     const { data, error: planError } = await s.supabase
       .from("content_items")
@@ -230,7 +235,7 @@ export async function queueItem(projectId: string, itemId: string): Promise<Resu
       .in("status", [...WORKING])
       .select("id");
     if (planError) return { error: planError.message };
-    if (!data?.length) return { error: "This post changed in the meantime. Refresh the page." };
+    if (!data?.length) return { error: t("This post changed in the meantime. Refresh the page.") };
   }
   refresh(projectId, itemId);
   return { slot: next.slot, mode: target.mode };
@@ -239,7 +244,7 @@ export async function queueItem(projectId: string, itemId: string): Promise<Resu
 // ---------- schedule my week ----------
 
 /** Approved posts with no send time whose planned day is within the window (or no day), assigned to free slots in order. */
-async function planWeek(supabase: Client, projectId: string) {
+async function planWeek(supabase: Client, projectId: string, t: T) {
   const from = Date.now() + LEAD_MS;
   const today = brandToday();
   const lastDay = addDays(today, WEEK_DAYS - 1);
@@ -265,15 +270,15 @@ async function planWeek(supabase: Client, projectId: string) {
   const busyByChannel = new Map<string, Busy>();
   for (const item of items) {
     if (!item.channel_id || !item.channel) {
-      skipped.push({ itemId: item.id, title: item.title, reason: "No channel yet" });
+      skipped.push({ itemId: item.id, title: item.title, reason: t("No channel yet") });
       continue;
     }
     const slots = slotsByChannel.get(item.channel_id) ?? [];
     if (slots.length === 0) {
-      skipped.push({ itemId: item.id, title: item.title, reason: `No posting times for ${item.channel.name}` });
+      skipped.push({ itemId: item.id, title: item.title, reason: t("No posting times for {channel}", { channel: item.channel.name }) });
       continue;
     }
-    const target = queueMode(item, item.channel);
+    const target = queueMode(item, item.channel, t);
     if (target.mode === "skip") {
       skipped.push({ itemId: item.id, title: item.title, reason: target.reason });
       continue;
@@ -287,7 +292,7 @@ async function planWeek(supabase: Client, projectId: string) {
     const earliest = item.planned_for ? Math.max(from, instantOf(item.planned_for, "00:00")) : from;
     const [ms] = freeSlots(slots, busy, earliest, until, 1);
     if (ms === undefined) {
-      skipped.push({ itemId: item.id, title: item.title, reason: `No free time on ${item.channel.name} in the next ${WEEK_DAYS} days` });
+      skipped.push({ itemId: item.id, title: item.title, reason: t("No free time on {channel} in the next {days} days", { channel: item.channel.name, days: WEEK_DAYS }) });
       continue;
     }
     busy.times.push(ms);
@@ -298,25 +303,27 @@ async function planWeek(supabase: Client, projectId: string) {
 }
 
 export async function previewWeek(projectId: string): Promise<Result & { rows?: WeekPlanRow[]; skipped?: WeekSkipRow[] }> {
-  if (!uuid.safeParse(projectId).success) return { error: "Unknown brand." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success) return { error: t("Unknown brand.") };
   const s = await requireEditor(projectId);
   if ("error" in s) return { error: s.error };
-  return planWeek(s.supabase, projectId);
+  return planWeek(s.supabase, projectId, t);
 }
 
 /** Recomputes the same plan the preview showed (deterministic) and applies it. */
 export async function scheduleWeek(projectId: string): Promise<Result & { done?: number; failed?: WeekSkipRow[] }> {
-  if (!uuid.safeParse(projectId).success) return { error: "Unknown brand." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success) return { error: t("Unknown brand.") };
   const s = await requireEditor(projectId);
   if ("error" in s) return { error: s.error };
-  const { rows } = await planWeek(s.supabase, projectId);
-  if (rows.length === 0) return { error: "Nothing to schedule this week." };
+  const { rows } = await planWeek(s.supabase, projectId, t);
+  if (rows.length === 0) return { error: t("Nothing to schedule this week.") };
   let done = 0;
   const failed: WeekSkipRow[] = [];
   for (const row of rows) {
     if (row.mode === "schedule") {
       const result = await schedulePost(projectId, row.itemId, row.slot.at);
-      if (result.error) failed.push({ itemId: row.itemId, title: row.title, reason: result.error });
+      if (result.error) failed.push({ itemId: row.itemId, title: row.title, reason: t(result.error) });
       else done += 1;
     } else {
       const { data, error } = await s.supabase
@@ -326,7 +333,7 @@ export async function scheduleWeek(projectId: string): Promise<Result & { done?:
         .eq("id", row.itemId)
         .eq("status", "approved")
         .select("id");
-      if (error || !data?.length) failed.push({ itemId: row.itemId, title: row.title, reason: error?.message ?? "It changed in the meantime." });
+      if (error || !data?.length) failed.push({ itemId: row.itemId, title: row.title, reason: error?.message ?? t("It changed in the meantime.") });
       else done += 1;
     }
   }
@@ -338,7 +345,8 @@ export async function scheduleWeek(projectId: string): Promise<Result & { done?:
 
 /** "Back to approved": keeps the post in Approved and clears the failure (users may clear, never write, publish_error). */
 export async function dismissPublishError(projectId: string, itemId: string): Promise<Result> {
-  if (!uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success) return { error: "Unknown post." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success) return { error: t("Unknown post.") };
   const s = await requireEditor(projectId);
   if ("error" in s) return { error: s.error };
   const { data, error } = await s.supabase
@@ -349,7 +357,7 @@ export async function dismissPublishError(projectId: string, itemId: string): Pr
     .eq("status", "approved")
     .select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "This post changed in the meantime. Refresh the page." };
+  if (!data?.length) return { error: t("This post changed in the meantime. Refresh the page.") };
   refresh(projectId, itemId);
   return {};
 }
@@ -366,11 +374,12 @@ const importSchema = z.array(importRowSchema).min(1, "Nothing to import.").max(2
 
 /** Imports pasted rows as waiting ideas (is_suggestion), so Plan's Add / Skip flow applies. */
 export async function importPlan(projectId: string, rows: z.input<typeof importSchema>): Promise<Result & { count?: number }> {
-  if (!uuid.safeParse(projectId).success) return { error: "Unknown brand." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success) return { error: t("Unknown brand.") };
   const parsed = importSchema.safeParse(rows);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "") };
   const today = brandToday();
-  if (parsed.data.some((r) => r.planned_for < today)) return { error: "Some dates have passed. Remove those rows first." };
+  if (parsed.data.some((r) => r.planned_for < today)) return { error: t("Some dates have passed. Remove those rows first.") };
   const s = await requireEditor(projectId);
   if ("error" in s) return { error: s.error };
 
@@ -380,7 +389,7 @@ export async function importPlan(projectId: string, rows: z.input<typeof importS
     const { data, error } = await s.supabase.from("rubrics").select("id, channel_id").eq("project_id", projectId).in("id", rubricIds);
     if (error) return { error: error.message };
     for (const r of data) channelOf.set(r.id, r.channel_id);
-    if (data.length !== rubricIds.length) return { error: "A rubric was removed. Paste again." };
+    if (data.length !== rubricIds.length) return { error: t("A rubric was removed. Paste again.") };
   }
   const { error } = await s.supabase.from("content_items").insert(
     parsed.data.map((r) => ({

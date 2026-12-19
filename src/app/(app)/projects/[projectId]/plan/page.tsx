@@ -3,11 +3,14 @@ import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BRAND_UTC_OFFSET_HOURS, brandToday } from "@/lib/dates";
+import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
 import { PlanOpportunities } from "./autopilot";
 import { dayOf, isLate, monthBounds, monthTarget, shiftMonth } from "./plan-rules";
 import { MonthNav } from "./month-nav";
 import { PlanView } from "./plan-view";
+import { monthTitle } from "@/lib/i18n/config";
+import { getLocale } from "@/lib/i18n/server";
 
 /** UTC instant of 00:00 brand time on the given day. */
 function brandMidnightUtc(iso: string) {
@@ -16,7 +19,7 @@ function brandMidnightUtc(iso: string) {
 
 async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/plan">) {
   const [{ projectId }, search] = await Promise.all([params, searchParams]);
-  const supabase = await createClient();
+  const [supabase, t] = await Promise.all([createClient(), getT()]);
   const requested = typeof search.month === "string" && /^\d{4}-\d{2}$/.test(search.month) ? search.month : null;
   const today = brandToday();
   const currentMonth = today.slice(0, 7);
@@ -63,18 +66,21 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
   const planned = monthItems.filter((i) => dayOf(i) !== null).length;
   const target = monthTarget(rubrics.data!);
   const late = monthItems.filter((i) => isLate(i, today)).length;
-  const summary = [target > 0 ? `${planned} of ${target} planned` : `${planned} planned`, late > 0 ? `${late} late` : null]
+  const summary = [
+    target > 0 ? t("{planned} of {target} planned", { planned, target }) : t("{planned} planned", { planned }),
+    late > 0 ? t("{late} late", { late }) : null,
+  ]
     .filter(Boolean)
     .join(" · ");
 
-  const label = new Date(`${start}T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
+  const label = monthTitle(start, await getLocale());
   const base = `/projects/${projectId}/plan`;
 
   return (
     <>
       <PageHeader
         title={label}
-        description={`Every post for the month on one calendar. ${summary}.`}
+        description={t("Every post for the month on one calendar. {summary}.", { summary })}
         actions={<MonthNav base={base} month={month} currentMonth={currentMonth} />}
       />
       <PlanView

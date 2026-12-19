@@ -3,6 +3,7 @@
 import { ArrowUpRightIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useT } from "@/components/i18n/i18n-provider";
 import { cn } from "@/lib/utils";
 
 type NavLink = { href: string; label: string; external?: boolean };
@@ -57,13 +58,20 @@ export function settingsGroups(brandId: string | null): NavGroup[] {
   ];
 }
 
+/** The small "Settings" label above the Settings hub (a client component so it follows the UI language). */
+export function SettingsEyebrow() {
+  const t = useT();
+  return <p className="-mb-3 text-xs font-medium tracking-wide text-muted-foreground uppercase">{t("Settings")}</p>;
+}
+
 export function SettingsNav({ brandId }: { brandId: string | null }) {
   const pathname = usePathname();
+  const t = useT();
   const groups = settingsGroups(brandId);
   const isActive = (href: string) => href.split("?")[0] === pathname;
 
   return (
-    <nav aria-label="Settings" className="min-w-0 lg:sticky lg:top-6">
+    <nav aria-label={t("Settings")} className="min-w-0 lg:sticky lg:top-6">
       {/* Phones and tablets: one row that scrolls sideways. */}
       <ul className="-mx-5 flex gap-1.5 overflow-x-auto px-5 pb-1 md:-mx-7 md:px-7 lg:hidden">
         {groups.flatMap((g) =>
@@ -77,7 +85,7 @@ export function SettingsNav({ brandId }: { brandId: string | null }) {
                   isActive(l.href) ? "border-foreground bg-foreground text-white" : "bg-card text-muted-foreground hover:text-foreground",
                 )}
               >
-                {l.label}
+                {t(l.label)}
                 {l.external ? <ArrowUpRightIcon aria-hidden className="size-3.5" /> : null}
               </Link>
             </li>
@@ -88,7 +96,7 @@ export function SettingsNav({ brandId }: { brandId: string | null }) {
       <div className="hidden flex-col gap-4 lg:flex">
         {groups.map((g) => (
           <div key={g.label} className="flex flex-col gap-0.5">
-            <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">{g.label}</p>
+            <p className="px-3 pb-1 text-xs font-medium text-muted-foreground">{t(g.label)}</p>
             <ul className="flex flex-col gap-0.5">
               {g.links.map((l) => (
                 <li key={l.href}>
@@ -102,8 +110,8 @@ export function SettingsNav({ brandId }: { brandId: string | null }) {
                         : "text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground",
                     )}
                   >
-                    {l.label}
-                    {l.external ? <ArrowUpRightIcon aria-label="Opens the Channels page" className="size-3.5" /> : null}
+                    {t(l.label)}
+                    {l.external ? <ArrowUpRightIcon aria-label={t("Opens the Channels page")} className="size-3.5" /> : null}
                   </Link>
                 </li>
               ))}

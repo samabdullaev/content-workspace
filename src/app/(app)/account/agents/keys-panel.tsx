@@ -21,6 +21,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { useT } from "@/components/i18n/i18n-provider";
 import { createApiKey, revokeApiKey } from "./actions";
 import { formatWhen, type BrandOption, type KeyRow } from "./agents-view";
 
@@ -36,6 +37,7 @@ const choiceClass =
 
 function CreateKeyForm({ brands, onCreated }: { brands: BrandOption[]; onCreated: (key: string) => void }) {
   const router = useRouter();
+  const t = useT();
   const [name, setName] = useState("");
   const [scope, setScope] = useState<Scope>("write");
   const [limit, setLimit] = useState<"all" | "some">("all");
@@ -46,7 +48,7 @@ function CreateKeyForm({ brands, onCreated }: { brands: BrandOption[]; onCreated
     e.preventDefault();
     startTransition(async () => {
       const res = await createApiKey({ name, scope, projectIds: limit === "all" ? null : picked });
-      if (res.error || !res.key) return void toast.error(res.error ?? "Couldn't create the key.");
+      if (res.error || !res.key) return void toast.error(res.error ?? t("Couldn't create the key."));
       setName("");
       setPicked([]);
       onCreated(res.key);
@@ -57,38 +59,38 @@ function CreateKeyForm({ brands, onCreated }: { brands: BrandOption[]; onCreated
   return (
     <form onSubmit={submit} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <Label htmlFor="key-name">Name</Label>
-        <Input id="key-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Claude Code on my laptop" maxLength={60} />
+        <Label htmlFor="key-name">{t("Name")}</Label>
+        <Input id="key-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={t("Claude Code on my laptop")} maxLength={60} />
       </div>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium">Access</legend>
+        <legend className="mb-2 text-sm font-medium">{t("Access")}</legend>
         <RadioGroup value={scope} onValueChange={(v) => setScope(v as Scope)} className="grid gap-2 sm:grid-cols-2">
           {SCOPES.map((s) => (
             <Label key={s.value} className={choiceClass}>
               <RadioGroupItem value={s.value} className="mt-0.5" />
               <span className="flex flex-col gap-0.5">
-                <span className="text-sm font-semibold">{s.label}</span>
-                <span className="text-xs leading-snug text-muted-foreground">{s.hint}</span>
+                <span className="text-sm font-semibold">{t(s.label)}</span>
+                <span className="text-xs leading-snug text-muted-foreground">{t(s.hint)}</span>
               </span>
             </Label>
           ))}
         </RadioGroup>
       </fieldset>
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium">Brands</legend>
+        <legend className="mb-2 text-sm font-medium">{t("Brands")}</legend>
         <RadioGroup value={limit} onValueChange={(v) => setLimit(v as "all" | "some")} className="grid gap-2 sm:grid-cols-2">
           <Label className={choiceClass}>
             <RadioGroupItem value="all" className="mt-0.5" />
             <span className="flex flex-col gap-0.5">
-              <span className="text-sm font-semibold">All my brands</span>
-              <span className="text-xs text-muted-foreground">Including brands you join later.</span>
+              <span className="text-sm font-semibold">{t("All my brands")}</span>
+              <span className="text-xs text-muted-foreground">{t("Including brands you join later.")}</span>
             </span>
           </Label>
           <Label className={choiceClass}>
             <RadioGroupItem value="some" className="mt-0.5" />
             <span className="flex flex-col gap-0.5">
-              <span className="text-sm font-semibold">Only some brands</span>
-              <span className="text-xs text-muted-foreground">Pick them below.</span>
+              <span className="text-sm font-semibold">{t("Only some brands")}</span>
+              <span className="text-xs text-muted-foreground">{t("Pick them below.")}</span>
             </span>
           </Label>
         </RadioGroup>
@@ -103,7 +105,7 @@ function CreateKeyForm({ brands, onCreated }: { brands: BrandOption[]; onCreated
                   }
                 />
                 {b.name}
-                <span className="text-xs text-muted-foreground">({b.role})</span>
+                <span className="text-xs text-muted-foreground">({t(b.role)})</span>
               </Label>
             ))}
           </div>
@@ -111,7 +113,7 @@ function CreateKeyForm({ brands, onCreated }: { brands: BrandOption[]; onCreated
       </fieldset>
       <div>
         <Button type="submit" disabled={pending || !name.trim() || (limit === "some" && picked.length === 0)}>
-          {pending ? "Creating…" : "Create key"}
+          {pending ? t("Creating…") : t("Create key")}
         </Button>
       </div>
     </form>
@@ -120,35 +122,40 @@ function CreateKeyForm({ brands, onCreated }: { brands: BrandOption[]; onCreated
 
 function KeyItem({ k, brandNames }: { k: KeyRow; brandNames: Map<string, string> }) {
   const router = useRouter();
+  const t = useT();
   const [confirming, setConfirming] = useState(false);
   const [pending, startTransition] = useTransition();
-  const brands = k.project_ids ? k.project_ids.map((id) => brandNames.get(id) ?? "a brand you left").join(", ") : "All my brands";
+  const brands = k.project_ids ? k.project_ids.map((id) => brandNames.get(id) ?? t("a brand you left")).join(", ") : t("All my brands");
 
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-3">
       <div className="flex min-w-0 flex-col gap-1">
         <span className="flex flex-wrap items-center gap-2 text-sm font-semibold">
           {k.name}
-          <Badge variant="outline">{k.scope === "write" ? "Read and write" : "Read only"}</Badge>
-          {k.revoked_at ? <Badge variant="destructive">Revoked</Badge> : null}
+          <Badge variant="outline">{k.scope === "write" ? t("Read and write") : t("Read only")}</Badge>
+          {k.revoked_at ? <Badge variant="destructive">{t("Revoked")}</Badge> : null}
         </span>
         <span className="text-xs text-muted-foreground">
-          <code className="font-mono">{k.prefix}…</code> · {brands} · created {formatWhen(k.created_at)} · last used {formatWhen(k.last_used_at)}
+          <code className="font-mono">{k.prefix}…</code> · {brands} ·{" "}
+          {t("created {created} · last used {used}", {
+            created: formatWhen(k.created_at),
+            used: k.last_used_at ? formatWhen(k.last_used_at) : t("never"),
+          })}
         </span>
       </div>
       {k.revoked_at ? null : (
         <>
           <Button variant="outline" size="sm" onClick={() => setConfirming(true)}>
-            Revoke
+            {t("Revoke")}
           </Button>
           <AlertDialog open={confirming} onOpenChange={setConfirming}>
             <AlertDialogContent>
               <AlertDialogHeader>
-                <AlertDialogTitle>Revoke “{k.name}”?</AlertDialogTitle>
-                <AlertDialogDescription>Assistants using this key lose access right away. This can’t be undone.</AlertDialogDescription>
+                <AlertDialogTitle>{t("Revoke “{name}”?", { name: k.name })}</AlertDialogTitle>
+                <AlertDialogDescription>{t("Assistants using this key lose access right away. This can’t be undone.")}</AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogCancel>{t("Cancel")}</AlertDialogCancel>
                 <AlertDialogAction
                   variant="destructive"
                   disabled={pending}
@@ -157,12 +164,12 @@ function KeyItem({ k, brandNames }: { k: KeyRow; brandNames: Map<string, string>
                       const res = await revokeApiKey(k.id);
                       if (res.error) return void toast.error(res.error);
                       setConfirming(false);
-                      toast("Key revoked");
+                      toast(t("Key revoked"));
                       router.refresh();
                     })
                   }
                 >
-                  Revoke
+                  {t("Revoke")}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
@@ -184,6 +191,7 @@ export function KeysPanel({
   onCreated: (key: string) => void;
   onShowSetup: () => void;
 }) {
+  const t = useT();
   const [shown, setShown] = useState<string | null>(null);
   const brandNames = new Map(brands.map((b) => [b.id, b.name]));
 
@@ -192,18 +200,18 @@ export function KeysPanel({
       {shown ? (
         <Card className="border-foreground">
           <CardHeader>
-            <CardTitle>Copy your key now</CardTitle>
-            <CardDescription>This is the only time it’s shown. Treat it like a password: anyone with it can act as you on these brands.</CardDescription>
+            <CardTitle>{t("Copy your key now")}</CardTitle>
+            <CardDescription>{t("This is the only time it’s shown. Treat it like a password: anyone with it can act as you on these brands.")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             <div className="flex items-center gap-2">
               <code className="min-w-0 flex-1 overflow-x-auto rounded-lg border bg-muted/50 p-2 font-mono text-xs whitespace-nowrap">{shown}</code>
-              <CopyButton text={shown} label="API key" />
+              <CopyButton text={shown} label={t("API key")} />
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button onClick={onShowSetup}>Set up my assistant</Button>
+              <Button onClick={onShowSetup}>{t("Set up my assistant")}</Button>
               <Button variant="outline" onClick={() => setShown(null)}>
-                I saved it
+                {t("I saved it")}
               </Button>
             </div>
           </CardContent>
@@ -211,8 +219,8 @@ export function KeysPanel({
       ) : null}
       <Card>
         <CardHeader>
-          <CardTitle>New API key</CardTitle>
-          <CardDescription>A key acts as you. It can never do more than you can on a brand: reviewers’ keys stay read-only there.</CardDescription>
+          <CardTitle>{t("New API key")}</CardTitle>
+          <CardDescription>{t("A key acts as you. It can never do more than you can on a brand: reviewers’ keys stay read-only there.")}</CardDescription>
         </CardHeader>
         <CardContent>
           <CreateKeyForm
@@ -226,12 +234,12 @@ export function KeysPanel({
       </Card>
       <Card>
         <CardHeader>
-          <CardTitle>Your keys</CardTitle>
-          <CardDescription>Up to 10 active keys. Each one is limited to 60 requests a minute.</CardDescription>
+          <CardTitle>{t("Your keys")}</CardTitle>
+          <CardDescription>{t("Up to 10 active keys. Each one is limited to 60 requests a minute.")}</CardDescription>
         </CardHeader>
         <CardContent>
           {keys.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No keys yet.</p>
+            <p className="text-sm text-muted-foreground">{t("No keys yet.")}</p>
           ) : (
             <ul className="flex flex-col gap-2">
               {keys.map((k) => (

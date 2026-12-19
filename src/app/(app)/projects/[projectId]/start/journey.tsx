@@ -2,6 +2,7 @@
 
 import { CheckIcon } from "lucide-react";
 import Link from "next/link";
+import { useT } from "@/components/i18n/i18n-provider";
 import { SETUP_CHECK_KEYS } from "@/lib/setup-checks";
 import { cn } from "@/lib/utils";
 import { StepAccounts } from "./step-accounts";
@@ -23,15 +24,17 @@ export function Journey({ state, step, done }: { state: SetupState; step: StepId
   const finished = tracked.filter((s) => done[s.id]).length;
   const minutesLeft = tracked.filter((s) => !done[s.id]).reduce((sum, s) => sum + s.minutes, 0);
   const index = STEPS.findIndex((s) => s.id === step);
+  const t = useT();
 
   return (
     <div className="flex flex-col gap-5">
       <header className="flex flex-col gap-1">
-        <p className="text-xs font-medium tracking-wide text-brand-ink uppercase">Guided setup</p>
-        <h1 className="font-heading text-2xl font-semibold tracking-tight break-words">Set up {state.projectName}</h1>
+        <p className="text-xs font-medium tracking-wide text-brand-ink uppercase">{t("Guided setup")}</p>
+        <h1 className="font-heading text-2xl font-semibold tracking-tight break-words">{t("Set up {name}", { name: state.projectName })}</h1>
         <p className="text-muted-foreground">
-          From a new brand to your first approved post.{" "}
-          {minutesLeft > 0 ? `About ${minutesLeft} min left. ` : null}Leave anytime: you&apos;ll pick up where you stopped.
+          {t("From a new brand to your first approved post.")}{" "}
+          {minutesLeft > 0 ? `${t("About {minutes} min left.", { minutes: minutesLeft })} ` : null}
+          {t("Leave anytime: you'll pick up where you stopped.")}
         </p>
       </header>
 
@@ -53,13 +56,14 @@ export function Journey({ state, step, done }: { state: SetupState; step: StepId
 }
 
 function StepRail({ projectId, current, done, finished, total }: { projectId: string; current: StepId; done: Done; finished: number; total: number }) {
+  const t = useT();
   return (
-    <nav aria-label="Setup steps" className="hidden rounded-2xl border bg-card p-4 lg:sticky lg:top-4 lg:block">
+    <nav aria-label={t("Setup steps")} className="hidden rounded-2xl border bg-card p-4 lg:sticky lg:top-4 lg:block">
       <div className="mb-4 flex flex-col gap-2">
         <div className="flex items-center justify-between text-xs">
-          <span className="font-medium">Progress</span>
+          <span className="font-medium">{t("Progress")}</span>
           <span className="text-muted-foreground tabular-nums">
-            {finished} of {total}
+            {t("{finished} of {total}", { finished, total })}
           </span>
         </div>
         <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
@@ -93,11 +97,11 @@ function StepRail({ projectId, current, done, finished, total }: { projectId: st
                 </span>
                 <span className="flex min-w-0 flex-col">
                   <span className={cn("text-sm font-medium", !isDone && !isCurrent && "text-muted-foreground")}>
-                    {s.title}
-                    {isDone ? <span className="sr-only"> (done)</span> : null}
+                    {t(s.title)}
+                    {isDone ? <span className="sr-only"> ({t("done")})</span> : null}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {s.optional ? "Optional · " : ""}{s.minutes > 0 ? `~${s.minutes} min` : "Runs by itself"}
+                    {s.optional ? `${t("Optional")} · ` : ""}{s.minutes > 0 ? t("~{minutes} min", { minutes: s.minutes }) : t("Runs by itself")}
                   </span>
                 </span>
               </Link>
@@ -111,7 +115,7 @@ function StepRail({ projectId, current, done, finished, total }: { projectId: st
           aria-current={current === "done" ? "step" : undefined}
           className={cn("block rounded-xl px-2.5 py-2 text-sm text-muted-foreground hover:bg-foreground/[0.04]", current === "done" && "bg-panel font-medium text-foreground")}
         >
-          Finish
+          {t("Finish")}
         </Link>
       </div>
     </nav>
@@ -120,14 +124,15 @@ function StepRail({ projectId, current, done, finished, total }: { projectId: st
 
 function MobileProgress({ current, index, finished, total }: { current: StepId; index: number; finished: number; total: number }) {
   const meta = STEPS[index];
+  const t = useT();
   return (
     <div className="flex flex-col gap-2 rounded-2xl border bg-card p-3 lg:hidden">
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="min-w-0 truncate font-medium">
-          {current === "done" ? "All set" : `Step ${index + 1} of ${STEPS.length} · ${meta?.title ?? ""}`}
+          {current === "done" ? t("All set") : t("Step {step} of {total} · {title}", { step: index + 1, total: STEPS.length, title: meta ? t(meta.title) : "" })}
         </span>
         <span className="shrink-0 text-muted-foreground tabular-nums">
-          {finished}/{total} done
+          {t("{finished}/{total} done", { finished, total })}
         </span>
       </div>
       <div className="flex gap-1" aria-hidden="true">

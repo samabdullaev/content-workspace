@@ -4,6 +4,7 @@ import { revalidateBrandSettings } from "@/app/(app)/projects/[projectId]/settin
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
+import { getT } from "@/lib/i18n/server";
 
 type Enums = Database["public"]["Enums"];
 type Result<T = object> = ({ error: string } & Partial<T>) | ({ error?: undefined } & T);
@@ -27,33 +28,35 @@ export async function createReviewLink(
   scope: ReviewScope,
   days: number,
 ): Promise<Result<{ token: string }>> {
-  if (!uuid.safeParse(projectId).success) return { error: "Brand not found." };
-  if (!REVIEW_LINK_DAYS.includes(days as (typeof REVIEW_LINK_DAYS)[number])) return { error: "Pick how long the link works." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success) return { error: t("Brand not found.") };
+  if (!REVIEW_LINK_DAYS.includes(days as (typeof REVIEW_LINK_DAYS)[number])) return { error: t("Pick how long the link works.") };
   let args: { p_item_id: string | null; p_period_start: string | null; p_period_end: string | null };
   if ("itemId" in scope) {
-    if (!uuid.safeParse(scope.itemId).success) return { error: "Post not found." };
+    if (!uuid.safeParse(scope.itemId).success) return { error: t("Post not found.") };
     args = { p_item_id: scope.itemId, p_period_start: null, p_period_end: null };
   } else {
-    if (!isoDate.safeParse(scope.start).success || !isoDate.safeParse(scope.end).success) return { error: "Pick both dates." };
+    if (!isoDate.safeParse(scope.start).success || !isoDate.safeParse(scope.end).success) return { error: t("Pick both dates.") };
     const span = (Date.parse(scope.end) - Date.parse(scope.start)) / 86_400_000;
-    if (span < 0) return { error: "The end date is before the start date." };
-    if (span > 30) return { error: "A review link covers at most 31 days." };
+    if (span < 0) return { error: t("The end date is before the start date.") };
+    if (span > 30) return { error: t("A review link covers at most 31 days.") };
     args = { p_item_id: null, p_period_start: scope.start, p_period_end: scope.end };
   }
   const { supabase, userId } = await session();
-  if (!userId) return { error: "Your session expired. Sign in again." };
+  if (!userId) return { error: t("Your session expired. Sign in again.") };
   // Generated RPC types mark every argument non-null; the SQL takes null for the unused scope.
   const rpcArgs = { p_project_id: projectId, p_days: days, ...args } as Database["public"]["Functions"]["create_review_link"]["Args"];
   const { data, error } = await supabase.rpc("create_review_link", rpcArgs);
   if (error || !data) {
-    return { error: error?.code === "42501" ? "Only owners and editors can share posts for review." : "Couldn't create the link. Try again." };
+    return { error: error?.code === "42501" ? t("Only owners and editors can share posts for review.") : t("Couldn't create the link. Try again.") };
   }
   revalidateBrandSettings(projectId);
   return { token: data };
 }
 
 export async function revokeReviewLink(projectId: string, linkId: string): Promise<Result> {
-  if (!uuid.safeParse(projectId).success || !uuid.safeParse(linkId).success) return { error: "Link not found." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(linkId).success) return { error: t("Link not found.") };
   const { supabase } = await session();
   const { data, error } = await supabase
     .from("review_links")
@@ -62,8 +65,8 @@ export async function revokeReviewLink(projectId: string, linkId: string): Promi
     .eq("project_id", projectId)
     .is("revoked_at", null)
     .select("id");
-  if (error) return { error: "Couldn't revoke the link. Try again." };
-  if (!data.length) return { error: "This link is already revoked, or you can't manage it." };
+  if (error) return { error: t("Couldn't revoke the link. Try again.") };
+  if (!data.length) return { error: t("This link is already revoked, or you can't manage it.") };
   revalidateBrandSettings(projectId);
   return {};
 }
@@ -97,9 +100,10 @@ export async function listComments(
   projectId: string,
   itemId: string,
 ): Promise<Result<{ comments: CommentView[]; team: Mentionable[] }>> {
-  if (!uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success) return { error: "Post not found." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success) return { error: t("Post not found.") };
   const { supabase, userId } = await session();
-  if (!userId) return { error: "Your session expired. Sign in again." };
+  if (!userId) return { error: t("Your session expired. Sign in again.") };
   const [rows, names] = await Promise.all([
     supabase
       .from("item_comments")
@@ -109,9 +113,9 @@ export async function listComments(
       .order("created_at", { ascending: true }),
     teamNames(supabase, projectId),
   ]);
-  if (rows.error) return { error: "Couldn't load comments." };
+  if (rows.error) return { error: t("Couldn't load comments.") };
   // Former members' names aren't readable any more (profiles_select), so they show as "Former member".
-  const nameOf = (id: string) => names.get(id) ?? "Former member";
+  const nameOf = (id: string) => names.get(id) ?? t("Former member");
   return {
     comments: rows.data.map((c) => ({
       id: c.id,
@@ -141,11 +145,12 @@ export async function addComment(
   itemId: string,
   input: { body: string; mentions?: string[]; kind?: Enums["comment_kind"] },
 ): Promise<Result> {
-  if (!uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success) return { error: "Post not found." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success) return { error: t("Post not found.") };
   const parsed = commentInput.safeParse({ body: input.body, mentions: input.mentions ?? [], kind: input.kind ?? "comment" });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Check the comment." };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "Check the comment.") };
   const { supabase, userId } = await session();
-  if (!userId) return { error: "Your session expired. Sign in again." };
+  if (!userId) return { error: t("Your session expired. Sign in again.") };
   const names = await teamNames(supabase, projectId);
   // Only mentions that are still in the text count.
   const mentions = [...new Set(parsed.data.mentions)].filter((id) => names.has(id) && parsed.data.body.includes(`@${names.get(id)}`));
@@ -157,15 +162,16 @@ export async function addComment(
     kind: parsed.data.kind,
     mentions,
   });
-  if (error) return { error: error.code === "42501" ? "You can't comment on this post." : "Couldn't post the comment. Try again." };
+  if (error) return { error: error.code === "42501" ? t("You can't comment on this post.") : t("Couldn't post the comment. Try again.") };
   return {};
 }
 
 export async function deleteComment(projectId: string, commentId: string): Promise<Result> {
-  if (!uuid.safeParse(projectId).success || !uuid.safeParse(commentId).success) return { error: "Comment not found." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(commentId).success) return { error: t("Comment not found.") };
   const { supabase } = await session();
   const { data, error } = await supabase.from("item_comments").delete().eq("id", commentId).eq("project_id", projectId).select("id");
-  if (error || !data.length) return { error: "You can only delete your own comments." };
+  if (error || !data.length) return { error: t("You can only delete your own comments.") };
   return {};
 }
 
@@ -182,9 +188,10 @@ export type ActivityView = {
 };
 
 export async function listActivity(projectId: string, itemId: string): Promise<Result<{ events: ActivityView[] }>> {
-  if (!uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success) return { error: "Post not found." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success) return { error: t("Post not found.") };
   const { supabase, userId } = await session();
-  if (!userId) return { error: "Your session expired. Sign in again." };
+  if (!userId) return { error: t("Your session expired. Sign in again.") };
   const [rows, names] = await Promise.all([
     supabase
       .from("item_events")
@@ -195,14 +202,14 @@ export async function listActivity(projectId: string, itemId: string): Promise<R
       .limit(100),
     teamNames(supabase, projectId),
   ]);
-  if (rows.error) return { error: "Couldn't load activity." };
+  if (rows.error) return { error: t("Couldn't load activity.") };
   return {
     events: rows.data.map((e) => ({
       id: e.id,
       kind: e.kind,
       at: e.created_at,
       // No actor and no guest: server work such as the publisher or the Telegram bot.
-      who: e.guest_name ?? (e.actor_id ? (e.actor_id === userId ? "You" : names.get(e.actor_id) ?? "Former member") : "Postbrain"),
+      who: e.guest_name ?? (e.actor_id ? (e.actor_id === userId ? t("You") : names.get(e.actor_id) ?? t("Former member")) : "Postbrain"),
       viaLink: Boolean(e.review_link_id) || Boolean(e.guest_name),
       from: e.from_status,
       to: e.to_status,

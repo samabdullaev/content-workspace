@@ -5,8 +5,11 @@ import { Suspense } from "react";
 import { z } from "zod";
 import { TelegramBubble } from "@/app/(app)/projects/[projectId]/items/[itemId]/telegram-bubble";
 import { Logo } from "@/components/brand/logo";
+import { I18nProvider } from "@/components/i18n/i18n-provider";
 import { Skeleton } from "@/components/ui/skeleton";
 import { PLATFORMS } from "@/lib/constants";
+import { getLocale } from "@/lib/i18n/server";
+import { makeT, type T } from "@/lib/i18n/translate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { ReviewItems, type ReviewItem } from "./review-items";
 
@@ -46,11 +49,11 @@ const day = (iso: string) =>
 const timeInTashkent = (iso: string) =>
   new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Tashkent" });
 
-function Gone() {
+function Gone({ t }: { t: T }) {
   return (
     <div className="flex flex-col gap-2 rounded-2xl border bg-card p-6">
-      <h1 className="font-heading text-xl font-semibold">This review link doesn&apos;t work</h1>
-      <p className="text-muted-foreground">It may have expired or been turned off. Ask the team for a new link.</p>
+      <h1 className="font-heading text-xl font-semibold">{t("This review link doesn't work")}</h1>
+      <p className="text-muted-foreground">{t("It may have expired or been turned off. Ask the team for a new link.")}</p>
     </div>
   );
 }
@@ -58,22 +61,24 @@ function Gone() {
 async function Review({ params }: Pick<PageProps<"/review/[token]">, "params">) {
   await connection();
   const { token } = await params;
-  if (!TOKEN.test(token)) return <Gone />;
+  const locale = await getLocale();
+  const t = makeT(locale);
+  if (!TOKEN.test(token)) return <Gone t={t} />;
   const { data, error } = await createAdminClient().rpc("review_page", { p_token: token });
   if (error) throw new Error("Couldn't load this review.");
-  if (data === null) return <Gone />;
+  if (data === null) return <Gone t={t} />;
   const page = pageSchema.parse(data);
 
   const items: ReviewItem[] = page.items.map((i) => {
     const time = i.scheduled_at ? timeInTashkent(i.scheduled_at) : undefined;
-    const text = i.body?.trim() ? i.body : "No text yet.";
+    const text = i.body?.trim() ? i.body : t("No text yet.");
     const platform = i.platform ?? "telegram";
     return {
       id: i.id,
       title: i.title,
       status: i.status,
       dateLabel: [
-        i.planned_for ? day(i.planned_for) : "No date yet",
+        i.planned_for ? day(i.planned_for) : t("No date yet"),
         time,
         i.channel_name ? `${PLATFORMS[platform].label} · ${i.channel_name}` : null,
       ]
@@ -91,25 +96,34 @@ async function Review({ params }: Pick<PageProps<"/review/[token]">, "params">) 
   });
 
   const scope = page.item_scope
-    ? "One post shared with you for review."
-    : `Posts planned ${day(page.period_start!)} – ${day(page.period_end!)}.`;
+    ? t("One post shared with you for review.")
+    : t("Posts planned {start} – {end}.", { start: day(page.period_start!), end: day(page.period_end!) });
   const waiting = items.filter((i) => i.status === "in_review").length;
 
   return (
-    <>
+    <I18nProvider locale={locale}>
       <div className="flex flex-col gap-1">
-        <p className="text-sm text-muted-foreground">Review for</p>
+        <p className="text-sm text-muted-foreground">{t("Review for")}</p>
         <h1 className="font-heading text-3xl font-semibold tracking-tight">{page.brand}</h1>
         <p className="text-muted-foreground">
-          {scope} {waiting ? `${waiting} waiting for your OK.` : "Nothing is waiting for you right now."}
+          {scope} {waiting ? t("{count} waiting for your OK.", { count: waiting }) : t("Nothing is waiting for you right now.")}
         </p>
       </div>
       {items.length ? (
         <ReviewItems token={token} items={items} />
       ) : (
-        <p className="rounded-2xl border bg-card p-6 text-muted-foreground">No posts to review here yet. Check back later.</p>
+        <p className="rounded-2xl border bg-card p-6 text-muted-foreground">{t("No posts to review here yet. Check back later.")}</p>
       )}
-    </>
+    </I18nProvider>
+  );
+}
+
+async function MadeWith() {
+  const t = makeT(await getLocale());
+  return (
+    <Link href="/" className="flex items-center gap-2">
+      {t("Made with")} <Logo className="h-4" />
+    </Link>
   );
 }
 
@@ -122,9 +136,9 @@ export default function ReviewPage({ params }: PageProps<"/review/[token]">) {
         </Suspense>
       </div>
       <footer className="flex justify-center py-6 text-xs text-muted-foreground">
-        <Link href="/" className="flex items-center gap-2">
-          Made with <Logo className="h-4" />
-        </Link>
+        <Suspense fallback={<Logo className="h-4" />}>
+          <MadeWith />
+        </Suspense>
       </footer>
     </main>
   );

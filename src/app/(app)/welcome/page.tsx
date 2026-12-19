@@ -1,7 +1,10 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { Logo } from "@/components/brand/logo";
+import { I18nProvider } from "@/components/i18n/i18n-provider";
 import { Skeleton } from "@/components/ui/skeleton";
+import { getLocale } from "@/lib/i18n/server";
+import { makeT } from "@/lib/i18n/translate";
 import { safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 import { WelcomeForm } from "./welcome-form";
@@ -26,13 +29,15 @@ async function Welcome({ searchParams }: Pick<PageProps<"/welcome">, "searchPara
   if (profile.onboarded_at) redirect(next);
 
   const firstName = profile.full_name?.split(" ")[0];
+  const locale = await getLocale();
+  const t = makeT(locale);
   return (
-    <>
-      <p className="text-sm text-muted-foreground">Welcome{firstName ? `, ${firstName}` : ""}</p>
-      <h1 className="mt-1 font-heading text-2xl font-semibold tracking-tight">Tell us about you</h1>
-      <p className="mt-1 mb-6 text-sm text-muted-foreground">Three quick questions, so Postbrain fits how you work. Skip any of them.</p>
+    <I18nProvider locale={locale}>
+      <p className="text-sm text-muted-foreground">{firstName ? t("Welcome, {name}", { name: firstName }) : t("Welcome")}</p>
+      <h1 className="mt-1 font-heading text-2xl font-semibold tracking-tight">{t("Tell us about you")}</h1>
+      <p className="mt-1 mb-6 text-sm text-muted-foreground">{t("Three quick questions, so Postbrain fits how you work. Skip any of them.")}</p>
       <WelcomeForm next={next} />
-    </>
+    </I18nProvider>
   );
 }
 

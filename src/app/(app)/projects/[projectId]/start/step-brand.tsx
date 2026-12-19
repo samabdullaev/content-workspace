@@ -10,6 +10,7 @@ import {
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { TelegramMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,6 +57,7 @@ export function StepBrand({ state }: { state: SetupState }) {
 function BrandInput({ state }: { state: SetupState }) {
   const { projectId } = state;
   const { refresh } = useStartNav(projectId);
+  const t = useT();
   // First question: is this a new brand (six questions) or one that already posts (read its posts)?
   const [mode, setMode] = useState<Mode | null>(null);
   const [language, setLanguage] = useState<Language>(browserLanguage);
@@ -87,7 +89,7 @@ function BrandInput({ state }: { state: SetupState }) {
     startReading(async () => {
       const result = await readTelegramChannel(projectId, handle);
       if (result.error || !result.preview)
-        return setError(result.error ?? "Couldn't read that channel.");
+        return setError(result.error ?? t("Couldn't read that channel."));
       const { preview } = result;
       setPosts(preview.posts.join("\n\n"));
       setAbout([preview.title, preview.description].filter(Boolean).join("\n"));
@@ -106,7 +108,7 @@ function BrandInput({ state }: { state: SetupState }) {
     setError(undefined);
     startReading(async () => {
       const result = await readWebsite(projectId, site);
-      if (result.error || !result.about) return setError(result.error ?? "Couldn't read that website.");
+      if (result.error || !result.about) return setError(result.error ?? t("Couldn't read that website."));
       setAbout(result.about);
       setSiteRead(true);
     });
@@ -150,8 +152,8 @@ function BrandInput({ state }: { state: SetupState }) {
   return (
     <StepFrame
       step="brand"
-      title="About your brand"
-      description="Postbrain drafts your voice, audience and first rules from this. You check them next."
+      title={t("About your brand")}
+      description={t("Postbrain drafts your voice, audience and first rules from this. You check them next.")}
       actions={
         <>
           <Button
@@ -159,31 +161,31 @@ function BrandInput({ state }: { state: SetupState }) {
             onClick={build}
             disabled={!canBuild || building || reading}
           >
-            {building ? "Building your brand brain…" : "Build brand brain"}
+            {building ? t("Building your brand brain…") : t("Build brand brain")}
           </Button>
           {building ? (
             <Thinking
               text={
                 mode === "questions"
                   ? elapsed >= 10
-                    ? `Reading your answers… ${elapsed}s · up to a minute`
-                    : "Reading your answers…"
+                    ? t("Reading your answers… {seconds}s · up to a minute", { seconds: elapsed })
+                    : t("Reading your answers…")
                   : elapsed >= 10
-                    ? `Reading your posts… ${elapsed}s · up to a minute`
-                    : "Reading your posts…"
+                    ? t("Reading your posts… {seconds}s · up to a minute", { seconds: elapsed })
+                    : t("Reading your posts…")
               }
             />
           ) : !canBuild ? (
             <span className="text-sm text-muted-foreground">
               {mode === null
-                ? "Choose one above."
+                ? t("Choose one above.")
                 : mode === "telegram"
-                ? "Read a channel first."
+                ? t("Read a channel first.")
                 : mode === "website"
-                ? "Read the website first."
+                ? t("Read the website first.")
                 : mode === "questions"
-                  ? `Answer at least 3 questions (${answered}/3).`
-                  : "Paste a few posts or a short description."}
+                  ? t("Answer at least 3 questions ({answered}/3).", { answered })
+                  : t("Paste a few posts or a short description.")}
             </span>
           ) : null}
         </>
@@ -191,7 +193,7 @@ function BrandInput({ state }: { state: SetupState }) {
     >
       <div
         role="radiogroup"
-        aria-label="Is this brand new, or does it already post?"
+        aria-label={t("Is this brand new, or does it already post?")}
         className="grid gap-2 sm:grid-cols-2"
       >
         <ModeButton
@@ -201,9 +203,9 @@ function BrandInput({ state }: { state: SetupState }) {
         >
           <RocketIcon className="size-4" />
           <span>
-            Launching something new
+            {t("Launching something new")}
             <span className="block text-xs font-normal text-muted-foreground">
-              No posts yet. Answer a few questions.
+              {t("No posts yet. Answer a few questions.")}
             </span>
           </span>
         </ModeButton>
@@ -214,9 +216,9 @@ function BrandInput({ state }: { state: SetupState }) {
         >
           <MessageCircleQuestionIcon className="size-4" />
           <span>
-            It already posts
+            {t("It already posts")}
             <span className="block text-xs font-normal text-muted-foreground">
-              Postbrain learns from your posts.
+              {t("Postbrain learns from your posts.")}
             </span>
           </span>
         </ModeButton>
@@ -225,7 +227,7 @@ function BrandInput({ state }: { state: SetupState }) {
       {existing ? (
         <div
           role="radiogroup"
-          aria-label="Where should Postbrain read your posts?"
+          aria-label={t("Where should Postbrain read your posts?")}
           className="flex flex-wrap gap-2"
         >
           <ModeButton
@@ -233,28 +235,28 @@ function BrandInput({ state }: { state: SetupState }) {
             onClick={() => setMode("telegram")}
             disabled={building}
           >
-            <TelegramMark className="size-5" /> From a Telegram channel
+            <TelegramMark className="size-5" /> {t("From a Telegram channel")}
           </ModeButton>
           <ModeButton
             checked={mode === "website"}
             onClick={() => setMode("website")}
             disabled={building}
           >
-            <GlobeIcon className="size-4" /> From a website
+            <GlobeIcon className="size-4" /> {t("From a website")}
           </ModeButton>
           <ModeButton
             checked={mode === "paste"}
             onClick={() => setMode("paste")}
             disabled={building}
           >
-            <PencilIcon className="size-4" /> Paste posts or text
+            <PencilIcon className="size-4" /> {t("Paste posts or text")}
           </ModeButton>
         </div>
       ) : null}
 
       {mode !== null ? (
         <div className="flex max-w-xs flex-col gap-1.5">
-          <Label htmlFor="start-language">Language you post in</Label>
+          <Label htmlFor="start-language">{t("Language you post in")}</Label>
           <SelectField
             id="start-language"
             options={LANGUAGE_OPTIONS}
@@ -268,8 +270,7 @@ function BrandInput({ state }: { state: SetupState }) {
       {mode === "questions" ? (
         <div className="flex flex-col gap-4">
           <p className="text-sm text-muted-foreground">
-            Six short questions. Plain words are best; answer at least three and
-            skip what you&apos;re unsure about.
+            {t("Six short questions. Plain words are best; answer at least three and skip what you're unsure about.")}
           </p>
           {SCRATCH_QUESTIONS.map((q, i) => (
             <div key={q.question} className="flex flex-col gap-1.5">
@@ -277,7 +278,7 @@ function BrandInput({ state }: { state: SetupState }) {
                 <span className="mr-1.5 text-muted-foreground tabular-nums">
                   {i + 1}.
                 </span>
-                {q.question}
+                {t(q.question)}
               </Label>
               <Textarea
                 id={`start-q${i}`}
@@ -288,7 +289,7 @@ function BrandInput({ state }: { state: SetupState }) {
                   )
                 }
                 maxLength={2000}
-                placeholder={q.hint}
+                placeholder={t(q.hint)}
                 className="min-h-16"
                 disabled={building}
               />
@@ -299,7 +300,7 @@ function BrandInput({ state }: { state: SetupState }) {
 
       {mode === "website" ? (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="start-site">Website</Label>
+          <Label htmlFor="start-site">{t("Website")}</Label>
           <form
             className="flex flex-col gap-2 sm:flex-row"
             onSubmit={(e) => {
@@ -319,16 +320,16 @@ function BrandInput({ state }: { state: SetupState }) {
               disabled={building}
             />
             <Button type="submit" variant="outline" disabled={!site.trim() || reading || building}>
-              {reading ? "Reading…" : "Read website"}
+              {reading ? t("Reading…") : t("Read website")}
             </Button>
           </form>
           <p className="text-xs text-muted-foreground">
-            Postbrain reads the home and About pages, nothing else. Takes up to a minute.
+            {t("Postbrain reads the home and About pages, nothing else. Takes up to a minute.")}
           </p>
-          {reading ? <Thinking text="Reading the website…" /> : null}
+          {reading ? <Thinking text={t("Reading the website…")} /> : null}
           {siteRead ? (
             <p role="status" className="mt-1 rounded-xl bg-[#e5f6ec] px-3 py-2 text-sm text-[#18794e]">
-              Read the website. Check what it found below, add a few posts if you have them, then build.
+              {t("Read the website. Check what it found below, add a few posts if you have them, then build.")}
             </p>
           ) : null}
         </div>
@@ -336,7 +337,7 @@ function BrandInput({ state }: { state: SetupState }) {
 
       {mode === "telegram" ? (
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="start-handle">Public channel</Label>
+          <Label htmlFor="start-handle">{t("Public channel")}</Label>
           <form
             className="flex flex-col gap-2 sm:flex-row"
             onSubmit={(e) => {
@@ -349,7 +350,7 @@ function BrandInput({ state }: { state: SetupState }) {
               value={handle}
               onChange={(e) => setHandle(e.target.value)}
               maxLength={200}
-              placeholder="@yourchannel or t.me/yourchannel"
+              placeholder={t("@yourchannel or t.me/yourchannel")}
               autoComplete="off"
               className="sm:flex-1"
               disabled={building}
@@ -359,20 +360,18 @@ function BrandInput({ state }: { state: SetupState }) {
               variant="outline"
               disabled={!handle.trim() || reading || building}
             >
-              {reading ? "Reading…" : "Read posts"}
+              {reading ? t("Reading…") : t("Read posts")}
             </Button>
           </form>
           <p className="text-xs text-muted-foreground">
-            Postbrain reads the channel&apos;s public preview on t.me. Nothing
-            is posted.
+            {t("Postbrain reads the channel's public preview on t.me. Nothing is posted.")}
           </p>
           {found ? (
             <p
               role="status"
               className="mt-1 rounded-xl bg-[#e5f6ec] px-3 py-2 text-sm text-[#18794e]"
             >
-              Found {found.count} recent {found.count === 1 ? "post" : "posts"}{" "}
-              from {found.title}. Check them below, then build.
+              {t(found.count === 1 ? "Found {count} recent post from {title}. Check it below, then build." : "Found {count} recent posts from {title}. Check them below, then build.", { count: found.count, title: found.title })}
             </p>
           ) : null}
         </div>
@@ -383,26 +382,25 @@ function BrandInput({ state }: { state: SetupState }) {
       {showMaterial ? (
         <div className="flex flex-col gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="start-posts">Posts</Label>
+            <Label htmlFor="start-posts">{t("Posts")}</Label>
             <p className="-mt-0.5 text-xs text-muted-foreground">
-              5–10 posts, separated by a blank line. Remove any that don&apos;t
-              sound like you.
+              {t("5–10 posts, separated by a blank line. Remove any that don't sound like you.")}
             </p>
             <Textarea
               id="start-posts"
               value={posts}
               onChange={(e) => setPosts(e.target.value)}
               maxLength={30_000}
-              placeholder={"First post…\n\nSecond post…"}
+              placeholder={t("First post…\n\nSecond post…")}
               className="max-h-[40dvh] min-h-40"
               disabled={building}
             />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="start-about">
-              About the brand{" "}
+              {t("About the brand")}{" "}
               <span className="font-normal text-muted-foreground">
-                (bio, website text, channel description)
+                {t("(bio, website text, channel description)")}
               </span>
             </Label>
             <Textarea
@@ -410,7 +408,7 @@ function BrandInput({ state }: { state: SetupState }) {
               value={about}
               onChange={(e) => setAbout(e.target.value)}
               maxLength={30_000}
-              placeholder="What you do, for whom, and anything people should know."
+              placeholder={t("What you do, for whom, and anything people should know.")}
               className="min-h-20"
               disabled={building}
             />
@@ -454,6 +452,7 @@ function ModeButton({
 function BrandSummary({ state }: { state: SetupState }) {
   const { projectId, brand } = state;
   const { go } = useStartNav(projectId);
+  const t = useT();
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string>();
   const rules =
@@ -492,12 +491,12 @@ function BrandSummary({ state }: { state: SetupState }) {
   return (
     <StepFrame
       step="brand"
-      title="Here's how Postbrain sees your brand"
-      description="A first draft. If something's off, fix it in Brand brain; every draft follows what's there."
+      title={t("Here's how Postbrain sees your brand")}
+      description={t("A first draft. If something's off, fix it in Brand brain; every draft follows what's there.")}
       actions={
         <>
           <Button type="button" onClick={confirm} disabled={pending}>
-            {pending ? "Saving…" : "Looks right"}
+            {pending ? t("Saving…") : t("Looks right")}
             <ArrowRightIcon />
           </Button>
           <Button
@@ -505,22 +504,22 @@ function BrandSummary({ state }: { state: SetupState }) {
             nativeButton={false}
             render={<Link href={`/projects/${projectId}/brain`} />}
           >
-            Edit in Brand brain
+            {t("Edit in Brand brain")}
           </Button>
         </>
       }
     >
       <dl className="grid gap-3 md:grid-cols-2">
-        <SummaryRow label="Voice" value={brand.character} />
-        <SummaryRow label="Audience" value={brand.audience} />
+        <SummaryRow label={t("Voice")} value={brand.character} />
+        <SummaryRow label={t("Audience")} value={brand.audience} />
       </dl>
       <div className="flex flex-col gap-2">
         <h3 className="text-sm font-medium">
-          Rules every draft follows
+          {t("Rules every draft follows")}
           {rules.length > shown.length ? (
             <span className="font-normal text-muted-foreground">
               {" "}
-              · {rules.length - shown.length} more in Brand brain
+              · {t("{count} more in Brand brain", { count: rules.length - shown.length })}
             </span>
           ) : null}
         </h3>
@@ -537,7 +536,7 @@ function BrandSummary({ state }: { state: SetupState }) {
                     RULE_KIND_STYLES[rule.kind].className,
                   )}
                 >
-                  {RULE_KIND_STYLES[rule.kind].label}
+                  {t(RULE_KIND_STYLES[rule.kind].label)}
                 </span>
                 <span className="min-w-0 break-words">{rule.text}</span>
               </li>
@@ -545,7 +544,7 @@ function BrandSummary({ state }: { state: SetupState }) {
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">
-            No rules yet. Postbrain learns them from your edits.
+            {t("No rules yet. Postbrain learns them from your edits.")}
           </p>
         )}
       </div>
@@ -555,6 +554,7 @@ function BrandSummary({ state }: { state: SetupState }) {
 }
 
 function SummaryRow({ label, value }: { label: string; value: string | null }) {
+  const t = useT();
   const guess = isGuess(value);
   const text = value ? (guess ? stripGuess(value) : value) : null;
   return (
@@ -563,7 +563,7 @@ function SummaryRow({ label, value }: { label: string; value: string | null }) {
         {label}
         {guess ? (
           <span className="rounded-full bg-brand-soft px-1.5 py-0.5 text-[10px] text-brand-ink">
-            Guess
+            {t("Guess")}
           </span>
         ) : null}
       </dt>
@@ -573,7 +573,7 @@ function SummaryRow({ label, value }: { label: string; value: string | null }) {
           !text && "text-muted-foreground",
         )}
       >
-        {text || "Not set yet"}
+        {text || t("Not set yet")}
       </dd>
     </div>
   );

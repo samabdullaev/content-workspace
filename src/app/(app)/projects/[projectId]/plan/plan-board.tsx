@@ -3,6 +3,7 @@
 import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { QueueButton } from "@/components/app/queue-button";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { STATUS_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -31,10 +32,12 @@ function Column({
   const plan = usePlan();
   const style = STATUS_STYLES[status];
   const [attachDrop, target] = useDropTarget(`col:${status}`);
+  const t = useT();
+  const label = t(style.label);
   return (
     <section
       ref={attachDrop}
-      aria-label={`${style.label}: ${hint}. ${items.length} ${items.length === 1 ? "post" : "posts"}${ideas.length ? `, ${ideas.length} AI ideas` : ""}`}
+      aria-label={`${label}: ${t(hint)}. ${t(items.length === 1 ? "{count} post" : "{count} posts", { count: items.length })}${ideas.length ? `, ${t("{count} AI ideas", { count: ideas.length })}` : ""}`}
       className={cn(
         // The status tint mixed ~55/45 with the page panel: the section's own bg is the status colour, a panel layer sits on top of it.
         "relative isolate flex min-h-[320px] w-[78vw] max-w-72 shrink-0 snap-start flex-col gap-2 rounded-2xl p-2 transition sm:w-64 lg:w-auto lg:max-w-none lg:shrink",
@@ -47,9 +50,9 @@ function Column({
         <Tooltip>
           <TooltipTrigger render={<h2 className="inline-flex items-center gap-1.5 text-[13px] font-semibold" />}>
             <span aria-hidden="true">{style.symbol}</span>
-            {style.label}
+            {label}
           </TooltipTrigger>
-          <TooltipContent>{hint}</TooltipContent>
+          <TooltipContent>{t(hint)}</TooltipContent>
         </Tooltip>
         <span aria-hidden="true" className="ml-auto text-xs text-muted-foreground tabular-nums">
           {items.length}
@@ -63,7 +66,7 @@ function Column({
             trigger={
               <button
                 type="button"
-                aria-label="New idea"
+                aria-label={t("New idea")}
                 className="flex size-7 cursor-pointer items-center justify-center rounded-md text-foreground/70 transition hover:bg-card hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
               >
                 <PlusIcon className="size-4" />
@@ -79,7 +82,7 @@ function Column({
       ) : null}
       {ideas.length > 0 ? (
         <div className="flex flex-col gap-2">
-          <span className="px-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Proposed · {ideas.length}</span>
+          <span className="px-1.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">{t("Proposed")} · {ideas.length}</span>
           {ideas.map((idea) => (
             <GhostCard key={idea.id} idea={idea} variant="board" />
           ))}
@@ -106,7 +109,7 @@ function Column({
       )}
       {items.length === 0 && ideas.length === 0 ? (
         <div className="flex h-[72px] shrink-0 items-center justify-center rounded-xl border-[1.5px] border-dashed border-current/20 px-3 text-center text-xs text-muted-foreground">
-          {empty}
+          {t(empty)}
         </div>
       ) : null}
     </section>
@@ -130,6 +133,7 @@ export function PlanBoard({
   const columns = statusFilter.length ? BOARD_COLUMNS.filter((c) => statusFilter.includes(c.status)) : BOARD_COLUMNS;
   const published = items.filter((i) => i.status === "published");
   const showPublishedRow = statusFilter.length === 0 || statusFilter.includes("published");
+  const t = useT();
   return (
     <div className="flex flex-col gap-4">
       {columns.length > 0 ? (
@@ -162,10 +166,10 @@ export function PlanBoard({
             className="flex w-full cursor-pointer items-center gap-2 px-3 py-2.5 text-left text-sm"
           >
             <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium", STATUS_STYLES.published.className)}>
-              <span aria-hidden="true">{STATUS_STYLES.published.symbol}</span> Published
+              <span aria-hidden="true">{STATUS_STYLES.published.symbol}</span> {t("Published")}
             </span>
             <span className="text-muted-foreground">
-              {published.length === 0 ? "Nothing published this month yet" : `${published.length} this month`}
+              {published.length === 0 ? t("Nothing published this month yet") : t("{count} this month", { count: published.length })}
             </span>
             {published.length > 0 ? <ChevronDownIcon className={cn("ml-auto size-4 text-muted-foreground transition", showPublished && "rotate-180")} /> : null}
           </button>

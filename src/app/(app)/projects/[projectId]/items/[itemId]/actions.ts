@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getT } from "@/lib/i18n/server";
 import { AiError, generate, HAIKU } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { adaptPrompt, clampYoutube, cleanAdaptedBody } from "@/lib/ai/adapt";
@@ -35,14 +36,16 @@ function refreshItem(projectId: string, itemId: string) {
 }
 
 async function session() {
+  const t = await getT();
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const userId = data?.claims.sub;
-  if (!userId) throw new AiError("Your session expired. Sign in again.");
+  if (!userId) throw new AiError(t("Your session expired. Sign in again."));
   return { supabase, userId };
 }
 
 async function loadItem(projectId: string, itemId: string) {
+  const t = await getT();
   const { supabase, userId } = await session();
   const { data: item, error } = await supabase
     .from("content_items")
@@ -50,7 +53,7 @@ async function loadItem(projectId: string, itemId: string) {
     .eq("id", itemId)
     .eq("project_id", projectId)
     .single();
-  if (error) throw new AiError("Post not found.");
+  if (error) throw new AiError(t("Post not found."));
   return { supabase, userId, item };
 }
 
@@ -71,9 +74,10 @@ const fieldsSchema = z.object({
 });
 
 export async function updateItem(projectId: string, itemId: string, fields: z.input<typeof fieldsSchema>): Promise<Result> {
+  const t = await getT();
   const parsed = fieldsSchema.safeParse(fields);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "") };
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("content_items")
@@ -82,14 +86,15 @@ export async function updateItem(projectId: string, itemId: string, fields: z.in
     .eq("project_id", projectId)
     .select("updated_at");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Post not found, or you can't edit it." };
+  if (!data?.length) return { error: t("Post not found, or you can't edit it.") };
   refreshItem(projectId, itemId);
   return {};
 }
 
 export async function draftOptions(projectId: string, itemId: string, rawInput: string): Promise<Result> {
+  const t = await getT();
   try {
-    if (badIds(projectId, itemId)) return { error: "Invalid post." };
+    if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
     const { supabase, userId, item } = await loadItem(projectId, itemId);
     const notes = rawInput.slice(0, 20_000);
     // Keep the notes even if drafting fails below.
@@ -102,13 +107,14 @@ export async function draftOptions(projectId: string, itemId: string, rawInput: 
     refreshItem(projectId, itemId);
     return {};
   } catch (error) {
-    if (error instanceof AiError) return { error: error.message };
+    if (error instanceof AiError) return { error: t(error.message) };
     throw error;
   }
 }
 
 export async function chooseOption(projectId: string, itemId: string, optionId: string): Promise<Result> {
-  if (badIds(projectId, itemId) || !uuid.safeParse(optionId).success) return { error: "Invalid draft." };
+  const t = await getT();
+  if (badIds(projectId, itemId) || !uuid.safeParse(optionId).success) return { error: t("Invalid draft.") };
   const supabase = await createClient();
   const { data: option, error } = await supabase
     .from("draft_options")
@@ -116,7 +122,7 @@ export async function chooseOption(projectId: string, itemId: string, optionId: 
     .eq("id", optionId)
     .eq("item_id", itemId)
     .single();
-  if (error) return { error: "Draft not found." };
+  if (error) return { error: t("Draft not found.") };
   const reset = await supabase.from("draft_options").update({ chosen: false }).eq("item_id", itemId);
   if (reset.error) return { error: reset.error.message };
   const pick = await supabase.from("draft_options").update({ chosen: true }).eq("id", option.id);
@@ -139,15 +145,16 @@ const MOVES: Partial<Record<Status, Status[]>> = {
 };
 
 export async function moveStatus(projectId: string, itemId: string, from: Status, to: Status): Promise<Result> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
-  if (!MOVES[from]?.includes(to)) return { error: "That step isn't available from here." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
+  if (!MOVES[from]?.includes(to)) return { error: t("That step isn't available from here.") };
   const supabase = await createClient();
   if (to === "approved") {
     // Approve only what can actually go out: same rules as schedule and send (src/lib/publish.ts).
     const loaded = await loadPostForChecks(supabase, projectId, itemId);
     if ("error" in loaded) return { error: loaded.error };
     const problem = postProblem(loaded.item.body, loaded.platform, loaded.item.platform_fields);
-    if (problem) return { error: problem };
+    if (problem) return { error: t(problem) };
   }
   const { data, error } = await supabase
     .from("content_items")
@@ -157,7 +164,7 @@ export async function moveStatus(projectId: string, itemId: string, from: Status
     .eq("status", from)
     .select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "This post changed in another tab. Reload to see where it is." };
+  if (!data?.length) return { error: t("This post changed in another tab. Reload to see where it is.") };
   refreshItem(projectId, itemId);
   return {};
 }
@@ -176,9 +183,10 @@ function fixesOf(value: unknown): AppliedFix[] {
 
 /** Remembers a Check with brain fix the founder applied, so learning from the edit leaves it out (keeps the last 30). */
 export async function recordAppliedFix(projectId: string, itemId: string, fix: AppliedFix): Promise<Result> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   const parsed = fixSchema.safeParse(fix);
-  if (!parsed.success) return { error: "Invalid fix." };
+  if (!parsed.success) return { error: t("Invalid fix.") };
   const supabase = await createClient();
   const { data, error } = await supabase.from("content_items").select("applied_fixes").eq("id", itemId).eq("project_id", projectId).single();
   if (error) return { error: error.message };
@@ -189,7 +197,8 @@ export async function recordAppliedFix(projectId: string, itemId: string, fix: A
 }
 
 export async function learnFromEdit(projectId: string, itemId: string): Promise<Result & { proposed?: number; skipped?: string }> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   try {
     const { supabase, userId, item } = await loadItem(projectId, itemId);
     const text = item.body?.trim() ?? "";
@@ -199,14 +208,14 @@ export async function learnFromEdit(projectId: string, itemId: string): Promise<
       .eq("item_id", itemId)
       .eq("chosen", true)
       .maybeSingle();
-    if (!chosen) return { proposed: 0, skipped: "Pick a draft first, then edit it." };
-    if (!text || chosen.body.trim() === text) return { proposed: 0, skipped: "No edits to learn from yet." };
+    if (!chosen) return { proposed: 0, skipped: t("Pick a draft first, then edit it.") };
+    if (!text || chosen.body.trim() === text) return { proposed: 0, skipped: t("No edits to learn from yet.") };
     // Filled [slots] are facts, not voice: compare against the draft with them filled in, so they never become rules.
     // Check with brain fixes the founder applied come from existing rules: apply them to the draft first.
     const { data: fixRow, error: fixError } = await supabase.from("content_items").select("applied_fixes").eq("id", itemId).single();
     if (fixError) return { error: fixError.message };
     const baseline = fillSlotsFrom(applyFixes(chosen.body, fixesOf(fixRow.applied_fixes)), text);
-    if (baseline.trim() === text) return { proposed: 0, skipped: "You only filled in the [slots], so there's nothing about your voice to learn." };
+    if (baseline.trim() === text) return { proposed: 0, skipped: t("You only filled in the [slots], so there's nothing about your voice to learn.") };
 
     const { data: rules, error: rulesError } = await supabase
       .from("brand_rules")
@@ -215,7 +224,7 @@ export async function learnFromEdit(projectId: string, itemId: string): Promise<
     if (rulesError) return { error: rulesError.message };
     // One open set of suggestions per post: no duplicates while earlier ones wait for an answer.
     if (rules.some((r) => r.item_id === itemId && r.status === "proposed")) {
-      return { proposed: 0, skipped: "Answer the rules below first." };
+      return { proposed: 0, skipped: t("Answer the rules below first.") };
     }
     const kept = rules.filter((r) => r.status !== "dismissed");
     const rejected = rules.filter((r) => r.status === "dismissed");
@@ -271,13 +280,14 @@ ${text}
     }
     return { proposed: Math.min(fresh.length, 3) };
   } catch (error) {
-    if (error instanceof AiError) return { error: error.message };
+    if (error instanceof AiError) return { error: t(error.message) };
     throw error;
   }
 }
 
 export async function resolveRule(projectId: string, itemId: string, ruleId: string, accept: boolean): Promise<Result> {
-  if (badIds(projectId, itemId) || !uuid.safeParse(ruleId).success) return { error: "Invalid rule." };
+  const t = await getT();
+  if (badIds(projectId, itemId) || !uuid.safeParse(ruleId).success) return { error: t("Invalid rule.") };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("brand_rules")
@@ -287,7 +297,7 @@ export async function resolveRule(projectId: string, itemId: string, ruleId: str
     .eq("status", "proposed")
     .select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "This rule was already handled." };
+  if (!data?.length) return { error: t("This rule was already handled.") };
   revalidatePath(itemPath(projectId, itemId));
   revalidatePath(`/projects/${projectId}/brain`);
   return {};
@@ -295,7 +305,8 @@ export async function resolveRule(projectId: string, itemId: string, ruleId: str
 
 /** Undo of Add to brain / Not this: the rule goes back to waiting for an answer. */
 export async function reopenRule(projectId: string, itemId: string, ruleId: string): Promise<Result> {
-  if (badIds(projectId, itemId) || !uuid.safeParse(ruleId).success) return { error: "Invalid rule." };
+  const t = await getT();
+  if (badIds(projectId, itemId) || !uuid.safeParse(ruleId).success) return { error: t("Invalid rule.") };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("brand_rules")
@@ -306,7 +317,7 @@ export async function reopenRule(projectId: string, itemId: string, ruleId: stri
     .in("status", ["active", "dismissed"])
     .select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "This rule can't be undone any more." };
+  if (!data?.length) return { error: t("This rule can't be undone any more.") };
   revalidatePath(itemPath(projectId, itemId));
   revalidatePath(`/projects/${projectId}/brain`);
   return {};
@@ -316,13 +327,14 @@ type ServerClient = Awaited<ReturnType<typeof createClient>>;
 
 /** The post and its channel through the user's client, so RLS decides access. */
 async function loadPostForChecks(supabase: ServerClient, projectId: string, itemId: string) {
+  const t = await getT();
   const { data: item, error } = await supabase
     .from("content_items")
     .select("id, body, status, channel_id, platform_fields, published_body, published_buttons, external_post_id")
     .eq("id", itemId)
     .eq("project_id", projectId)
     .single();
-  if (error) return { error: "Post not found." } as const;
+  if (error) return { error: t("Post not found.") } as const;
   const { data: channel } = item.channel_id
     ? await supabase.from("channels").select("platform, external_id, handle").eq("id", item.channel_id).single()
     : { data: null };
@@ -330,15 +342,16 @@ async function loadPostForChecks(supabase: ServerClient, projectId: string, item
 }
 
 async function checkPublishable(projectId: string, itemId: string) {
+  const t = await getT();
   const supabase = await createClient();
   const loaded = await loadPostForChecks(supabase, projectId, itemId);
   if ("error" in loaded) return { error: loaded.error } as const;
   const { item, channel } = loaded;
-  if (item.status !== "approved") return { error: "Approve the post first." } as const;
+  if (item.status !== "approved") return { error: t("Approve the post first.") } as const;
   const problem = postProblem(item.body, loaded.platform, item.platform_fields);
-  if (problem) return { error: problem } as const;
+  if (problem) return { error: t(problem) } as const;
   if (!channel || channel.platform !== "telegram" || !channel.external_id) {
-    return { error: "Connect this post's Telegram channel first (Channels page)." } as const;
+    return { error: t("Connect this post's Telegram channel first (Channels page).") } as const;
   }
   return { supabase } as const;
 }
@@ -346,7 +359,8 @@ async function checkPublishable(projectId: string, itemId: string) {
 // Publish an approved post to its connected Telegram channel, once. The send itself is publishItem(),
 // shared with the cron route.
 export async function publishNow(projectId: string, itemId: string): Promise<Result & { url?: string; note?: string }> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   const check = await checkPublishable(projectId, itemId);
   if ("error" in check) return { error: check.error };
 
@@ -360,7 +374,7 @@ export async function publishNow(projectId: string, itemId: string): Promise<Res
     .eq("status", "approved")
     .select("id");
   if (claimError) return { error: claimError.message };
-  if (!claimed?.length) return { error: "This post is already being published." };
+  if (!claimed?.length) return { error: t("This post is already being published.") };
 
   const result = await publishItem(projectId, itemId);
   refreshItem(projectId, itemId);
@@ -369,10 +383,11 @@ export async function publishNow(projectId: string, itemId: string): Promise<Res
 }
 
 export async function schedulePost(projectId: string, itemId: string, when: string): Promise<Result> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   const at = new Date(when);
-  if (Number.isNaN(at.getTime())) return { error: "Pick a date and time." };
-  if (at.getTime() < Date.now() + 60_000) return { error: "Pick a time at least a minute from now." };
+  if (Number.isNaN(at.getTime())) return { error: t("Pick a date and time.") };
+  if (at.getTime() < Date.now() + 60_000) return { error: t("Pick a time at least a minute from now.") };
   const check = await checkPublishable(projectId, itemId);
   if ("error" in check) return { error: check.error };
   const { error } = await check.supabase
@@ -386,7 +401,8 @@ export async function schedulePost(projectId: string, itemId: string, when: stri
 }
 
 export async function cancelSchedule(projectId: string, itemId: string): Promise<Result> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("content_items")
@@ -397,7 +413,7 @@ export async function cancelSchedule(projectId: string, itemId: string): Promise
     .not("scheduled_at", "is", null)
     .select("id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "It's already being published." };
+  if (!data?.length) return { error: t("It's already being published.") };
   refreshItem(projectId, itemId);
   return {};
 }
@@ -406,6 +422,7 @@ export async function cancelSchedule(projectId: string, itemId: string): Promise
 
 // Owners and editors only. RLS enforces writes; this check runs before an AI call costs anything.
 async function requireEditor(projectId: string) {
+  const t = await getT();
   const { supabase, userId } = await session();
   const { data: membership } = await supabase
     .from("project_members")
@@ -413,7 +430,7 @@ async function requireEditor(projectId: string) {
     .eq("project_id", projectId)
     .eq("user_id", userId)
     .maybeSingle();
-  if (!membership || membership.role === "reviewer") throw new AiError("Only owners and editors can do this.");
+  if (!membership || membership.role === "reviewer") throw new AiError(t("Only owners and editors can do this."));
   return { supabase, userId };
 }
 
@@ -426,9 +443,10 @@ const adaptInput = z.object({
  * Children inherit rubric, campaign and planned date, start in drafting with the body set.
  */
 export async function adaptItem(projectId: string, itemId: string, channelIds: string[]): Promise<Result & { created?: number }> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   const parsed = adaptInput.safeParse({ channelIds: [...new Set(channelIds)] });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "") };
   try {
     const { supabase, userId } = await requireEditor(projectId);
     const { data: parent, error } = await supabase
@@ -437,10 +455,10 @@ export async function adaptItem(projectId: string, itemId: string, channelIds: s
       .eq("id", itemId)
       .eq("project_id", projectId)
       .single();
-    if (error) return { error: "Post not found." };
-    if (parent.parent_id) return { error: "This is already a channel version. Adapt from the original post." };
+    if (error) return { error: t("Post not found.") };
+    if (parent.parent_id) return { error: t("This is already a channel version. Adapt from the original post.") };
     const original = parent.body?.trim() ?? "";
-    if (!original) return { error: "Write or pick the post text first." };
+    if (!original) return { error: t("Write or pick the post text first.") };
 
     const [channelsRes, childrenRes] = await Promise.all([
       supabase.from("channels").select("id, platform, name, handle, language, role, instructions").eq("project_id", projectId).in("id", parsed.data.channelIds),
@@ -450,10 +468,10 @@ export async function adaptItem(projectId: string, itemId: string, channelIds: s
     if (childrenRes.error) return { error: childrenRes.error.message };
     const taken = new Set(childrenRes.data.map((c) => c.channel_id));
     const targets = channelsRes.data.filter((c) => c.id !== parent.channel_id && !taken.has(c.id));
-    if (targets.length === 0) return { error: "Those channels already have a version." };
+    if (targets.length === 0) return { error: t("Those channels already have a version.") };
 
     const context = await loadBrandContext(projectId);
-    if (!context.onboarded) return { error: "Set up the brand brain first." };
+    if (!context.onboarded) return { error: t("Set up the brand brain first.") };
     const ids = targets.map((c) => c.id) as [string, ...string[]];
 
     const result = await generate({
@@ -500,21 +518,22 @@ export async function adaptItem(projectId: string, itemId: string, channelIds: s
         },
       ];
     });
-    if (rows.length === 0) return { error: "The AI returned no versions. Try again." };
+    if (rows.length === 0) return { error: t("The AI returned no versions. Try again.") };
 
     const { error: insertError } = await supabase.from("content_items").insert(rows);
     if (insertError) return { error: insertError.message };
     refreshItem(projectId, itemId);
     return { created: rows.length };
   } catch (error) {
-    if (error instanceof AiError) return { error: error.message };
+    if (error instanceof AiError) return { error: t(error.message) };
     throw error;
   }
 }
 
 /** Saves the platform extras (e.g. YouTube title, tags, thumbnail brief) after checking them against the item's platform. */
 export async function updatePlatformFields(projectId: string, itemId: string, fields: unknown): Promise<Result> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   const supabase = await createClient();
   const { data: item, error } = await supabase
     .from("content_items")
@@ -522,13 +541,13 @@ export async function updatePlatformFields(projectId: string, itemId: string, fi
     .eq("id", itemId)
     .eq("project_id", projectId)
     .single();
-  if (error) return { error: "Post not found." };
+  if (error) return { error: t("Post not found.") };
   const { data: channel } = item.channel_id
     ? await supabase.from("channels").select("platform").eq("id", item.channel_id).single()
     : { data: null };
-  if (!channel) return { error: "Set a channel for this post first." };
+  if (!channel) return { error: t("Set a channel for this post first.") };
   const parsed = PLATFORM_FIELDS_SCHEMAS[channel.platform].safeParse(fields);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "") };
 
   const { data, error: updateError } = await supabase
     .from("content_items")
@@ -537,7 +556,7 @@ export async function updatePlatformFields(projectId: string, itemId: string, fi
     .eq("project_id", projectId)
     .select("id");
   if (updateError) return { error: updateError.message };
-  if (!data?.length) return { error: "Post not found, or you can't edit it." };
+  if (!data?.length) return { error: t("Post not found, or you can't edit it.") };
   revalidatePath(itemPath(projectId, itemId));
   return {};
 }
@@ -553,19 +572,20 @@ const markPostedInput = z.object({ url: z.string().trim().min(1, "Paste the link
  * the role, status and platform checks.
  */
 export async function markPosted(projectId: string, itemId: string, url: string): Promise<Result> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   const parsed = markPostedInput.safeParse({ url });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "") };
   try {
     const { supabase } = await requireEditor(projectId);
     const loaded = await loadPostForChecks(supabase, projectId, itemId);
     if ("error" in loaded) return { error: loaded.error };
     const { item, platform } = loaded;
-    if (!platform) return { error: "Set a channel for this post first." };
-    if (platform === "telegram") return { error: "Telegram posts are published by Postbrain. Use Publish now." };
-    if (item.status !== "approved" && item.status !== "scheduled") return { error: "Approve the post first." };
+    if (!platform) return { error: t("Set a channel for this post first.") };
+    if (platform === "telegram") return { error: t("Telegram posts are published by Postbrain. Use Publish now.") };
+    if (item.status !== "approved" && item.status !== "scheduled") return { error: t("Approve the post first.") };
     const urlProblem = publishedUrlProblem(platform, parsed.data.url);
-    if (urlProblem) return { error: urlProblem };
+    if (urlProblem) return { error: t(urlProblem) };
 
     const { data, error } = await createAdminClient()
       .from("content_items")
@@ -583,12 +603,12 @@ export async function markPosted(projectId: string, itemId: string, url: string)
       .eq("status", item.status)
       .select("id");
     if (error) return { error: error.message };
-    if (!data?.length) return { error: "This post changed in another tab. Reload to see where it is." };
+    if (!data?.length) return { error: t("This post changed in another tab. Reload to see where it is.") };
     refreshItem(projectId, itemId);
     revalidatePath(`/projects/${projectId}/results`);
     return {};
   } catch (error) {
-    if (error instanceof AiError) return { error: error.message };
+    if (error instanceof AiError) return { error: t(error.message) };
     throw error;
   }
 }
@@ -600,18 +620,19 @@ export async function markPosted(projectId: string, itemId: string, url: string)
  * only within 48 hours, so the editor points to Telegram for that.
  */
 export async function updatePublished(projectId: string, itemId: string): Promise<Result> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const t = await getT();
+  if (badIds(projectId, itemId)) return { error: t("Invalid post.") };
   try {
     const { supabase } = await requireEditor(projectId);
     const loaded = await loadPostForChecks(supabase, projectId, itemId);
     if ("error" in loaded) return { error: loaded.error };
     const { item, channel } = loaded;
-    if (item.status !== "published") return { error: "Only published posts can be updated." };
+    if (item.status !== "published") return { error: t("Only published posts can be updated.") };
     if (!channel || channel.platform !== "telegram" || !channel.external_id || !item.external_post_id) {
-      return { error: "This post wasn't published to Telegram by Postbrain." };
+      return { error: t("This post wasn't published to Telegram by Postbrain.") };
     }
     const problem = postProblem(item.body, "telegram", item.platform_fields);
-    if (problem) return { error: problem };
+    if (problem) return { error: t(problem) };
     const changes = publishedChanges(item);
     if (!changes.text && !changes.buttons) return {};
 
@@ -630,8 +651,8 @@ export async function updatePublished(projectId: string, itemId: string): Promis
         if (err instanceof TelegramError) {
           return {
             error: /not found/i.test(err.message)
-              ? "Telegram can't find this post any more. It may have been deleted in the channel."
-              : `Telegram said: ${err.message}`,
+              ? t("Telegram can't find this post any more. It may have been deleted in the channel.")
+              : t("Telegram said: {message}", { message: err.message }),
           };
         }
         throw err;
@@ -646,7 +667,7 @@ export async function updatePublished(projectId: string, itemId: string): Promis
     refreshItem(projectId, itemId);
     return {};
   } catch (error) {
-    if (error instanceof AiError) return { error: error.message };
+    if (error instanceof AiError) return { error: t(error.message) };
     throw error;
   }
 }

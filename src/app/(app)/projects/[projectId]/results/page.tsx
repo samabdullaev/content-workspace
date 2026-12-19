@@ -8,6 +8,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DAILY_AI_LIMIT } from "@/lib/ai/client";
 import { dayLabel } from "@/lib/data/brand-pulse";
 import { brandToday } from "@/lib/dates";
+import { getT } from "@/lib/i18n/server";
+import type { T } from "@/lib/i18n/translate";
 import { loadWeeklyStreak } from "@/lib/streak-data";
 import { createClient } from "@/lib/supabase/server";
 import { StreakChip } from "../items/[itemId]/ai/streak-chip";
@@ -18,21 +20,21 @@ import { loadMonthPlanStats } from "./month-stats";
 import { ResultsView, type ChannelSize } from "./results-view";
 import { monthLabel, shiftMonth, snapshotForMonth } from "./stats";
 
-function MonthSwitch({ base, month, currentMonth }: { base: string; month: string; currentMonth: string }) {
+function MonthSwitch({ base, month, currentMonth, t }: { base: string; month: string; currentMonth: string; t: T }) {
   const href = (m: string) => (m === currentMonth ? base : `${base}?month=${m}`);
   const next = shiftMonth(month, 1);
   return (
     <div className="flex gap-2">
-      <Button variant="outline" size="icon-sm" aria-label="Previous month" nativeButton={false} render={<Link href={href(shiftMonth(month, -1))} />}>
+      <Button variant="outline" size="icon-sm" aria-label={t("Previous month")} nativeButton={false} render={<Link href={href(shiftMonth(month, -1))} />}>
         <ChevronLeftIcon />
       </Button>
       <Button variant="outline" size="sm" disabled={month === currentMonth} nativeButton={false} render={<Link href={href(currentMonth)} />}>
-        This month
+        {t("This month")}
       </Button>
       <Button
         variant="outline"
         size="icon-sm"
-        aria-label="Next month"
+        aria-label={t("Next month")}
         disabled={next > currentMonth}
         nativeButton={false}
         render={<Link href={href(next)} />}
@@ -45,7 +47,7 @@ function MonthSwitch({ base, month, currentMonth }: { base: string; month: strin
 
 async function Results({ params, searchParams }: PageProps<"/projects/[projectId]/results">) {
   const [{ projectId }, search] = await Promise.all([params, searchParams]);
-  const supabase = await createClient();
+  const [supabase, t] = await Promise.all([createClient(), getT()]);
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
   if (!userId) redirect("/login");
@@ -85,22 +87,26 @@ async function Results({ params, searchParams }: PageProps<"/projects/[projectId
   const s = data.summary;
   const description =
     s.published === 0
-      ? "How your posts did, so you know what to post more of. Nothing published this month yet."
-      : `How your posts did, so you know what to post more of. ${s.published} published · ${s.withResults} with results.`;
+      ? t("How your posts did, so you know what to post more of. Nothing published this month yet.")
+      : t("How your posts did, so you know what to post more of. {published} published · {withResults} with results.", {
+          published: s.published,
+          withResults: s.withResults,
+        });
 
   return (
     <>
       <PageHeader
-        title={`Results · ${monthLabel(month)}`}
+        title={`${t("Results")} · ${monthLabel(month)}`}
         description={description}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <StreakChip streak={streak} />
-            <MonthSwitch base={base} month={month} currentMonth={currentMonth} />
+            <MonthSwitch base={base} month={month} currentMonth={currentMonth} t={t} />
           </div>
         }
       />
       <MonthCards
+        t={t}
         projectId={projectId}
         month={month}
         isCurrentMonth={month === currentMonth}

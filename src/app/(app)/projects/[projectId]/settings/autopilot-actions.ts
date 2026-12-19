@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { revalidateBrandSettings } from "./revalidate";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
 
 type Result = { error?: string; message?: string };
 
@@ -22,13 +23,14 @@ function refresh(projectId: string) {
 
 /** On/off and weekly budget. RLS + column grants: owners/editors, these two columns only. */
 export async function updateAutopilot(projectId: string, changes: z.input<typeof changesSchema>): Promise<Result> {
-  if (!uuid.safeParse(projectId).success) return { error: "Invalid brand." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success) return { error: t("Invalid brand.") };
   const parsed = changesSchema.safeParse(changes);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "") };
   const supabase = await createClient();
   const { data, error } = await supabase.from("brand_autopilot").update(parsed.data).eq("project_id", projectId).select("project_id");
   if (error) return { error: error.message };
-  if (!data?.length) return { error: "Only owners and editors can change Autopilot." };
+  if (!data?.length) return { error: t("Only owners and editors can change Autopilot.") };
   refresh(projectId);
   return {};
 }
@@ -42,10 +44,13 @@ const OUTCOMES: Record<string, Result> = {
 
 /** "Run now": the database checks access and the hourly limit, then calls the cron route for this brand. */
 export async function runAutopilotNow(projectId: string): Promise<Result> {
-  if (!uuid.safeParse(projectId).success) return { error: "Invalid brand." };
+  const t = await getT();
+  if (!uuid.safeParse(projectId).success) return { error: t("Invalid brand.") };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("request_autopilot_run", { p_project_id: projectId });
-  if (error) return { error: error.code === "42501" ? "Only owners and editors can run Autopilot." : error.message };
+  if (error) return { error: error.code === "42501" ? t("Only owners and editors can run Autopilot.") : error.message };
   refresh(projectId);
-  return OUTCOMES[data] ?? { error: "Couldn't start Autopilot." };
+  const outcome = OUTCOMES[data];
+  if (!outcome) return { error: t("Couldn't start Autopilot.") };
+  return { error: outcome.error && t(outcome.error), message: outcome.message && t(outcome.message) };
 }

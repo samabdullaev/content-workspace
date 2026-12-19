@@ -2,6 +2,7 @@
 
 import { BoldIcon, EyeOffIcon, ItalicIcon, LinkIcon, SmileIcon, StrikethroughIcon, TextQuoteIcon } from "lucide-react";
 import { useState } from "react";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -56,7 +57,7 @@ export function applyFormat(value: string, start: number, end: number, kind: For
 }
 
 const TOOLS: { kind: FormatKind; label: string; keys?: string; Icon: typeof BoldIcon }[] = [
-  { kind: "bold", label: "Bold", keys: "⌘B", Icon: BoldIcon },
+  { kind: "bold", label: "Bold text", keys: "⌘B", Icon: BoldIcon },
   { kind: "italic", label: "Italic", keys: "⌘I", Icon: ItalicIcon },
   { kind: "strike", label: "Strikethrough", Icon: StrikethroughIcon },
   { kind: "spoiler", label: "Spoiler (hidden until tapped)", Icon: EyeOffIcon },
@@ -102,6 +103,7 @@ const EMOJI: { group: string; items: string[] }[] = [
 ];
 
 export function EmojiPicker({ fieldId, onChange }: { fieldId: string; onChange: (value: string) => void }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -114,7 +116,7 @@ export function EmojiPicker({ fieldId, onChange }: { fieldId: string; onChange: 
                   type="button"
                   size="icon-sm"
                   variant="ghost"
-                  aria-label="Emoji"
+                  aria-label={t("Emoji")}
                   // Keep the caret where it is in the text field.
                   onMouseDown={(e) => e.preventDefault()}
                 />
@@ -124,18 +126,18 @@ export function EmojiPicker({ fieldId, onChange }: { fieldId: string; onChange: 
         >
           <SmileIcon />
         </TooltipTrigger>
-        <TooltipContent>Emoji</TooltipContent>
+        <TooltipContent>{t("Emoji")}</TooltipContent>
       </Tooltip>
       <PopoverContent align="start" className="w-[19.5rem] max-w-[calc(100vw-1rem)] gap-2 p-2" initialFocus={(type) => type === "keyboard"}>
         {EMOJI.map(({ group, items }) => (
-          <div key={group} role="group" aria-label={group}>
-            <p className="px-1 pb-1 text-[11px] font-medium text-muted-foreground">{group}</p>
+          <div key={group} role="group" aria-label={t(group)}>
+            <p className="px-1 pb-1 text-[11px] font-medium text-muted-foreground">{t(group)}</p>
             <div className="grid grid-cols-8 gap-0.5">
               {items.map((emoji) => (
                 <button
                   key={emoji}
                   type="button"
-                  aria-label={`Insert ${emoji}`}
+                  aria-label={t("Insert {emoji}", { emoji })}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => {
                     insertIntoField(document.getElementById(fieldId) as HTMLTextAreaElement | null, emoji, onChange);
@@ -166,8 +168,9 @@ export function formatShortcut(e: React.KeyboardEvent<HTMLTextAreaElement>, onCh
 }
 
 export function FormatToolbar({ fieldId, onChange }: { fieldId: string; onChange: (value: string) => void }) {
+  const t = useT();
   return (
-    <div role="toolbar" aria-label="Formatting" className="flex items-center gap-0.5">
+    <div role="toolbar" aria-label={t("Formatting")} className="flex items-center gap-0.5">
       {TOOLS.map(({ kind, label, keys, Icon }) => (
         <Tooltip key={kind}>
           <TooltipTrigger
@@ -176,7 +179,7 @@ export function FormatToolbar({ fieldId, onChange }: { fieldId: string; onChange
                 type="button"
                 size="icon-sm"
                 variant="ghost"
-                aria-label={label}
+                aria-label={t(label)}
                 // Keep the selection in the text field while clicking.
                 onMouseDown={(e) => e.preventDefault()}
                 onClick={() => formatField(document.getElementById(fieldId) as HTMLTextAreaElement | null, kind, onChange)}
@@ -186,7 +189,7 @@ export function FormatToolbar({ fieldId, onChange }: { fieldId: string; onChange
             <Icon />
           </TooltipTrigger>
           <TooltipContent>
-            {label}
+            {t(label)}
             {keys ? <span className="ml-1.5 opacity-70">{keys}</span> : null}
           </TooltipContent>
         </Tooltip>

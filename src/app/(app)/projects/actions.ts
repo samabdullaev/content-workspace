@@ -7,6 +7,7 @@ import { loadMyPlan } from "@/lib/data/credits";
 import { INDUSTRY_LABELS, keysOf } from "@/lib/profile-options";
 import { Constants } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
+import { getT } from "@/lib/i18n/server";
 
 export type CreateProjectState = { error?: string; ok?: boolean };
 
@@ -32,20 +33,23 @@ const createSchema = z.object({
 });
 
 export async function createProject(_: CreateProjectState, formData: FormData): Promise<CreateProjectState> {
+  const t = await getT();
   const parsed = createSchema.safeParse({
     name: formData.get("name") ?? "",
     type: formData.get("type") || undefined,
     industry: formData.get("industry") || null,
   });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "") };
 
   const { supabase, userId } = await session();
-  if (!userId) return { error: SESSION_EXPIRED };
+  if (!userId) return { error: t(SESSION_EXPIRED) };
 
   // Brand limit by plan (counts brands you own). The projects_brand_limit trigger is the backstop.
   const plan = await loadMyPlan(supabase);
   if (plan.brands_owned >= plan.max_brands) {
-    return { error: `Your plan includes ${plan.max_brands} brand${plan.max_brands === 1 ? "" : "s"}. Delete one or see Plan & credits.` };
+    return {
+      error: t(plan.max_brands === 1 ? "Your plan includes {count} brand. Delete one or see Plan & credits." : "Your plan includes {count} brands. Delete one or see Plan & credits.", { count: plan.max_brands }),
+    };
   }
 
   const { data: project, error } = await supabase
@@ -56,7 +60,7 @@ export async function createProject(_: CreateProjectState, formData: FormData): 
   if (error) {
     if (error.hint === "brand_limit_reached") return { error: error.message };
     console.error("createProject failed", error);
-    return { error: "Couldn't create the brand. Try again." };
+    return { error: t("Couldn't create the brand. Try again.") };
   }
 
   revalidatePath("/projects");
@@ -66,18 +70,19 @@ export async function createProject(_: CreateProjectState, formData: FormData): 
 
 /** Settings → General. RLS: owners and editors may update the project (can_edit_project). Empty clears it. */
 export async function setProjectIndustry(projectId: string, industry: string): Promise<{ error?: string }> {
-  if (!z.uuid().safeParse(projectId).success) return { error: "Brand not found." };
+  const t = await getT();
+  if (!z.uuid().safeParse(projectId).success) return { error: t("Brand not found.") };
   const parsed = z.enum(keysOf(INDUSTRY_LABELS)).nullable().safeParse(industry || null);
-  if (!parsed.success) return { error: "Pick an industry from the list." };
+  if (!parsed.success) return { error: t("Pick an industry from the list.") };
 
   const { supabase, userId } = await session();
-  if (!userId) return { error: SESSION_EXPIRED };
+  if (!userId) return { error: t(SESSION_EXPIRED) };
   const { data, error } = await supabase.from("projects").update({ industry: parsed.data }).eq("id", projectId).select("id");
   if (error) {
     console.error("setProjectIndustry failed", error);
-    return { error: "Couldn't save. Try again." };
+    return { error: t("Couldn't save. Try again.") };
   }
-  if (data.length === 0) return { error: "Only owners and editors can change the industry." };
+  if (data.length === 0) return { error: t("Only owners and editors can change the industry.") };
 
   revalidatePath(`/projects/${projectId}`, "layout");
   return {};
@@ -101,12 +106,13 @@ function titleFrom(text: string) {
 }
 
 export async function captureIdea(input: z.input<typeof captureSchema>): Promise<CaptureResult> {
+  const t = await getT();
   const parsed = captureSchema.safeParse(input);
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  if (!parsed.success) return { error: t(parsed.error.issues[0]?.message ?? "") };
   const { projectId, text, rubricId } = parsed.data;
 
   const { supabase, userId } = await session();
-  if (!userId) return { error: SESSION_EXPIRED };
+  if (!userId) return { error: t(SESSION_EXPIRED) };
 
   const { data: member } = await supabase
     .from("project_members")
@@ -114,7 +120,7 @@ export async function captureIdea(input: z.input<typeof captureSchema>): Promise
     .eq("project_id", projectId)
     .eq("user_id", userId)
     .maybeSingle();
-  if (!member || member.role === "reviewer") return { error: "You can review posts in this brand, but not add them." };
+  if (!member || member.role === "reviewer") return { error: t("You can review posts in this brand, but not add them.") };
 
   let channelId: string | null = null;
   if (rubricId) {
@@ -125,7 +131,7 @@ export async function captureIdea(input: z.input<typeof captureSchema>): Promise
       .eq("project_id", projectId)
       .eq("active", true)
       .maybeSingle();
-    if (!rubric) return { error: "That rubric isn't available any more. Pick another." };
+    if (!rubric) return { error: t("That rubric isn't available any more. Pick another.") };
     channelId = rubric.channel_id;
   }
 
@@ -145,7 +151,7 @@ export async function captureIdea(input: z.input<typeof captureSchema>): Promise
     .single();
   if (error) {
     console.error("captureIdea failed", error);
-    return { error: "Couldn't save. Try again." };
+    return { error: t("Couldn't save. Try again.") };
   }
 
   revalidateBrand(projectId);
@@ -154,9 +160,10 @@ export async function captureIdea(input: z.input<typeof captureSchema>): Promise
 
 /** Undo a capture: only your own, still-untouched idea. */
 export async function undoCapture(itemId: string): Promise<{ error?: string }> {
-  if (!z.uuid().safeParse(itemId).success) return { error: "Nothing to undo." };
+  const t = await getT();
+  if (!z.uuid().safeParse(itemId).success) return { error: t("Nothing to undo.") };
   const { supabase, userId } = await session();
-  if (!userId) return { error: SESSION_EXPIRED };
+  if (!userId) return { error: t(SESSION_EXPIRED) };
 
   const { data, error } = await supabase
     .from("content_items")
@@ -167,9 +174,9 @@ export async function undoCapture(itemId: string): Promise<{ error?: string }> {
     .select("project_id");
   if (error) {
     console.error("undoCapture failed", error);
-    return { error: "Couldn't undo. Delete it from the plan instead." };
+    return { error: t("Couldn't undo. Delete it from the plan instead.") };
   }
-  if (!data.length) return { error: "That idea has already moved on, so it wasn't removed." };
+  if (!data.length) return { error: t("That idea has already moved on, so it wasn't removed.") };
 
   revalidateBrand(data[0].project_id);
   return {};
@@ -180,9 +187,10 @@ export async function undoCapture(itemId: string): Promise<{ error?: string }> {
 // ---------------------------------------------------------------------------
 
 export async function approveItem(itemId: string): Promise<{ error?: string }> {
-  if (!z.uuid().safeParse(itemId).success) return { error: "Post not found." };
+  const t = await getT();
+  if (!z.uuid().safeParse(itemId).success) return { error: t("Post not found.") };
   const { supabase, userId } = await session();
-  if (!userId) return { error: SESSION_EXPIRED };
+  if (!userId) return { error: t(SESSION_EXPIRED) };
 
   const { data, error } = await supabase
     .from("content_items")
@@ -192,9 +200,9 @@ export async function approveItem(itemId: string): Promise<{ error?: string }> {
     .select("project_id");
   if (error) {
     console.error("approveItem failed", error);
-    return { error: "Couldn't approve. Try again." };
+    return { error: t("Couldn't approve. Try again.") };
   }
-  if (!data.length) return { error: "This post is no longer waiting for review." };
+  if (!data.length) return { error: t("This post is no longer waiting for review.") };
 
   revalidateBrand(data[0].project_id, itemId);
   return {};

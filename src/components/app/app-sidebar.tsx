@@ -50,7 +50,10 @@ import {
 } from "@/components/ui/sidebar";
 import { NAV_GROUPS, placeOf, type NavKey } from "@/components/app/nav-map";
 import { PROJECT_TYPE_LABELS } from "@/lib/constants";
-import { meterLabel, type CreditsMeter } from "@/lib/credits";
+import { formatResetDay, type CreditsMeter } from "@/lib/credits";
+import { LOCALE_LABELS } from "@/lib/i18n/config";
+import { setUiLanguage } from "@/lib/i18n/actions";
+import { useLocale, useT } from "@/components/i18n/i18n-provider";
 import type { ProjectShell } from "@/lib/data/projects";
 import { SidebarToggle } from "@/components/app/sidebar-toggle";
 
@@ -83,7 +86,8 @@ type AppSidebarProps = Omit<ProjectShell, "project" | "setup" | "role"> & {
 
 /** Footer: credits left this month, linking to Plan & credits. */
 function CreditsMeterLink({ meter, active, href }: { meter: CreditsMeter; active: boolean; href: string }) {
-  const label = meterLabel(meter);
+  const t = useT();
+  const label = t("{left} of {total} credits left · resets {date}", { left: meter.left, total: meter.total, date: formatResetDay(meter.resetsAt) });
   const share = meter.total > 0 ? meter.left / meter.total : 0;
   return (
     <SidebarMenu>
@@ -125,6 +129,9 @@ function BrandSquare({ name, size = "md" }: { name: string; size?: "sm" | "md" }
 }
 
 export function AppSidebar({ project, projects, user, setup = null, role = null }: AppSidebarProps) {
+  const t = useT();
+  const locale = useLocale();
+  const otherLocale = locale === "uz" ? "en" : "uz";
   const pathname = usePathname();
   const place = placeOf(pathname);
   const base = project ? `/projects/${project.id}` : null;
@@ -148,9 +155,9 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
                     </span>
                   )}
                   <span className="grid flex-1 text-left leading-tight">
-                    <span className="truncate font-semibold">{project ? project.name : "All brands"}</span>
+                    <span className="truncate font-semibold">{project ? project.name : t("All brands")}</span>
                     <span className="truncate text-xs text-muted-foreground">
-                      {project ? PROJECT_TYPE_LABELS[project.type] : `${projects.length} brand${projects.length === 1 ? "" : "s"}`}
+                      {project ? t(PROJECT_TYPE_LABELS[project.type]) : t(projects.length === 1 ? "{count} brand" : "{count} brands", { count: projects.length })}
                     </span>
                   </span>
                   <ChevronsUpDownIcon className="text-muted-foreground" />
@@ -162,19 +169,19 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
                 <span className="flex size-6 items-center justify-center rounded-md bg-foreground text-white">
                   <LayoutGridIcon className="size-3.5" />
                 </span>
-                <span>All brands</span>
-                {project ? null : <CheckIcon className="ml-auto" aria-label="Current" />}
+                <span>{t("All brands")}</span>
+                {project ? null : <CheckIcon className="ml-auto" aria-label={t("Current")} />}
               </DropdownMenuItem>
               {projects.length > 0 ? (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuGroup>
-                    <DropdownMenuLabel>Brands</DropdownMenuLabel>
+                    <DropdownMenuLabel>{t("Brands")}</DropdownMenuLabel>
                     {projects.map((p) => (
                       <DropdownMenuItem key={p.id} render={<Link href={`/projects/${p.id}/plan`} />}>
                         <BrandSquare name={p.name} size="sm" />
                         <span className="truncate">{p.name}</span>
-                        {p.id === project?.id ? <CheckIcon className="ml-auto" aria-label="Current" /> : null}
+                        {p.id === project?.id ? <CheckIcon className="ml-auto" aria-label={t("Current")} /> : null}
                       </DropdownMenuItem>
                     ))}
                   </DropdownMenuGroup>
@@ -182,7 +189,7 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
               ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuItem render={<Link href="/projects?new=1" />}>
-                <PlusIcon /> New brand
+                <PlusIcon /> {t("New brand")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
@@ -195,7 +202,7 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
       <SidebarContent>
         {base ? null : (
           <SidebarGroup>
-            <SidebarGroupLabel>Brands</SidebarGroupLabel>
+            <SidebarGroupLabel>{t("Brands")}</SidebarGroupLabel>
             <SidebarMenu>
               {projects.map((p, i) => (
                 <SidebarMenuItem key={p.id}>
@@ -203,7 +210,7 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
                     <BrandSquare name={p.name} size="sm" />
                     <span className="truncate">{p.name}</span>
                     {i < 9 ? (
-                      <kbd className="ml-auto rounded-[5px] border bg-white px-1.5 font-sans text-[11px] text-muted-foreground" title={`Press ${i + 1}`}>
+                      <kbd className="ml-auto rounded-[5px] border bg-white px-1.5 font-sans text-[11px] text-muted-foreground" title={t("Press {key}", { key: i + 1 })}>
                         {i + 1}
                       </kbd>
                     ) : null}
@@ -211,9 +218,9 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
                 </SidebarMenuItem>
               ))}
               <SidebarMenuItem>
-                <SidebarMenuButton tooltip="New brand" className="text-muted-foreground" render={<Link href="/projects?new=1" />}>
+                <SidebarMenuButton tooltip={t("New brand")} className="text-muted-foreground" render={<Link href="/projects?new=1" />}>
                   <PlusIcon />
-                  <span>New brand</span>
+                  <span>{t("New brand")}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
@@ -222,20 +229,20 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
         {base
           ? NAV_GROUPS.map((group) => (
               <SidebarGroup key={group.id} className="py-1">
-                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                <SidebarGroupLabel>{t(group.label)}</SidebarGroupLabel>
                 <SidebarMenu>
                   {group.items.map((item) => {
                     const Icon = ICONS[item.key];
                     return (
                       <SidebarMenuItem key={item.key}>
                         <SidebarMenuButton
-                          tooltip={`${item.label}: ${item.hint}`}
+                          tooltip={`${t(item.label)}: ${t(item.hint)}`}
                           isActive={place === item.key}
                           className={ACTIVE}
                           render={<Link href={`${base}/${item.path}`} />}
                         >
                           <Icon />
-                          <span>{item.label}</span>
+                          <span>{t(item.label)}</span>
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                     );
@@ -250,23 +257,23 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
           {base && setup ? (
             <SidebarMenuItem>
               <SidebarMenuButton
-                tooltip={`Finish setup: ${setup.done} of ${setup.total} done`}
+                tooltip={t("Finish setup: {done} of {total} done", { done: setup.done, total: setup.total })}
                 isActive={place === "setup"}
                 className={ACTIVE}
                 render={<Link href={`${base}/start`} />}
               >
                 <ListChecksIcon />
-                <span>Finish setup</span>
+                <span>{t("Finish setup")}</span>
               </SidebarMenuButton>
-              <SidebarMenuBadge aria-label={`${setup.done} of ${setup.total} steps done`}>
+              <SidebarMenuBadge aria-label={t("{done} of {total} steps done", { done: setup.done, total: setup.total })}>
                 {setup.done}/{setup.total}
               </SidebarMenuBadge>
             </SidebarMenuItem>
           ) : null}
           <SidebarMenuItem>
-            <SidebarMenuButton tooltip="Settings" isActive={place === "settings"} className={ACTIVE} render={<Link href={settingsHref} />}>
+            <SidebarMenuButton tooltip={t("Settings")} isActive={place === "settings"} className={ACTIVE} render={<Link href={settingsHref} />}>
               <SettingsIcon />
-              <span>Settings</span>
+              <span>{t("Settings")}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -286,10 +293,13 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
             }
           />
           <DropdownMenuContent align="start" side="top" className="w-56">
-            <DropdownMenuItem render={<Link href="/projects" />}>All brands</DropdownMenuItem>
-            <DropdownMenuItem render={<Link href={settingsHref} />}>Settings</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href="/projects" />}>{t("All brands")}</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={settingsHref} />}>{t("Settings")}</DropdownMenuItem>
+            <DropdownMenuItem lang={otherLocale} onClick={() => void setUiLanguage(otherLocale)}>
+              {LOCALE_LABELS[otherLocale]}
+            </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => void signOut()}>Sign out</DropdownMenuItem>
+            <DropdownMenuItem onClick={() => void signOut()}>{t("Sign out")}</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </SidebarFooter>

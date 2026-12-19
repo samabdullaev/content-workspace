@@ -3,11 +3,13 @@
 import { ExternalLinkIcon, PlusIcon, XIcon } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { AiMark } from "@/components/brand/logo";
+import { useT } from "@/components/i18n/i18n-provider";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { FORMAT_LABELS, GOAL_LABELS, PLATFORMS } from "@/lib/constants";
+import type { T } from "@/lib/i18n/translate";
 import type { MarketBriefRow } from "@/lib/research/brief";
 import type { ChannelStats } from "@/lib/research/channel-stats";
 import { cn } from "@/lib/utils";
@@ -22,6 +24,7 @@ type Basis = "evidence" | "assumption";
 
 /** Evidence vs assumption, always as visible text (never colour or hover alone). */
 export function BasisTag({ basis }: { basis: Basis }) {
+  const t = useT();
   return (
     <span
       className={cn(
@@ -29,7 +32,7 @@ export function BasisTag({ basis }: { basis: Basis }) {
         basis === "evidence" ? "bg-[#e5f6ec] text-[#18794e]" : "bg-muted text-muted-foreground",
       )}
     >
-      {basis === "evidence" ? "Evidence" : "Assumption"}
+      {basis === "evidence" ? t("Evidence") : t("Assumption")}
     </span>
   );
 }
@@ -45,6 +48,7 @@ function hostLabel(url: string) {
 
 /** Numbered source links for one claim; numbers point into the Sources list. */
 function Cites({ urls, index }: { urls: string[]; index: Map<string, number> }) {
+  const t = useT();
   if (urls.length === 0) return null;
   return (
     <span className="ml-1 inline-flex flex-wrap gap-1 align-baseline">
@@ -55,7 +59,7 @@ function Cites({ urls, index }: { urls: string[]; index: Map<string, number> }) 
           target="_blank"
           rel="noopener noreferrer"
           className="text-xs font-medium text-brand-ink underline-offset-2 hover:underline"
-          aria-label={`Source: ${hostLabel(url)}`}
+          aria-label={t("Source: {host}", { host: hostLabel(url) })}
         >
           [{index.get(url) ?? "↗"}]
         </a>
@@ -64,18 +68,19 @@ function Cites({ urls, index }: { urls: string[]; index: Map<string, number> }) 
   );
 }
 
-const nf = (n: number | null, suffix = "") => (n === null ? "not shown" : `${n.toLocaleString("en-US")}${suffix}`);
+const nf = (t: T, n: number | null, suffix = "") => (n === null ? t("not shown") : `${n.toLocaleString("en-US")}${suffix ? t(suffix) : ""}`);
 
 function ChannelStatsCard({ stats }: { stats: ChannelStats }) {
+  const t = useT();
   const c = stats.counts;
   const n = stats.postsRead;
   const rows: [string, string][] = [
-    ["Subscribers", nf(stats.subscribers)],
-    ["Posts per week", nf(stats.postsPerWeek)],
-    ["Median views", nf(stats.medianViews)],
-    ["Median reach", nf(stats.medianReachPct, "% of subscribers")],
-    ["Median reactions", nf(stats.medianReactions)],
-    ["Median length", nf(stats.medianChars, " characters")],
+    [t("Subscribers"), nf(t, stats.subscribers)],
+    [t("Posts per week"), nf(t, stats.postsPerWeek)],
+    [t("Median views"), nf(t, stats.medianViews)],
+    [t("Median reach"), nf(t, stats.medianReachPct, "% of subscribers")],
+    [t("Median reactions"), nf(t, stats.medianReactions)],
+    [t("Median length"), nf(t, stats.medianChars, " characters")],
   ];
   return (
     <div className="flex min-w-0 flex-col gap-3 rounded-xl border p-3">
@@ -94,21 +99,25 @@ function ChannelStatsCard({ stats }: { stats: ChannelStats }) {
         ))}
       </dl>
       <p className="text-xs text-muted-foreground">
-        Last {n} posts: {c.textOnly} text only, {c.photo} photo, {c.video} video, {c.poll} poll, {c.forwarded} forwarded; {c.boldOpening} open with a
-        bold header, {c.withEmoji} use emoji.
-        {stats.busiestWeekdays.length > 0 ? ` Posts most on ${stats.busiestWeekdays.join(" and ")}.` : ""}
+        {t(
+          "Last {count} posts: {textOnly} text only, {photo} photo, {video} video, {poll} poll, {forwarded} forwarded; {boldOpening} open with a bold header, {withEmoji} use emoji.",
+          { count: n, textOnly: c.textOnly, photo: c.photo, video: c.video, poll: c.poll, forwarded: c.forwarded, boldOpening: c.boldOpening, withEmoji: c.withEmoji },
+        )}
+        {stats.busiestWeekdays.length > 0
+          ? ` ${t("Posts most on {days}.", { days: stats.busiestWeekdays.map((d) => t(d)).join(` ${t("and")} `) })}`
+          : ""}
       </p>
       {stats.topPosts.length > 0 ? (
         <div className="flex flex-col gap-1.5">
-          <p className="text-xs font-medium">Top posts by views</p>
+          <p className="text-xs font-medium">{t("Top posts by views")}</p>
           <ol className="flex flex-col gap-1.5">
             {stats.topPosts.map((p, i) => (
               <li key={p.url ?? i} className="rounded-lg bg-panel p-2 text-xs">
-                <span className="font-medium tabular-nums">{p.views.toLocaleString("en-US")} views</span>
-                {p.reactions !== null ? <span className="text-muted-foreground"> · {p.reactions} reactions</span> : null}
+                <span className="font-medium tabular-nums">{t("{count} views", { count: p.views.toLocaleString("en-US") })}</span>
+                {p.reactions !== null ? <span className="text-muted-foreground"> · {t("{count} reactions", { count: p.reactions })}</span> : null}
                 {p.url ? (
                   <a href={p.url} target="_blank" rel="noopener noreferrer" className="ml-1 text-brand-ink underline-offset-2 hover:underline">
-                    open
+                    {t("open")}
                   </a>
                 ) : null}
                 <p className="mt-1 line-clamp-3 break-words whitespace-pre-line text-muted-foreground">{p.excerpt}</p>
@@ -117,15 +126,18 @@ function ChannelStatsCard({ stats }: { stats: ChannelStats }) {
           </ol>
         </div>
       ) : null}
-      <p className="text-[11px] text-muted-foreground">{stats.source}. Newer posts have had less time to collect views.</p>
+      <p className="text-[11px] text-muted-foreground">
+        {t(stats.source)}. {t("Newer posts have had less time to collect views.")}
+      </p>
     </div>
   );
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const t = useT();
   return (
     <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-semibold">{title}</h3>
+      <h3 className="text-sm font-semibold">{t(title)}</h3>
       {children}
     </section>
   );
@@ -133,6 +145,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 /** The brief. "summary" (setup step): insights, pillars, sources. "full" (Brand brain): everything. */
 export function BriefView({ row, variant }: { row: MarketBriefRow; variant: "summary" | "full" }) {
+  const t = useT();
   const { brief, sources, channel_stats: stats } = row;
   const index = new Map(sources.map((s, i) => [s.url, i + 1]));
   const failed = row.inputs.failed ?? [];
@@ -166,15 +179,15 @@ export function BriefView({ row, variant }: { row: MarketBriefRow; variant: "sum
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-medium break-words">{p.name}</span>
                 <BasisTag basis={p.basis} />
-                <span className="ml-auto font-mono text-xs text-muted-foreground">{p.per_month}/mo</span>
+                <span className="ml-auto font-mono text-xs text-muted-foreground">{t("{count}/mo", { count: p.per_month })}</span>
               </div>
               <p className="text-sm break-words">{p.description}</p>
               <p className="text-xs break-words text-brand-ink">
-                Why: {p.why}
+                {t("Why:")} {p.why}
                 <Cites urls={p.source_urls} index={index} />
               </p>
               <p className="text-xs break-words text-muted-foreground">
-                {GOAL_LABELS[p.goal]} · {FORMAT_LABELS[p.format]} · e.g. “{p.example}”
+                {t(GOAL_LABELS[p.goal])} · {t(FORMAT_LABELS[p.format])} · {t("e.g. “{example}”", { example: p.example })}
               </p>
               {p.best_format_by_platform.length > 0 ? (
                 <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
@@ -203,7 +216,7 @@ export function BriefView({ row, variant }: { row: MarketBriefRow; variant: "sum
           ) : null}
           {failed.length > 0 ? (
             <p className="text-xs text-muted-foreground">
-              Couldn&apos;t read: {failed.map((f) => `@${f.handle} (${f.error})`).join("; ")}
+              {t("Couldn't read:")} {failed.map((f) => `@${f.handle} (${f.error})`).join("; ")}
             </p>
           ) : null}
 
@@ -229,11 +242,11 @@ export function BriefView({ row, variant }: { row: MarketBriefRow; variant: "sum
                     ) : null}
                   </div>
                   <p className="break-words">
-                    <span className="text-muted-foreground">Posts: </span>
+                    <span className="text-muted-foreground">{t("Posts:")} </span>
                     {c.what_they_post}
                   </p>
                   <p className="break-words">
-                    <span className="text-muted-foreground">What seems to work: </span>
+                    <span className="text-muted-foreground">{t("What seems to work:")} </span>
                     {c.what_seems_to_work}
                     <Cites urls={c.source_urls} index={index} />
                   </p>
@@ -272,14 +285,14 @@ export function BriefView({ row, variant }: { row: MarketBriefRow; variant: "sum
 
           {brief.limits ? (
             <p className="rounded-xl bg-panel p-3 text-xs break-words text-muted-foreground">
-              <span className="font-medium text-foreground">Limits: </span>
+              <span className="font-medium text-foreground">{t("Limits:")} </span>
               {brief.limits}
             </p>
           ) : null}
         </>
       ) : null}
 
-      <Section title={`Sources (${sources.length})`}>
+      <Section title={t("Sources ({count})", { count: sources.length })}>
         {sources.length > 0 ? (
           <ol className="flex flex-col gap-1 text-xs">
             {sources.map((s, i) => (
@@ -292,10 +305,10 @@ export function BriefView({ row, variant }: { row: MarketBriefRow; variant: "sum
             ))}
           </ol>
         ) : (
-          <p className="text-xs text-muted-foreground">No sources could be verified; treat every point as an assumption.</p>
+          <p className="text-xs text-muted-foreground">{t("No sources could be verified; treat every point as an assumption.")}</p>
         )}
         <p className="text-[11px] text-muted-foreground">
-          Postbrain keeps a link only if web search actually returned it or it&apos;s a channel we read; anything else is marked as an assumption.
+          {t("Postbrain keeps a link only if web search actually returned it or it's a channel we read; anything else is marked as an assumption.")}
         </p>
       </Section>
     </div>
@@ -310,6 +323,7 @@ const STAGES = [
 
 /** Shown while a run is in progress. Stages are typical timings, not live status. */
 function ResearchProgress() {
+  const t = useT();
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     const started = Date.now();
@@ -321,10 +335,10 @@ function ResearchProgress() {
     <div role="status" className="flex flex-col gap-2 rounded-xl bg-brand-soft/40 p-3 text-sm">
       <p className="flex items-center gap-2">
         <AiMark className="size-6 motion-safe:animate-pulse" />
-        <span>{stage.text}</span>
+        <span>{t(stage.text)}</span>
         <span className="ml-auto text-xs text-muted-foreground tabular-nums">{seconds}s</span>
       </p>
-      <p className="text-xs text-muted-foreground">This usually takes 1–2 minutes. Keep this tab open.</p>
+      <p className="text-xs text-muted-foreground">{t("This usually takes 1–2 minutes. Keep this tab open.")}</p>
     </div>
   );
 }
@@ -343,6 +357,7 @@ export function ResearchForm({
   onCancel?: () => void;
   submitLabel?: string;
 }) {
+  const t = useT();
   const [channels, setChannels] = useState<string[]>(() => {
     const start = (initial?.handles ?? []).map((h) => `@${h}`);
     return start.length > 0 ? start : [""];
@@ -356,7 +371,7 @@ export function ResearchForm({
     setError(undefined);
     startRunning(async () => {
       const result = await runResearch({ projectId, channels: channels.map((c) => c.trim()).filter(Boolean), notes });
-      if (result.error || !result.brief) return setError(result.error ?? "No brief came back. Try again.");
+      if (result.error || !result.brief) return setError(result.error ?? t("No brief came back. Try again."));
       onDone(result.brief);
     });
   }
@@ -364,20 +379,20 @@ export function ResearchForm({
   return (
     <form onSubmit={run} className="flex flex-col gap-4">
       <fieldset className="flex flex-col gap-2" disabled={running}>
-        <legend className="mb-1 text-sm font-medium">Competitor or similar Telegram channels (optional)</legend>
+        <legend className="mb-1 text-sm font-medium">{t("Competitor or similar Telegram channels (optional)")}</legend>
         <p className="text-xs text-muted-foreground">
-          Public channels only, up to {MAX_CHANNELS}. Postbrain reads their recent posts from Telegram&apos;s public preview and counts views and formats.
+          {t("Public channels only, up to {max}. Postbrain reads their recent posts from Telegram's public preview and counts views and formats.", { max: MAX_CHANNELS })}
         </p>
         {channels.map((value, i) => (
           <div key={i} className="flex items-center gap-2">
             <Label htmlFor={`market-channel-${i}`} className="sr-only">
-              Channel {i + 1}
+              {t("Channel {number}", { number: i + 1 })}
             </Label>
             <Input
               id={`market-channel-${i}`}
               value={value}
               onChange={(e) => setChannels((list) => list.map((v, j) => (j === i ? e.target.value : v)))}
-              placeholder="@channel or t.me/channel"
+              placeholder={t("@channel or t.me/channel")}
               autoComplete="off"
               maxLength={200}
             />
@@ -386,7 +401,7 @@ export function ResearchForm({
                 type="button"
                 variant="ghost"
                 size="icon"
-                aria-label={`Remove channel ${i + 1}`}
+                aria-label={t("Remove channel {number}", { number: i + 1 })}
                 onClick={() => setChannels((list) => list.filter((_, j) => j !== i))}
               >
                 <XIcon />
@@ -396,24 +411,24 @@ export function ResearchForm({
         ))}
         {channels.length < MAX_CHANNELS ? (
           <Button type="button" variant="ghost" size="sm" className="self-start" onClick={() => setChannels((list) => [...list, ""])}>
-            <PlusIcon /> Add channel
+            <PlusIcon /> {t("Add channel")}
           </Button>
         ) : null}
       </fieldset>
 
       <div className="flex flex-col gap-1.5">
-        <Label htmlFor="market-notes">Website or market notes (optional)</Label>
+        <Label htmlFor="market-notes">{t("Website or market notes (optional)")}</Label>
         <Textarea
           id="market-notes"
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
-          placeholder="Your website, country, who you compete with, what you've seen work…"
+          placeholder={t("Your website, country, who you compete with, what you've seen work…")}
           maxLength={MAX_NOTES}
           disabled={running}
           rows={3}
         />
         <p className="text-xs text-muted-foreground">
-          Postbrain searches the web through Claude (up to 5 searches) and cites what it finds. Uses AI credits from your plan.
+          {t("Postbrain searches the web through Claude (up to 5 searches) and cites what it finds. Uses AI credits from your plan.")}
         </p>
       </div>
 
@@ -426,11 +441,11 @@ export function ResearchForm({
 
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={running}>
-          {running ? "Researching…" : submitLabel}
+          {running ? t("Researching…") : t(submitLabel)}
         </Button>
         {onCancel && !running ? (
           <Button type="button" variant="ghost" onClick={onCancel}>
-            Cancel
+            {t("Cancel")}
           </Button>
         ) : null}
       </div>

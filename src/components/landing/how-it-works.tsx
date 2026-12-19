@@ -1,7 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { AiMark, TelegramMark } from "@/components/brand/logo";
+import type { Locale } from "@/lib/i18n/config";
+import { makeT, type T } from "@/lib/i18n/translate";
 import { cn } from "@/lib/utils";
 import { SectionHeading } from "./section-heading";
 
@@ -26,24 +28,24 @@ const STEPS = [
   },
 ];
 
-function BrandVisual() {
+function BrandVisual({ t }: { t: T }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="text-sm font-semibold">UzTech · Brand brain</div>
+      <div className="text-sm font-semibold">UzTech · {t("Brand brain")}</div>
       {[
         ["Message", "Uzbeks in the UK, learning tech together"],
         ["Tone", "Warm, humble, always “we”"],
         ["Audience", "Students, engineers, career switchers"],
       ].map(([k, v]) => (
         <div key={k} className="flex justify-between gap-4 rounded-xl border bg-card px-3.5 py-2.5 text-[13px]">
-          <span className="text-muted-foreground">{k}</span>
-          <span className="text-right font-medium">{v}</span>
+          <span className="text-muted-foreground">{t(k)}</span>
+          <span className="text-right font-medium">{t(v)}</span>
         </div>
       ))}
       <div className="flex flex-wrap gap-1.5">
         {["Never: clickbait", "Never: “guarantee”", "Never: politics"].map((rule) => (
           <span key={rule} className="rounded-full bg-[#ffe9ee] px-2.5 py-1 text-xs text-[#a8264b]">
-            {rule}
+            {t(rule)}
           </span>
         ))}
       </div>
@@ -51,14 +53,14 @@ function BrandVisual() {
   );
 }
 
-function PlanVisual() {
+function PlanVisual({ t }: { t: T }) {
   const cells = ["#fff4d6", "#fff", "#e6f0ff", "#fff", "#efeafe", "#ffe9ee", "#fff", "#fff", "#e5f6ec", "#fff", "#fff4d6", "#fff", "#ffede5", "#fff", "#e6f0ff", "#fff", "#fff", "#efeafe", "#fff", "#fff4d6", "#fff"];
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2.5 rounded-xl bg-[#efede9] px-3 py-2 text-[13px]">
         <AiMark />
         <span>
-          <b>5 new ideas</b> <span className="text-muted-foreground">for December</span>
+          <b>{t("5 new ideas")}</b> <span className="text-muted-foreground">{t("for December")}</span>
         </span>
       </div>
       <div className="grid grid-cols-7 gap-1.5">
@@ -67,34 +69,34 @@ function PlanVisual() {
         ))}
       </div>
       <div className="flex gap-1.5 text-xs">
-        <span className="rounded-full bg-[#fff4d6] px-2.5 py-1 text-[#7a5600]">Recap ×4</span>
-        <span className="rounded-full bg-[#e6f0ff] px-2.5 py-1 text-[#1f57b8]">Events ×4</span>
-        <span className="rounded-full bg-[#efeafe] px-2.5 py-1 text-[#5b3fc4]">Article ×4</span>
+        <span className="rounded-full bg-[#fff4d6] px-2.5 py-1 text-[#7a5600]">{t("Recap")} ×4</span>
+        <span className="rounded-full bg-[#e6f0ff] px-2.5 py-1 text-[#1f57b8]">{t("Events")} ×4</span>
+        <span className="rounded-full bg-[#efeafe] px-2.5 py-1 text-[#5b3fc4]">{t("Article")} ×4</span>
       </div>
     </div>
   );
 }
 
-function DraftVisual() {
+function DraftVisual({ t }: { t: T }) {
   return (
     <div className="flex flex-col gap-2.5">
       <div className="grid grid-cols-3 gap-2 text-xs">
-        <span className="rounded-xl border bg-card p-2.5 text-muted-foreground">Typical</span>
-        <span className="rounded-xl border-[1.5px] border-foreground bg-card p-2.5 font-medium">Bold ✓</span>
-        <span className="rounded-xl border bg-card p-2.5 text-muted-foreground">Rare</span>
+        <span className="rounded-xl border bg-card p-2.5 text-muted-foreground">{t("Typical")}</span>
+        <span className="rounded-xl border-[1.5px] border-foreground bg-card p-2.5 font-medium">{t("Bold")} ✓</span>
+        <span className="rounded-xl border bg-card p-2.5 text-muted-foreground">{t("Rare")}</span>
       </div>
       <p className="rounded-xl border bg-card p-3.5 text-[13.5px] leading-relaxed">
         40 kishi. 3 soat. Stullar yetmadi. Eng yaxshi savolni hech qachon kod yozmagan qatnashchi berdi.
       </p>
       <div className="rounded-xl border border-[#ffd3bf] bg-[#fff4ee] p-3 text-[13px]">
-        <div className="text-xs font-semibold text-brand-ink">New voice rule from your edit</div>
-        <div className="mt-1 font-medium">Never open with a greeting. Start with the number.</div>
+        <div className="text-xs font-semibold text-brand-ink">{t("New voice rule from your edit")}</div>
+        <div className="mt-1 font-medium">{t("Never open with a greeting. Start with the number.")}</div>
       </div>
     </div>
   );
 }
 
-function PublishVisual() {
+function PublishVisual({ t }: { t: T }) {
   return (
     <div className="flex flex-col gap-3">
       <div className="rounded-2xl bg-[#dce8f2] p-3.5">
@@ -107,9 +109,9 @@ function PublishVisual() {
       <div className="flex items-center gap-2.5 rounded-xl border bg-card px-3.5 py-2.5 text-[13px]">
         <TelegramMark />
         <span className="flex-1">
-          <b>@UzTechUK</b> <span className="text-muted-foreground">· Mon 10:00</span>
+          <b>@UzTechUK</b> <span className="text-muted-foreground">· {t("Mon 10:00")}</span>
         </span>
-        <span className="rounded-full bg-[#e5f6ec] px-2.5 py-0.5 text-xs font-medium text-[#18794e]">✓ Scheduled</span>
+        <span className="rounded-full bg-[#e5f6ec] px-2.5 py-0.5 text-xs font-medium text-[#18794e]">✓ {t("Scheduled")}</span>
       </div>
     </div>
   );
@@ -117,16 +119,17 @@ function PublishVisual() {
 
 const VISUALS = [BrandVisual, PlanVisual, DraftVisual, PublishVisual];
 
-export function HowItWorks() {
+export function HowItWorks({ locale }: { locale: Locale }) {
+  const t = useMemo(() => makeT(locale), [locale]);
   const [active, setActive] = useState(0);
   const Visual = VISUALS[active];
 
   return (
     <section id="how" className="mx-auto max-w-6xl scroll-mt-24 px-4 pb-26 sm:px-6">
       <SectionHeading
-        eyebrow="How it works"
-        title="From scattered notes to a month of posts"
-        description="No blank prompt box. You bring what actually happened. Postbrain turns it into posts that sound like you."
+        eyebrow={t("How it works")}
+        title={t("From scattered notes to a month of posts")}
+        description={t("No blank prompt box. You bring what actually happened. Postbrain turns it into posts that sound like you.")}
       />
       <div className="group grid items-start gap-6 lg:grid-cols-2 lg:gap-10">
         <ol className="flex flex-col gap-2">
@@ -147,7 +150,7 @@ export function HowItWorks() {
                     0{i + 1}
                   </span>
                   <span className="flex-1">
-                    <span className={cn("block font-heading text-lg font-semibold", !isActive && "text-muted-foreground")}>{step.title}</span>
+                    <span className={cn("block font-heading text-lg font-semibold", !isActive && "text-muted-foreground")}>{t(step.title)}</span>
                     <span
                       className={cn(
                         "grid transition-[grid-template-rows,opacity] duration-300 motion-reduce:transition-none",
@@ -155,7 +158,7 @@ export function HowItWorks() {
                       )}
                     >
                       <span className="overflow-hidden">
-                        <span className="block pt-1.5 text-[15px] leading-relaxed text-muted-foreground">{step.text}</span>
+                        <span className="block pt-1.5 text-[15px] leading-relaxed text-muted-foreground">{t(step.text)}</span>
                       </span>
                     </span>
                   </span>
@@ -180,7 +183,7 @@ export function HowItWorks() {
             key={active}
             className="min-h-80 rounded-2xl border bg-panel p-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2 motion-safe:duration-300"
           >
-            <Visual />
+            <Visual t={t} />
           </div>
         </div>
       </div>

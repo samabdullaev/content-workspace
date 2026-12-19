@@ -1,5 +1,6 @@
 import { Suspense } from "react";
-import { PageBody, PageHeader } from "@/components/app/page-header";
+import { PageBody } from "@/components/app/page-header";
+import { TPageHeader } from "@/components/i18n/translated-page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadLatestBrief } from "@/lib/research/brief";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +27,7 @@ export const maxDuration = 300;
 export default function MarketPage({ params }: PageProps<"/projects/[projectId]/market">) {
   return (
     <PageBody>
-      <PageHeader title="Market" description="What works in your niche: audience, competitors and pillars, with the sources behind them." />
+      <TPageHeader title="Market" description="What works in your niche: audience, competitors and pillars, with the sources behind them." />
       <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
         <Market params={params} />
       </Suspense>

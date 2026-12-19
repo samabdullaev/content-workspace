@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { EmptyState } from "@/components/app/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useT } from "@/components/i18n/i18n-provider";
 import { PLATFORMS, RUBRIC_COLOR_STYLES } from "@/lib/constants";
 import { saveSubscribers } from "./actions";
 import { LogRow, parseCount } from "./log-row";
@@ -30,9 +31,10 @@ export type ChannelSize = {
 };
 
 function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+  const t = useT();
   return (
     <div className="flex min-w-0 flex-col gap-0.5 rounded-2xl border bg-card p-4">
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="text-xs font-medium text-muted-foreground">{t(label)}</span>
       <span className="font-heading text-xl font-semibold tabular-nums">{value}</span>
       {hint ? <span className="text-xs text-muted-foreground">{hint}</span> : null}
     </div>
@@ -42,43 +44,48 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 const NOT_ENOUGH = "Not enough data yet";
 
 function Summary({ summary, rubricOf }: { summary: ResultsSummary; rubricOf: Map<string, ResultsRubric> }) {
+  const t = useT();
   const s = summary;
   const viewsPosts = s.rubrics.reduce((n, r) => n + r.withViews, 0);
   return (
-    <section aria-label="Summary" className="flex flex-col gap-3">
+    <section aria-label={t("Summary")} className="flex flex-col gap-3">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat label="Views" value={formatCount(s.totals.views)} hint={`${s.totals.reactions} reactions · ${s.totals.shares} shares`} />
+        <Stat label="Views" value={formatCount(s.totals.views)} hint={t("{reactions} reactions · {shares} shares", { reactions: s.totals.reactions, shares: s.totals.shares })} />
         <Stat
           label="Median views"
           value={s.medianViews === null ? "–" : formatCount(s.medianViews)}
-          hint={s.medianViews === null ? `${NOT_ENOUGH} (${viewsPosts}/${MIN_POSTS} posts)` : `across ${viewsPosts} posts`}
+          hint={
+            s.medianViews === null
+              ? `${t(NOT_ENOUGH)} (${t("{count}/{min} posts", { count: viewsPosts, min: MIN_POSTS })})`
+              : t("across {count} posts", { count: viewsPosts })
+          }
         />
         <Stat
           label="Views ÷ subscribers"
           value={s.medianReach === null ? "–" : formatPercent(s.medianReach)}
-          hint={s.medianReach === null ? `Needs ${MIN_POSTS} posts and a channel size` : "median per post"}
+          hint={s.medianReach === null ? t("Needs {min} posts and a channel size", { min: MIN_POSTS }) : t("median per post")}
         />
-        <Stat label="Felt right" value={`${s.feltRight.up} · ${s.feltRight.down}`} hint="yes · no" />
+        <Stat label="Felt right" value={`${s.feltRight.up} · ${s.feltRight.down}`} hint={t("yes · no")} />
       </div>
 
       {s.best && s.worst ? (
         <div className="grid gap-3 md:grid-cols-2">
           <p className="min-w-0 rounded-2xl border bg-card p-4 text-sm">
-            <span className="block text-xs font-medium text-muted-foreground">Best post</span>
+            <span className="block text-xs font-medium text-muted-foreground">{t("Best post")}</span>
             <span className="break-words">{s.best.title}</span>{" "}
-            <span className="font-mono text-muted-foreground tabular-nums">{formatCount(s.best.latest!.views!)} views</span>
+            <span className="font-mono text-muted-foreground tabular-nums">{t("{count} views", { count: formatCount(s.best.latest!.views!) })}</span>
           </p>
           <p className="min-w-0 rounded-2xl border bg-card p-4 text-sm">
-            <span className="block text-xs font-medium text-muted-foreground">Lowest post</span>
+            <span className="block text-xs font-medium text-muted-foreground">{t("Lowest post")}</span>
             <span className="break-words">{s.worst.title}</span>{" "}
-            <span className="font-mono text-muted-foreground tabular-nums">{formatCount(s.worst.latest!.views!)} views</span>
+            <span className="font-mono text-muted-foreground tabular-nums">{t("{count} views", { count: formatCount(s.worst.latest!.views!) })}</span>
           </p>
         </div>
       ) : null}
 
       {s.rubrics.length > 0 ? (
         <div className="rounded-2xl border bg-card p-4">
-          <h2 className="text-xs font-medium text-muted-foreground">Median views by pillar</h2>
+          <h2 className="text-xs font-medium text-muted-foreground">{t("Median views by pillar")}</h2>
           <ul className="mt-2 flex flex-col divide-y">
             {s.rubrics.map((r) => {
               const rubric = r.rubricId ? rubricOf.get(r.rubricId) : undefined;
@@ -90,13 +97,13 @@ function Summary({ summary, rubricOf }: { summary: ResultsSummary; rubricOf: Map
                       className="size-2 shrink-0 rounded-full bg-muted-foreground/40"
                       style={rubric ? { backgroundColor: RUBRIC_COLOR_STYLES[rubric.color].bar } : undefined}
                     />
-                    <span className="truncate">{rubric?.name ?? "No rubric"}</span>
+                    <span className="truncate">{rubric?.name ?? t("No rubric")}</span>
                   </span>
-                  <span className="text-xs text-muted-foreground">{r.posts} published</span>
+                  <span className="text-xs text-muted-foreground">{t("{count} published", { count: r.posts })}</span>
                   <span className="w-full text-right font-mono tabular-nums sm:w-auto sm:min-w-40">
                     {r.medianViews === null ? (
                       <span className="font-sans text-xs text-muted-foreground">
-                        {NOT_ENOUGH} ({r.withViews}/{MIN_POSTS})
+                        {t(NOT_ENOUGH)} ({r.withViews}/{MIN_POSTS})
                       </span>
                     ) : (
                       formatCount(r.medianViews)
@@ -113,6 +120,7 @@ function Summary({ summary, rubricOf }: { summary: ResultsSummary; rubricOf: Map
 }
 
 function ChannelSizeRow({ projectId, size, editable }: { projectId: string; size: ChannelSize; editable: boolean }) {
+  const t = useT();
   const [value, setValue] = useState("");
   const [pending, startTransition] = useTransition();
   const { channel } = size;
@@ -121,7 +129,7 @@ function ChannelSizeRow({ projectId, size, editable }: { projectId: string; size
     event.preventDefault();
     const n = parseCount(value);
     if (n === null || Number.isNaN(n)) {
-      toast.error("Enter the subscriber count as a whole number.");
+      toast.error(t("Enter the subscriber count as a whole number."));
       return;
     }
     startTransition(async () => {
@@ -137,23 +145,25 @@ function ChannelSizeRow({ projectId, size, editable }: { projectId: string; size
         <p className="truncate text-sm font-medium">{channel.name}</p>
         <p className="text-xs text-muted-foreground">
           {PLATFORMS[channel.platform].label}
-          {size.subscribers === null ? " · size not logged yet" : ` · ${size.subscribers.toLocaleString("en-GB")} subscribers (${size.capturedLabel})`}
+          {size.subscribers === null
+            ? ` · ${t("size not logged yet")}`
+            : ` · ${t("{count} subscribers ({date})", { count: size.subscribers.toLocaleString("en-GB"), date: size.capturedLabel ?? "" })}`}
         </p>
       </div>
       {editable ? (
         <form onSubmit={save} className="flex gap-2">
           <Input
-            aria-label={`Subscribers of ${channel.name} today`}
+            aria-label={t("Subscribers of {name} today", { name: channel.name })}
             inputMode="numeric"
             autoComplete="off"
-            placeholder={size.loggedThisMonth ? "Correct" : "Subscribers"}
+            placeholder={size.loggedThisMonth ? t("Correct") : t("Subscribers")}
             value={value}
             onChange={(e) => setValue(e.target.value)}
             className="h-8 w-40 text-right font-mono tabular-nums"
           />
           <Button type="submit" size="sm" variant={size.loggedThisMonth ? "outline" : "default"} disabled={pending || !value.trim()}>
             {pending ? <Loader2Icon className="animate-spin" /> : null}
-            Save
+            {t("Save")}
           </Button>
         </form>
       ) : null}
@@ -186,6 +196,7 @@ export function ResultsView({
   channelSizes: ChannelSize[];
   dailyLimit: number;
 }) {
+  const t = useT();
   const rubricOf = new Map(rubrics.map((r) => [r.id, r]));
   const channelOf = new Map(channels.map((c) => [c.id, c]));
   const newestFirst = [...posts].reverse();
@@ -196,11 +207,11 @@ export function ResultsView({
     <div className="flex min-w-0 flex-col gap-5">
       {posts.length === 0 ? (
         <EmptyState
-          title={isCurrentMonth ? "Nothing published this month yet" : "Nothing was published this month"}
-          text={`Publish a post, then log its numbers here. Postbrain tells you what works once ${MIN_POSTS} posts have results.`}
+          title={isCurrentMonth ? t("Nothing published this month yet") : t("Nothing was published this month")}
+          text={t("Publish a post, then log its numbers here. Postbrain tells you what works once {min} posts have results.", { min: MIN_POSTS })}
           action={
             <Button variant="outline" nativeButton={false} render={<Link href={`/projects/${projectId}/plan`} />}>
-              Open the plan
+              {t("Open the plan")}
             </Button>
           }
         />
@@ -211,11 +222,11 @@ export function ResultsView({
           <section aria-labelledby="posts-heading" className="flex flex-col gap-3">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="posts-heading" className="font-heading text-base font-semibold">
-                Published posts
+                {t("Published posts")}
               </h2>
               <p className="text-xs text-muted-foreground">
-                {missing > 0 ? `${missing} without results · ` : ""}
-                {canEdit ? "Enter saves and moves to the next post" : "Only owners and editors can log results"}
+                {missing > 0 ? `${t("{count} without results", { count: missing })} · ` : ""}
+                {canEdit ? t("Enter saves and moves to the next post") : t("Only owners and editors can log results")}
               </p>
             </div>
             <ul className="flex flex-col gap-3">
@@ -239,12 +250,12 @@ export function ResultsView({
       {channelSizes.length > 0 ? (
         <section aria-labelledby="sizes-heading" className="rounded-2xl border bg-card p-4">
           <h2 id="sizes-heading" className="font-heading text-base font-semibold">
-            Channel size
+            {t("Channel size")}
           </h2>
           <p className="mt-0.5 text-sm text-muted-foreground">
             {needsSize
-              ? "Log each channel's subscribers once a month, so views can be compared with audience size."
-              : "Views are compared with the channel size logged closest to this month."}
+              ? t("Log each channel's subscribers once a month, so views can be compared with audience size.")
+              : t("Views are compared with the channel size logged closest to this month.")}
           </p>
           <ul className="mt-2 flex flex-col divide-y">
             {channelSizes.map((size) => (

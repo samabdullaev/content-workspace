@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
 import { brandToday } from "@/lib/dates";
+import { getT } from "@/lib/i18n/server";
 import { loadBrandContext } from "@/lib/ai/context";
 import { CAMPAIGN_SYSTEM, campaignChainSchema } from "@/lib/ai/prompts/campaign";
 import { Constants } from "@/lib/supabase/database.types";
@@ -15,6 +16,12 @@ export type CreateCampaignState = Result & { id?: string; plan?: boolean };
 
 const E = Constants.public.Enums;
 const idSchema = z.string().uuid();
+
+/** The result with its error message in the user's UI language (messages are keyed by their English text). */
+async function localized<R extends { error?: string }>(result: R): Promise<R> {
+  if (!result.error) return result;
+  return { ...result, error: (await getT())(result.error) };
+}
 
 function campaignsPath(projectId: string) {
   return `/projects/${projectId}/campaigns`;
@@ -29,7 +36,7 @@ const campaignSchema = z.object({
   intent: z.enum(["plan", "create"]).default("create"),
 });
 
-export async function createCampaign(projectId: string, _: CreateCampaignState, formData: FormData): Promise<CreateCampaignState> {
+async function createCampaignImpl(projectId: string, _: CreateCampaignState, formData: FormData): Promise<CreateCampaignState> {
   const parsed = campaignSchema.safeParse({ time: "", details: "", ...Object.fromEntries(formData) });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   const { name, type, date, time, details, intent } = parsed.data;
@@ -67,7 +74,7 @@ const snapshotSchema = z.object({
 });
 export type CampaignSnapshot = z.infer<typeof snapshotSchema>;
 
-export async function deleteCampaign(projectId: string, campaignId: string): Promise<{ error?: string; snapshot?: CampaignSnapshot }> {
+async function deleteCampaignImpl(projectId: string, campaignId: string): Promise<{ error?: string; snapshot?: CampaignSnapshot }> {
   if (!idSchema.safeParse(campaignId).success) return { error: "Campaign not found." };
   const supabase = await createClient();
   const [campaign, items] = await Promise.all([
@@ -93,7 +100,7 @@ export async function deleteCampaign(projectId: string, campaignId: string): Pro
   return { snapshot: { campaign: campaign.data, itemIds: items.data.map((i) => i.id) } };
 }
 
-export async function restoreCampaign(projectId: string, snapshot: CampaignSnapshot): Promise<Result> {
+async function restoreCampaignImpl(projectId: string, snapshot: CampaignSnapshot): Promise<Result> {
   const parsed = snapshotSchema.safeParse(snapshot);
   if (!parsed.success) return { error: "Can't undo this delete." };
   const { campaign, itemIds } = parsed.data;
@@ -120,7 +127,7 @@ function weekday(isoDay: string) {
 
 // Plans the chain, or fills its gaps: accepted posts go into the prompt so the AI proposes only
 // what's missing (this used to create a second, near-duplicate chain).
-export async function planChain(projectId: string, campaignId: string): Promise<Result & { count?: number }> {
+async function planChainImpl(projectId: string, campaignId: string): Promise<Result & { count?: number }> {
   if (!idSchema.safeParse(campaignId).success) return { error: "Campaign not found." };
   try {
     const supabase = await createClient();
@@ -215,10 +222,10 @@ ${acceptedLines.length ? "Propose only the posts this chain is still missing." :
 
 // Moves a proposed post to another day of the chain. The offset is never stored: planned_for is
 // the single source of truth, computed here from the campaign's own date.
-export async function moveProposal(projectId: string, campaignId: string, itemId: string, offset: number): Promise<Result> {
+async function moveProposalImpl(projectId: string, campaignId: string, itemId: string, offset: number): Promise<Result> {
   if (!idSchema.safeParse(campaignId).success || !idSchema.safeParse(itemId).success) return { error: "Post not found." };
   const parsedOffset = z.number().int().min(MIN_OFFSET).max(MAX_OFFSET).safeParse(offset);
-  if (!parsedOffset.success) return { error: `Pick a day between ${offsetLabel(MIN_OFFSET)} and ${offsetLabel(MAX_OFFSET)}.` };
+  if (!parsedOffset.success) return { error: (await getT())("Pick a day between {from} and {to}.", { from: offsetLabel(MIN_OFFSET), to: offsetLabel(MAX_OFFSET) }) };
 
   const supabase = await createClient();
   const { data: campaign, error } = await supabase.from("campaigns").select("starts_at").eq("id", campaignId).eq("project_id", projectId).single();
@@ -241,7 +248,7 @@ export async function moveProposal(projectId: string, campaignId: string, itemId
 
 const idsSchema = z.array(z.string().uuid()).max(30);
 
-export async function acceptChain(projectId: string, campaignId: string, ids: string[]): Promise<Result> {
+async function acceptChainImpl(projectId: string, campaignId: string, ids: string[]): Promise<Result> {
   const parsed = idsSchema.safeParse(ids);
   if (!parsed.success || parsed.data.length === 0) return { error: "Nothing selected." };
   const supabase = await createClient();
@@ -260,7 +267,7 @@ export async function acceptChain(projectId: string, campaignId: string, ids: st
   return { ok: true };
 }
 
-export async function discardChain(projectId: string, campaignId: string): Promise<Result> {
+async function discardChainImpl(projectId: string, campaignId: string): Promise<Result> {
   const supabase = await createClient();
   const { error } = await supabase
     .from("content_items")
@@ -271,4 +278,34 @@ export async function discardChain(projectId: string, campaignId: string): Promi
   if (error) return { error: error.message };
   revalidatePath(campaignsPath(projectId));
   return { ok: true };
+}
+
+// Exported actions: each returns its error in the user's UI language.
+
+export async function createCampaign(projectId: string, _: CreateCampaignState, formData: FormData): Promise<CreateCampaignState> {
+  return localized(await createCampaignImpl(projectId, _, formData));
+}
+
+export async function deleteCampaign(projectId: string, campaignId: string): Promise<{ error?: string; snapshot?: CampaignSnapshot }> {
+  return localized(await deleteCampaignImpl(projectId, campaignId));
+}
+
+export async function restoreCampaign(projectId: string, snapshot: CampaignSnapshot): Promise<Result> {
+  return localized(await restoreCampaignImpl(projectId, snapshot));
+}
+
+export async function planChain(projectId: string, campaignId: string): Promise<Result & { count?: number }> {
+  return localized(await planChainImpl(projectId, campaignId));
+}
+
+export async function moveProposal(projectId: string, campaignId: string, itemId: string, offset: number): Promise<Result> {
+  return localized(await moveProposalImpl(projectId, campaignId, itemId, offset));
+}
+
+export async function acceptChain(projectId: string, campaignId: string, ids: string[]): Promise<Result> {
+  return localized(await acceptChainImpl(projectId, campaignId, ids));
+}
+
+export async function discardChain(projectId: string, campaignId: string): Promise<Result> {
+  return localized(await discardChainImpl(projectId, campaignId));
 }
