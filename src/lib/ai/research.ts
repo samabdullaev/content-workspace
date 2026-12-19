@@ -8,7 +8,6 @@ import { RESEARCH_SYSTEM, marketBriefSchema, type MarketBriefOutput } from "@/li
 import { TelegramPreviewError, fetchChannelPage } from "@/lib/onboarding/telegram-preview";
 import { computeChannelStats, statsForPrompt, type ChannelStats } from "@/lib/research/channel-stats";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/lib/supabase/database.types";
 import type { BriefSource, ChannelFailure, MarketBrief, MarketBriefRow, ResearchInputs } from "@/lib/research/brief";
 
@@ -204,11 +203,12 @@ export async function runMarketResearch(projectId: string, userId: string, input
   const searches = responses.reduce((sum, r) => sum + (r.usage.server_tool_use?.web_search_requests ?? 0), 0);
   const { brief, sources } = verify(parsed, searchedUrls(responses), stats, searches);
 
-  const supabase = await createClient();
-  const { data, error } = await supabase
+  // Server-only write (no insert policy for users); the caller already checked owner/editor.
+  const { data, error } = await createAdminClient()
     .from("market_briefs")
     .insert({
       project_id: projectId,
+      created_by: userId,
       brief: brief as unknown as NonNullable<Json>,
       sources: sources as unknown as NonNullable<Json>,
       channel_stats: stats as unknown as NonNullable<Json>,

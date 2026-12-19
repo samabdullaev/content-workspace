@@ -1,5 +1,6 @@
 import "server-only";
-import type { MarketBriefOutput } from "@/lib/ai/prompts/research";
+import { z } from "zod";
+import { marketBriefSchema, type MarketBriefOutput } from "@/lib/ai/prompts/research";
 import type { ChannelStats } from "@/lib/research/channel-stats";
 import { createClient } from "@/lib/supabase/server";
 
@@ -20,6 +21,15 @@ export type MarketBriefRow = {
   inputs: ResearchInputs & { failed?: ChannelFailure[] };
 };
 
+const storedRow = z.object({
+  id: z.string(),
+  created_at: z.string(),
+  brief: marketBriefSchema.omit({ sources: true }).extend({ web_searches: z.number() }),
+  sources: z.array(z.object({ title: z.string(), url: z.string(), kind: z.enum(["web", "telegram"]) })),
+  channel_stats: z.array(z.object({ handle: z.string(), url: z.string(), title: z.string() }).passthrough()),
+  inputs: z.object({ handles: z.array(z.string()), notes: z.string() }).passthrough(),
+});
+
 export async function loadLatestBrief(projectId: string): Promise<MarketBriefRow | null> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -30,8 +40,11 @@ export async function loadLatestBrief(projectId: string): Promise<MarketBriefRow
     .limit(1)
     .maybeSingle();
   if (error) throw new Error(error.message);
-  // Rows are written only by runMarketResearch, which builds exactly these shapes.
-  return data ? (data as unknown as MarketBriefRow) : null;
+  if (!data) return null;
+  // Rows are written only by runMarketResearch (server-only), but stored JSON is still checked
+  // before use so a bad row degrades to "no brief" instead of breaking pages and AI context.
+  const parsed = storedRow.safeParse(data);
+  return parsed.success ? (data as unknown as MarketBriefRow) : null;
 }
 
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
