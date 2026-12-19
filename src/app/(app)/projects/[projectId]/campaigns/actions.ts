@@ -113,6 +113,11 @@ export async function restoreCampaign(projectId: string, snapshot: CampaignSnaps
   return { ok: true };
 }
 
+/** "Tuesday" for "2026-12-22": the model gets weekdays from us, not from its own date arithmetic. */
+function weekday(isoDay: string) {
+  return new Date(`${isoDay}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", timeZone: "UTC" });
+}
+
 // Plans the chain, or fills its gaps: accepted posts go into the prompt so the AI proposes only
 // what's missing (this used to create a second, near-duplicate chain).
 export async function planChain(projectId: string, campaignId: string): Promise<Result & { count?: number }> {
@@ -156,7 +161,7 @@ export async function planChain(projectId: string, campaignId: string): Promise<
       prompt: `<campaign>
 Name: ${campaign.name}
 Type: ${campaign.type}
-Date: ${eventDay}${campaign.starts_at.slice(11, 16) !== "00:00" ? `, ${campaign.starts_at.slice(11, 16)}` : ""}
+Date: ${eventDay} (${weekday(eventDay)})${campaign.starts_at.slice(11, 16) !== "00:00" ? `, ${campaign.starts_at.slice(11, 16)}` : ""}
 Details: ${campaign.details ?? "(none)"}
 </campaign>
 
@@ -164,7 +169,7 @@ Details: ${campaign.details ?? "(none)"}
 ${acceptedLines.join("\n") || "(none yet)"}
 </accepted_posts>
 
-Today is ${brandToday()}, so the earliest offset_days you may use is ${earliest} (${offsetLabel(earliest)}). Fit the chain into the days that are left.
+Today is ${brandToday()} (${weekday(brandToday())}), so the earliest offset_days you may use is ${earliest} (${offsetLabel(earliest)}). Fit the chain into the days that are left.
 
 ${acceptedLines.length ? "Propose only the posts this chain is still missing." : "Plan the chain of posts."}`,
       schema: campaignChainSchema,

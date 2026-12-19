@@ -322,7 +322,7 @@ export function ChannelsView({
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-2">
         <p className="rounded-full border bg-card px-3 py-1.5 text-sm">
-          <b>{channels.length} channels</b>
+          <b>{channels.length} {channels.length === 1 ? "channel" : "channels"}</b>
           <span className="text-muted-foreground"> · {connectedCount} connected</span>
         </p>
         <div className="ml-auto">{addMenu}</div>
