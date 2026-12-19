@@ -198,7 +198,11 @@ try {
       await page.reload();
     }
   });
-  await pause(4500);
+  await pause(1500);
+  // The plan starts today: scroll to the weeks ahead, where the AI ideas are.
+  await page.mouse.move(640, 500);
+  await page.mouse.wheel(0, 420);
+  await pause(4000);
 
   // 9. Published in the channel (a post Postbrain published there earlier today)
   mark("scene", "telegram");
