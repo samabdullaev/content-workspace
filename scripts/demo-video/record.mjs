@@ -100,6 +100,9 @@ try {
   await page.locator('input[type="password"]').fill(PASSWORD);
   await page.locator('input[type="password"]').press("Enter");
   await page.waitForURL(/\/projects/);
+  // Signing in restores the account's saved language (profiles.ui_language): set the one this video is in.
+  await context.addCookies([{ name: "pb_lang", value: LANG, url: BASE }]);
+  await page.reload();
   await pause(1500);
 
   // 3. New brand
