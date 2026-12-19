@@ -6,6 +6,7 @@ type Enums = Database["public"]["Enums"];
 export const PROJECT_TYPE_LABELS: Record<Enums["project_type"], string> = {
   personal: "Personal brand",
   startup: "Startup",
+  business: "Business",
   community: "Community",
   other: "Other",
 };

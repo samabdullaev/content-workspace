@@ -69,7 +69,7 @@ export function AddBrandCard() {
         <PlusIcon className="size-4" />
       </span>
       <span className="font-medium">Add a brand</span>
-      <span className="text-xs">Personal, startup or community</span>
+      <span className="text-xs">Personal, startup, business or community</span>
     </button>
   );
 }

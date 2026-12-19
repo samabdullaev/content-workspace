@@ -18,6 +18,7 @@ type ProjectType = Database["public"]["Enums"]["project_type"];
 const TYPE_HINTS: Record<ProjectType, string> = {
   personal: "Lessons, opinions, behind the scenes",
   startup: "Build in public, launches, customer stories",
+  business: "Studio, agency or shop: work, process, clients",
   community: "Events, reminders, recaps",
   other: "Start blank and shape it yourself",
 };

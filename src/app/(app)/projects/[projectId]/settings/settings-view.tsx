@@ -52,6 +52,7 @@ type Member = {
 const TYPE_HINTS: Record<Enums["project_type"], string> = {
   personal: "Your own voice: lessons, opinions, behind the scenes",
   startup: "Launches, product updates, customer stories",
+  business: "Services or products: your work, how you work, clients",
   community: "Events, recaps, member spotlights",
   other: "Anything else with a regular audience",
 };
