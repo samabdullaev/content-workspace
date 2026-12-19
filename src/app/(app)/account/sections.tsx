@@ -85,14 +85,15 @@ export function PlanSection() {
   );
 }
 
-export function AgentsSection() {
+/** brandName: the open brand, so the example prompts name it (none under /account). */
+export function AgentsSection({ brandName = null }: { brandName?: string | null } = {}) {
   return (
     <>
       <PageHeader
         title="AI agents"
         description="Let your own AI assistant (Claude Code, Cursor, Claude Desktop or any MCP client) plan, draft and schedule posts with your brand brain."
       />
-      <ConnectPanel mcpUrl={`${APP_URL}/api/mcp`} freshKey={null} />
+      <ConnectPanel mcpUrl={`${APP_URL}/api/mcp`} freshKey={null} brandName={brandName} />
     </>
   );
 }

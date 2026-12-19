@@ -40,17 +40,22 @@ export function Snippet({ label, text }: { label: string; text: string }) {
   );
 }
 
-const PROMPTS: { lang: string; text: string }[] = [
-  { lang: "English", text: "Plan next week's posts for UzTech and draft them in our voice." },
-  { lang: "English", text: "Write Friday's UzTech post yourself from the brand brain and submit it to Postbrain." },
-  { lang: "English", text: "Read the Saydly brand brain and market brief, then suggest 5 post ideas we haven't covered." },
-  { lang: "English", text: "Which posts are waiting for review this week? Summarise them for me." },
-  { lang: "Oʻzbekcha", text: "UzTech uchun keyingi haftaga postlar rejasini tuz va ularni bizning uslubimizda yoz." },
-  { lang: "Oʻzbekcha", text: "Saydly bozor tahlilini oʻqib, 5 ta yangi post gʻoyasini taklif qil." },
-  { lang: "Oʻzbekcha", text: "Tasdiqlangan postlarni payshanba soat 10:00 ga rejalashtir." },
-];
+/** Example prompts, with the open brand's name when there is one (never another brand's). */
+function prompts(brand: string | null): { lang: string; text: string }[] {
+  const en = brand ?? "my brand";
+  const uz = brand ?? "brendim";
+  return [
+    { lang: "English", text: `Plan next week's posts for ${en} and draft them in our voice.` },
+    { lang: "English", text: `Write Friday's ${brand ? `${brand} ` : ""}post yourself from the brand brain and submit it to Postbrain.` },
+    { lang: "English", text: `Read the ${en} brand brain and market brief, then suggest 5 post ideas we haven't covered.` },
+    { lang: "English", text: "Which posts are waiting for review this week? Summarise them for me." },
+    { lang: "Oʻzbekcha", text: `${uz} uchun keyingi haftaga postlar rejasini tuz va ularni bizning uslubimizda yoz.` },
+    { lang: "Oʻzbekcha", text: `${uz} bozor tahlilini oʻqib, 5 ta yangi post gʻoyasini taklif qil.` },
+    { lang: "Oʻzbekcha", text: "Tasdiqlangan postlarni payshanba soat 10:00 ga rejalashtir." },
+  ];
+}
 
-export function ConnectPanel({ mcpUrl, freshKey }: { mcpUrl: string; freshKey: string | null }) {
+export function ConnectPanel({ mcpUrl, freshKey, brandName = null }: { mcpUrl: string; freshKey: string | null; brandName?: string | null }) {
   const key = freshKey ?? "<your key>";
   const claudeCode = `claude mcp add --transport http postbrain ${mcpUrl} --header "Authorization: Bearer ${key}"`;
   const cursor = JSON.stringify({ mcpServers: { postbrain: { url: mcpUrl, headers: { Authorization: `Bearer ${key}` } } } }, null, 2);
@@ -96,12 +101,12 @@ export function ConnectPanel({ mcpUrl, freshKey }: { mcpUrl: string; freshKey: s
           <CardTitle>Try asking</CardTitle>
           <CardDescription>
             Your assistant reads the brand brain first, writes the draft itself and sends it to Postbrain for checks, so it doesn&apos;t use your
-            Postbrain AI actions. When you correct it (&ldquo;no hype words&rdquo;), it proposes a rule you approve in Brain.
+            Postbrain credits. When you correct it (&ldquo;no hype words&rdquo;), it proposes a rule you approve in Brain.
           </CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="flex flex-col gap-2">
-            {PROMPTS.map((p) => (
+            {prompts(brandName).map((p) => (
               <li key={p.text} className="flex items-start justify-between gap-3 rounded-lg border bg-card p-3">
                 <span className="text-sm">
                   <span className="mr-2 text-xs text-muted-foreground">{p.lang}</span>
