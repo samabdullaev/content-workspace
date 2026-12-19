@@ -1,6 +1,7 @@
 import type { Locale } from "@/lib/i18n/config";
 import { makeT } from "@/lib/i18n/translate";
 import { Compare } from "./compare";
+import { DemoVideo } from "./demo-video";
 import { Faq } from "./faq";
 import { Features } from "./features";
 import { Hero } from "./hero";
@@ -27,6 +28,7 @@ export function LandingPage({ locale }: { locale: Locale }) {
           <span>StarsOl</span>
         </div>
       </section>
+      <DemoVideo locale={locale} />
       <Features locale={locale} />
       <HowItWorks locale={locale} />
       <Compare locale={locale} />

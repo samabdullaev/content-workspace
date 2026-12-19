@@ -273,4 +273,7 @@ export const landing: Record<string, string> = {
   "This post isn't waiting for review any more. Reload to see where it is.":
     "Bu post endi koʻrib chiqishni kutmayapti. Holatini koʻrish uchun sahifani yangilang.",
   "Too many actions at once. Wait a minute and try again.": "Juda koʻp amal bajarildi. Bir daqiqa kutib, qayta urinib koʻring.",
+  "Watch it work in 70 seconds": "70 soniyada qanday ishlashini koʻring",
+  "A real run, nothing staged: a new brand, its first post, a rule learned from one edit, the month planned. The AI waits are sped up.":
+    "Haqiqiy ish, sahnalashtirilmagan: yangi brend, birinchi post, bitta tahrirdan oʻrganilgan qoida va rejalashtirilgan oy. AI kutish vaqtlari tezlashtirilgan.",
 };

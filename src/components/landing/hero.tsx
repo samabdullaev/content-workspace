@@ -173,7 +173,7 @@ export function Hero({ locale }: { locale: Locale }) {
         <Button size="lg" nativeButton={false} render={<Link href="/login" />}>
           {t("Start free")} ↘
         </Button>
-        <Button size="lg" variant="outline" nativeButton={false} render={<a href="#how" />}>
+        <Button size="lg" variant="outline" nativeButton={false} render={<a href="#demo" />}>
           {t("See how it works")}
         </Button>
       </div>
