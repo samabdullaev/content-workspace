@@ -24,11 +24,33 @@ Open the **UzTech** brand and click through. One sentence each:
 Use **Postbrain itself** as the brand. Every fact below is true.
 
 1. **All brands → New brand.** Name: `Postbrain`. Type: startup.
-2. **About your brand**: choose to paste text, and paste:
+2. **About your brand**: choose **answer questions** (we have no posts yet). You need **at least 3 of 6**. Answer the first 4 or all 6; each takes a few seconds to paste:
+
+   **What does your brand do, in one or two sentences?**
    ```
-   Postbrain is an AI content assistant for founders who run several brands: a startup, a personal brand, a community. It learns your voice from your edits, plans your month and publishes to Telegram, in English and Uzbek. Built solo by Sam at the Zero to One 48h AI Hackathon in Tashkent, December 2026. Free for one brand; Creator is $9 a month. Live at postbrain-app.vercel.app.
+   Postbrain is an AI content assistant for founders who run several brands. It learns your voice from your edits, plans your month and publishes to Telegram, in English and Uzbek.
    ```
-   Say: "It builds the brand brain from this: what we do, audience, voice, and rules."
+   **Who is it for? Describe the people you want to reach.**
+   ```
+   Founders, creators and community leaders in Uzbekistan who run one to three brands themselves, with no SMM team. Many build several startups at once and post on Telegram every week.
+   ```
+   **What problem do they have that you solve?**
+   ```
+   Every week they explain their brand to ChatGPT from scratch, fix the tone again and copy posts into Telegram by hand. The chat forgets their corrections by next week.
+   ```
+   **Why you and not the alternatives?**
+   ```
+   Postbrain turns every edit into a rule, plans the month and publishes to Telegram. It works in Uzbek. Chat tools forget, and schedulers don't write.
+   ```
+   **What will your brand never say or do?** *(optional)*
+   ```
+   No hype words like "revolutionary" or "game-changer". No fake numbers. No motivational endings.
+   ```
+   **What should your content achieve in the next three months?** *(optional)*
+   ```
+   Get the first 100 founders using Postbrain every week.
+   ```
+   Say: "No posts yet, so it builds the brand brain from a few answers: what we do, audience, voice and rules."
 3. **Your accounts** and **Market research**: click **Skip** on both (they take minutes).
 4. **Pick a voice**: choose one of the three. Say: "Same post, three voices. I pick, and what I dislike becomes a rule."
 5. **Channels** and **Pillars**: accept what it suggests, or skip.
