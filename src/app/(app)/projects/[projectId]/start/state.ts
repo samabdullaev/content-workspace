@@ -21,7 +21,7 @@ export async function loadSetupState(projectId: string, requestedItem: string | 
   const itemId = requestedItem && z.uuid().safeParse(requestedItem).success ? requestedItem : null;
 
   const [project, membership, profile, rules, channels, rubrics, reviewed, approved, published, latest, requested, market, history, planSuggestions, autopilot, cadence] = await Promise.all([
-    supabase.from("projects").select("name").eq("id", projectId).single(),
+    supabase.from("projects").select("name, month_planned_at").eq("id", projectId).single(),
     supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", userId).maybeSingle(),
     supabase.from("brand_profiles").select("onboarding_path, character, audience_demographics, languages").eq("project_id", projectId).single(),
     supabase
@@ -103,6 +103,7 @@ export async function loadSetupState(projectId: string, requestedItem: string | 
       : null,
     telegram: await telegramSetup(telegramChannels.map((c) => c.id)),
     month: {
+      planned: Boolean(project.data!.month_planned_at),
       planSuggestions: planSuggestions.count ?? 0,
       autopilot: {
         enabled: autopilot.data?.enabled ?? false,
@@ -148,7 +149,7 @@ export function stepDone(state: SetupState): Record<StepId, boolean> {
       pillars: state.rubrics.length,
       reviewed: state.counts.reviewed,
       approved: state.counts.approved,
-      planSuggestions: state.month.planSuggestions,
+      monthPlanned: state.month.planned,
       autopilotHasRun: state.month.autopilot.lastRunAt !== null,
     }).map((c) => [c.key, c.done]),
   ) as Record<"brand" | "pillars" | "post" | "publish" | "month", boolean>;

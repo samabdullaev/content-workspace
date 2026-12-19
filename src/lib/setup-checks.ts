@@ -13,8 +13,8 @@ export type SetupFacts = {
   reviewed: number;
   /** Posts approved or further (approved, scheduled, published). */
   approved: number;
-  /** AI month-plan ideas waiting on the Calendar (content_items: source ai_plan, is_suggestion). */
-  planSuggestions: number;
+  /** The month was planned with AI at least once (projects.month_planned_at), whatever happened to its ideas since. */
+  monthPlanned: boolean;
   /** Autopilot has run at least once for this brand (it plans the next two weeks). */
   autopilotHasRun: boolean;
 };
@@ -38,8 +38,8 @@ export function setupChecks(f: SetupFacts): SetupCheck[] {
     pillars: f.pillars > 0,
     post: f.reviewed > 0,
     publish: f.approved > 0,
-    // The first post's ideas are AI-made too, so only a real month plan (waiting suggestions) or an Autopilot run counts.
-    month: f.planSuggestions > 0 || f.autopilotHasRun,
+    // Stored, not inferred from waiting ideas: accepting or skipping them must not undo the step.
+    month: f.monthPlanned || f.autopilotHasRun,
   };
   return SETUP_CHECK_KEYS.map((key) => ({ key, done: done[key], ...COPY[key] }));
 }

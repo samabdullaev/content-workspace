@@ -51,7 +51,7 @@ export function StepMonth({ state }: { state: SetupState }) {
   // null until the browser says whether a background plan is running (avoids flashing the "Plan" button).
   const [background, setBackground] = useState<boolean | null>(null);
   const calendar = `/projects/${projectId}/plan`;
-  const isPlanned = month.planSuggestions > 0 || month.autopilot.lastRunAt !== null;
+  const isPlanned = month.planned || month.autopilot.lastRunAt !== null;
 
   // While the background plan runs, refresh every few seconds until its ideas show up (or ~2 minutes pass).
   useEffect(() => {
@@ -174,7 +174,9 @@ export function StepMonth({ state }: { state: SetupState }) {
           <Outcome ok>
             {month.planSuggestions > 0
               ? `${month.planSuggestions} planned ${month.planSuggestions === 1 ? "idea waits" : "ideas wait"} on your Calendar.`
-              : "Autopilot has planned the next two weeks."}
+              : month.planned
+                ? "Your month is planned. Find it on your Calendar."
+                : "Autopilot has planned the next two weeks."}
           </Outcome>
           <Outcome ok={month.autopilot.enabled}>
             {month.autopilot.everyDays === null

@@ -749,14 +749,14 @@ isOneToOne: false
                   ]
                 },"projects": {
                   Row: {
-                    "created_at": string,"id": string,"industry": string | null,"name": string,"owner_id": string,"type": Database["public"]['Enums']["project_type"],"updated_at": string
+                    "created_at": string,"id": string,"industry": string | null,"month_planned_at": string | null,"name": string,"owner_id": string,"type": Database["public"]['Enums']["project_type"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"industry"?: string | null,"name": string,"owner_id": string,"type"?: Database["public"]['Enums']["project_type"],"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"industry"?: string | null,"month_planned_at"?: string | null,"name": string,"owner_id": string,"type"?: Database["public"]['Enums']["project_type"],"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"industry"?: string | null,"name"?: string,"owner_id"?: string,"type"?: Database["public"]['Enums']["project_type"],"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"industry"?: string | null,"month_planned_at"?: string | null,"name"?: string,"owner_id"?: string,"type"?: Database["public"]['Enums']["project_type"],"updated_at"?: string
                   }
                   Relationships: [
                     {

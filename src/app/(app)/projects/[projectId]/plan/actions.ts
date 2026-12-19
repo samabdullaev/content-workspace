@@ -112,6 +112,12 @@ Plan posts from ${from} to ${monthEnd} (inclusive).`,
     if (clearError) return { error: clearError.message };
     const { error: insertError } = await supabase.from("content_items").insert(rows);
     if (insertError) return { error: insertError.message };
+    // Setup's "month" step reads this, so accepting or skipping the ideas later doesn't undo it.
+    const { error: stampError } = await supabase
+      .from("projects")
+      .update({ month_planned_at: new Date().toISOString() })
+      .eq("id", projectId);
+    if (stampError) return { error: stampError.message };
 
     revalidatePlan(projectId);
     return { count: rows.length };

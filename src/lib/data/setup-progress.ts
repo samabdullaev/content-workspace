@@ -9,7 +9,7 @@ export type SetupStep = SetupCheck;
 export async function loadSetupFacts(projectId: string): Promise<SetupFacts> {
   const supabase = await createClient();
   const items = () => supabase.from("content_items").select("id", { count: "exact", head: true }).eq("project_id", projectId);
-  const [brand, waiting, pillars, reviewed, approved, suggestions, autopilot] = await Promise.all([
+  const [brand, waiting, pillars, reviewed, approved, project, autopilot] = await Promise.all([
     supabase.from("brand_profiles").select("onboarding_path").eq("project_id", projectId).maybeSingle(),
     supabase
       .from("brand_rules")
@@ -20,17 +20,17 @@ export async function loadSetupFacts(projectId: string): Promise<SetupFacts> {
     supabase.from("rubrics").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("active", true),
     items().eq("is_suggestion", false).in("status", ["in_review", "approved", "scheduled", "published"]),
     items().eq("is_suggestion", false).in("status", ["approved", "scheduled", "published"]),
-    items().eq("is_suggestion", true).eq("source", "ai_plan"),
+    supabase.from("projects").select("month_planned_at").eq("id", projectId).single(),
     supabase.from("brand_autopilot").select("last_run_at").eq("project_id", projectId).maybeSingle(),
   ]);
-  for (const res of [brand, waiting, pillars, reviewed, approved, suggestions, autopilot]) if (res.error) throw new Error(res.error.message);
+  for (const res of [brand, waiting, pillars, reviewed, approved, project, autopilot]) if (res.error) throw new Error(res.error.message);
   return {
     brainBuilt: Boolean(brand.data?.onboarding_path),
     onboardingRulesWaiting: waiting.count ?? 0,
     pillars: pillars.count ?? 0,
     reviewed: reviewed.count ?? 0,
     approved: approved.count ?? 0,
-    planSuggestions: suggestions.count ?? 0,
+    monthPlanned: Boolean(project.data?.month_planned_at),
     autopilotHasRun: Boolean(autopilot.data?.last_run_at),
   };
 }

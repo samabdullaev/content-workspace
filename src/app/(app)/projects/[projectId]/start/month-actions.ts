@@ -71,12 +71,13 @@ export async function planFirstMonth(projectId: string): Promise<MonthPlanResult
 export async function planFirstMonthLater(projectId: string): Promise<{ error?: string }> {
   if (!z.uuid().safeParse(projectId).success) return { error: "Brand not found." };
   const supabase = await createClient();
-  const [suggestions, autopilot] = await Promise.all([
-    supabase.from("content_items").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("source", "ai_plan").eq("is_suggestion", true),
+  const [project, autopilot] = await Promise.all([
+    supabase.from("projects").select("month_planned_at").eq("id", projectId).single(),
     supabase.from("brand_autopilot").select("last_run_at").eq("project_id", projectId).maybeSingle(),
   ]);
+  if (project.error) return { error: project.error.message };
   // Already planned (same test as the setup check): nothing to start.
-  if ((suggestions.count ?? 0) > 0 || autopilot.data?.last_run_at) return {};
+  if (project.data.month_planned_at || autopilot.data?.last_run_at) return {};
   after(async () => {
     try {
       const result = await planFirstMonth(projectId);
