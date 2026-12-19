@@ -36,6 +36,9 @@ Short answer:
 **"Do you have users?"**
 > Not yet. The product went live Friday night, and every account so far is my own testing. I launch to UzTech tonight, with a goal of 30 real users by Sunday noon. [Before the final: replace with real numbers from `/admin`.]
 
+**"Who are your first brands?"**
+> UzTech, our tech community. Saydly, which builds software for clients and its own products. StarsOl, a Telegram Stars marketplace. And my personal brand. I'm onboarding them myself.
+
 **"What did you build in 48 hours vs before?"**
 > Everything. The repo started on Friday at 18:00, and the commit history shows it: [FILL: number] commits.
 (Check: `git log --oneline | wc -l`. 80 as of Sat 10:50.)
