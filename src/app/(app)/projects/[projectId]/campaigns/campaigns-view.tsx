@@ -29,6 +29,7 @@ import {
   type CreateCampaignState,
 } from "./actions";
 import { CAMPAIGN_PRESETS, CAMPAIGN_TYPES, MAX_OFFSET, MIN_OFFSET, TIME_SLOTS, addDays, dayOffset, offsetLabel } from "./campaign-options";
+import { brandToday } from "@/lib/dates";
 
 type Tables = Database["public"]["Tables"];
 type CampaignType = Database["public"]["Enums"]["campaign_type"];
@@ -75,10 +76,11 @@ function ProposalRow({
 }) {
   const [offset, setOffset] = useOptimistic(item.planned_for ? dayOffset(eventDay, item.planned_for) : 0);
   const [, startTransition] = useTransition();
-  const options = Array.from({ length: MAX_OFFSET - MIN_OFFSET + 1 }, (_, i) => {
-    const o = MIN_OFFSET + i;
-    return { value: String(o), label: `${offsetLabel(o)} · ${formatDay(addDays(eventDay, o))}` };
-  });
+  // Only days from today on (the server refuses past days too); keep the current day listed so the field shows it.
+  const today = brandToday();
+  const options = Array.from({ length: MAX_OFFSET - MIN_OFFSET + 1 }, (_, i) => MIN_OFFSET + i)
+    .filter((o) => o === offset || addDays(eventDay, o) >= today)
+    .map((o) => ({ value: String(o), label: `${offsetLabel(o)} · ${formatDay(addDays(eventDay, o))}` }));
   return (
     <li className="flex items-start gap-3 p-3">
       <Checkbox checked={selected} onCheckedChange={onToggle} className="mt-2" aria-label={`Include ${item.title}`} />

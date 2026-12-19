@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
+import { brandToday } from "@/lib/dates";
 import { loadBrandContext } from "@/lib/ai/context";
 import { CAMPAIGN_SYSTEM, campaignChainSchema } from "@/lib/ai/prompts/campaign";
 import { Constants } from "@/lib/supabase/database.types";
@@ -140,6 +141,9 @@ export async function planChain(projectId: string, campaignId: string): Promise<
     if (!context.onboarded) return { error: "Set up the brand brain first." };
 
     const eventDay = campaign.starts_at.slice(0, 10);
+    // Nothing can be posted before today: a launch 3 days away gets no T-5 teaser.
+    const earliest = Math.max(MIN_OFFSET, dayOffset(eventDay, brandToday()));
+    if (earliest > MAX_OFFSET) return { error: "This campaign is over. There are no days left to plan." };
     const acceptedLines = accepted.data.map(
       (p) => `- ${p.planned_for ? offsetLabel(dayOffset(eventDay, p.planned_for)) : "no date"}: ${p.title}${p.raw_input ? ` (${p.raw_input})` : ""}`,
     );
@@ -160,6 +164,8 @@ Details: ${campaign.details ?? "(none)"}
 ${acceptedLines.join("\n") || "(none yet)"}
 </accepted_posts>
 
+Today is ${brandToday()}, so the earliest offset_days you may use is ${earliest} (${offsetLabel(earliest)}). Fit the chain into the days that are left.
+
 ${acceptedLines.length ? "Propose only the posts this chain is still missing." : "Plan the chain of posts."}`,
       schema: campaignChainSchema,
     });
@@ -167,7 +173,7 @@ ${acceptedLines.length ? "Propose only the posts this chain is still missing." :
     const rubricByName = new Map(context.rubrics.map((r) => [r.name.toLowerCase(), r]));
     const fallbackChannel = context.channels.find((c) => c.platform === "telegram")?.id ?? context.channels[0]?.id ?? null;
     const rows = result.posts
-      .filter((p) => p.offset_days >= MIN_OFFSET && p.offset_days <= MAX_OFFSET && p.title.trim())
+      .filter((p) => p.offset_days >= earliest && p.offset_days <= MAX_OFFSET && p.title.trim())
       .sort((a, b) => a.offset_days - b.offset_days)
       .map((p) => {
         const rubric = rubricByName.get(p.rubric_name.toLowerCase());
@@ -212,9 +218,11 @@ export async function moveProposal(projectId: string, campaignId: string, itemId
   const supabase = await createClient();
   const { data: campaign, error } = await supabase.from("campaigns").select("starts_at").eq("id", campaignId).eq("project_id", projectId).single();
   if (error) return { error: "Campaign not found." };
+  const day = addDays(campaign.starts_at.slice(0, 10), parsedOffset.data);
+  if (day < brandToday()) return { error: "That day has passed. Pick today or later." };
   const { data, error: updateError } = await supabase
     .from("content_items")
-    .update({ planned_for: addDays(campaign.starts_at.slice(0, 10), parsedOffset.data) })
+    .update({ planned_for: day })
     .eq("id", itemId)
     .eq("project_id", projectId)
     .eq("campaign_id", campaignId)
