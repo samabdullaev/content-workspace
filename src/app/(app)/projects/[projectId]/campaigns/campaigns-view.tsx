@@ -33,7 +33,7 @@ import { brandToday } from "@/lib/dates";
 
 type Tables = Database["public"]["Tables"];
 type CampaignType = Database["public"]["Enums"]["campaign_type"];
-type Item = Pick<Tables["content_items"]["Row"], "id" | "title" | "raw_input" | "planned_for" | "status" | "is_suggestion">;
+type Item = Pick<Tables["content_items"]["Row"], "id" | "title" | "raw_input" | "angle" | "planned_for" | "status" | "is_suggestion">;
 export type CampaignWithItems = Pick<Tables["campaigns"]["Row"], "id" | "name" | "type" | "starts_at" | "details" | "status"> & { items: Item[] };
 type Preset = { name: string; type: CampaignType };
 
@@ -100,7 +100,7 @@ function ProposalRow({
       />
       <button type="button" onClick={onToggle} className="flex min-w-0 flex-1 cursor-pointer flex-col gap-0.5 pt-1 text-left">
         <span className="text-sm font-semibold">{item.title}</span>
-        {item.raw_input ? <span className="text-xs text-muted-foreground">{item.raw_input}</span> : null}
+        {item.angle || item.raw_input ? <span className="text-xs text-muted-foreground">{item.angle || item.raw_input}</span> : null}
       </button>
     </li>
   );

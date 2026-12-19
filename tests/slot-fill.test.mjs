@@ -30,3 +30,16 @@ test("a slot whose line was rewritten stays as it was", () => {
 test("no slots: the draft comes back unchanged", () => {
   assert.equal(fillSlotsFrom("Plain draft.", "Edited draft."), "Plain draft.");
 });
+
+test("Check with brain fixes the founder applied are part of the baseline, not edits to learn from", async () => {
+  // Regression: applying "Check it in ten minutes:" → "Check these three things:" came back as a new style rule.
+  const { applyFixes } = await import("../src/lib/ai/style.ts");
+  const draft = "Check it in ten minutes:\n- Domain\n- Hosting";
+  const fixes = [{ from: "Check it in ten minutes:", to: "Check these three things:" }];
+  const kept = "Check these three things:\n- Domain\n- Hosting";
+  assert.equal(applyFixes(draft, fixes), kept);
+  // The founder's own change on top still shows up as a difference.
+  assert.notEqual(applyFixes(draft, fixes), "Check these three things:\n- Domain");
+  // A fix whose text is gone is skipped.
+  assert.equal(applyFixes("Other text", fixes), "Other text");
+});

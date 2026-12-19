@@ -30,7 +30,7 @@ export function BrainCheck({
   projectId: string;
   itemId: string;
   body: string;
-  onApply: (nextBody: string, range: { start: number; end: number }) => void;
+  onApply: (nextBody: string, range: { start: number; end: number }, fix: { from: string; to: string }) => void;
   onLocate?: (index: number, length: number) => void;
   disabled?: boolean;
 }) {
@@ -54,7 +54,7 @@ export function BrainCheck({
     const next = replaceAt(body, finding.index, finding.quote, finding.suggestion);
     if (next === null) return setError("That text isn't in the post any more.");
     const start = body.slice(finding.index, finding.index + finding.quote.length) === finding.quote ? finding.index : body.indexOf(finding.quote);
-    onApply(next, { start, end: start + finding.suggestion.length });
+    onApply(next, { start, end: start + finding.suggestion.length }, { from: finding.quote, to: finding.suggestion });
     setFindings((list) => list?.filter((f) => f !== finding) ?? null);
   }
 

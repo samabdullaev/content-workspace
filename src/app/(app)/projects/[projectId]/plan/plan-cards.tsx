@@ -367,7 +367,7 @@ export function GhostCard({ idea, variant }: { idea: Suggestion; variant: "board
         </span>
       </span>
       <span className="text-[13.5px] leading-snug font-semibold">{idea.title}</span>
-      {idea.raw_input ? <span className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">{idea.raw_input}</span> : null}
+      {idea.angle || idea.raw_input ? <span className="line-clamp-3 text-xs leading-relaxed text-muted-foreground">{idea.angle || idea.raw_input}</span> : null}
       <span className="flex items-center justify-between gap-2">
         <span className="text-xs text-muted-foreground">{idea.planned_for ? formatDay(idea.planned_for, true) : "No date"}</span>
         <IdeaButtons idea={idea} size="sm" />

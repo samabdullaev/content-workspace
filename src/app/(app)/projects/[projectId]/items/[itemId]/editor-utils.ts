@@ -9,6 +9,7 @@ export type EditorItem = Pick<
   | "id"
   | "title"
   | "raw_input"
+  | "angle"
   | "body"
   | "channel_id"
   | "language"

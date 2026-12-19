@@ -93,7 +93,7 @@ Plan posts from ${from} to ${monthEnd} (inclusive).`,
             rubric_id: rubricId,
             channel_id: channelOf.get(rubricId) ?? null,
             title: i.title.slice(0, 200),
-            raw_input: i.angle,
+            angle: i.angle.slice(0, 1000),
             planned_for: i.planned_for,
             source: "ai_plan" as const,
             is_suggestion: true,
@@ -154,6 +154,7 @@ export async function acceptSuggestions(projectId: string, ids: string[], planne
 const restorableSchema = z.object({
   title: z.string().trim().min(1).max(200),
   raw_input: z.string().max(20_000).nullable(),
+  angle: z.string().max(1000).nullable(),
   planned_for: isoDate.nullable(),
   rubric_id: z.string().uuid().nullable(),
   channel_id: z.string().uuid().nullable(),
@@ -173,7 +174,7 @@ export async function skipSuggestion(projectId: string, id: string): Promise<Res
       .eq("id", parsed.data)
       .eq("is_suggestion", true)
       .is("campaign_id", null)
-      .select("title, raw_input, planned_for, rubric_id, channel_id");
+      .select("title, raw_input, angle, planned_for, rubric_id, channel_id");
     if (error) return { error: error.message };
     if (!data?.length) return { error: "This idea is already gone." };
     revalidatePlan(projectId);

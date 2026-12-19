@@ -8,7 +8,7 @@ import { adaptPrompt, clampYoutube, cleanAdaptedBody } from "@/lib/ai/adapt";
 import { ADAPT_SYSTEM, adaptSchema } from "@/lib/ai/prompts/adapt";
 import { writeDraftOptions } from "@/lib/ai/draft-options";
 import { RULE_FROM_EDIT_SYSTEM, ruleFromEditSchema } from "@/lib/ai/prompts/draft";
-import { fillSlotsFrom } from "@/lib/ai/style";
+import { applyFixes, fillSlotsFrom, type AppliedFix } from "@/lib/ai/style";
 import { PLATFORM_FIELDS_SCHEMAS, publishedChanges, publishedUrlProblem, telegramFieldsSchema } from "@/lib/platform-specs";
 import { Constants, type Database } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -46,7 +46,7 @@ async function loadItem(projectId: string, itemId: string) {
   const { supabase, userId } = await session();
   const { data: item, error } = await supabase
     .from("content_items")
-    .select("id, title, raw_input, body, language, rubric_id, channel_id, status")
+    .select("id, title, raw_input, angle, body, language, rubric_id, channel_id, status")
     .eq("id", itemId)
     .eq("project_id", projectId)
     .single();
@@ -167,6 +167,27 @@ const normaliseRule = (text: string) => text.toLowerCase().replace(/[^\p{L}\p{N}
 // Ask the AI what the founder's edits say about the brand's voice. Never runs on plain saves:
 // the editor calls it once when the post leaves editing, or when the user asks explicitly.
 // Uses the saved body, so it learns from exactly what was kept.
+const fixSchema = z.object({ from: z.string().min(1).max(2000), to: z.string().max(2000) });
+
+function fixesOf(value: unknown): AppliedFix[] {
+  const parsed = z.array(fixSchema).safeParse(value);
+  return parsed.success ? parsed.data : [];
+}
+
+/** Remembers a Check with brain fix the founder applied, so learning from the edit leaves it out (keeps the last 30). */
+export async function recordAppliedFix(projectId: string, itemId: string, fix: AppliedFix): Promise<Result> {
+  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const parsed = fixSchema.safeParse(fix);
+  if (!parsed.success) return { error: "Invalid fix." };
+  const supabase = await createClient();
+  const { data, error } = await supabase.from("content_items").select("applied_fixes").eq("id", itemId).eq("project_id", projectId).single();
+  if (error) return { error: error.message };
+  const next = [...fixesOf(data.applied_fixes), parsed.data].slice(-30);
+  const { error: saveError } = await supabase.from("content_items").update({ applied_fixes: next }).eq("id", itemId).eq("project_id", projectId);
+  if (saveError) return { error: saveError.message };
+  return {};
+}
+
 export async function learnFromEdit(projectId: string, itemId: string): Promise<Result & { proposed?: number; skipped?: string }> {
   if (badIds(projectId, itemId)) return { error: "Invalid post." };
   try {
@@ -181,7 +202,10 @@ export async function learnFromEdit(projectId: string, itemId: string): Promise<
     if (!chosen) return { proposed: 0, skipped: "Pick a draft first, then edit it." };
     if (!text || chosen.body.trim() === text) return { proposed: 0, skipped: "No edits to learn from yet." };
     // Filled [slots] are facts, not voice: compare against the draft with them filled in, so they never become rules.
-    const baseline = fillSlotsFrom(chosen.body, text);
+    // Check with brain fixes the founder applied come from existing rules: apply them to the draft first.
+    const { data: fixRow, error: fixError } = await supabase.from("content_items").select("applied_fixes").eq("id", itemId).single();
+    if (fixError) return { error: fixError.message };
+    const baseline = fillSlotsFrom(applyFixes(chosen.body, fixesOf(fixRow.applied_fixes)), text);
     if (baseline.trim() === text) return { proposed: 0, skipped: "You only filled in the [slots], so there's nothing about your voice to learn." };
 
     const { data: rules, error: rulesError } = await supabase
@@ -409,7 +433,7 @@ export async function adaptItem(projectId: string, itemId: string, channelIds: s
     const { supabase, userId } = await requireEditor(projectId);
     const { data: parent, error } = await supabase
       .from("content_items")
-      .select("id, title, raw_input, body, source, parent_id, channel_id, rubric_id, campaign_id, planned_for")
+      .select("id, title, raw_input, angle, body, source, parent_id, channel_id, rubric_id, campaign_id, planned_for")
       .eq("id", itemId)
       .eq("project_id", projectId)
       .single();
@@ -467,6 +491,7 @@ export async function adaptItem(projectId: string, itemId: string, channelIds: s
           source: parent.source,
           title: parent.title,
           raw_input: parent.raw_input,
+          angle: parent.angle,
           body: cleanAdaptedBody(channel.platform, body),
           language: channel.language,
           status: "drafting" as const,

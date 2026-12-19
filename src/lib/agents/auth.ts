@@ -67,7 +67,7 @@ export async function requirePost(p: Principal, postId: string, opts: { write?: 
   if (!UUID.test(postId.trim())) throw new AgentError("Post ids are UUIDs. Call list_posts to find one.");
   const { data: post, error } = await p.admin
     .from("content_items")
-    .select("id, project_id, title, raw_input, body, language, rubric_id, channel_id, status, platform_fields, planned_for, scheduled_at, published_at, published_url, publish_error")
+    .select("id, project_id, title, raw_input, angle, body, language, rubric_id, channel_id, status, platform_fields, planned_for, scheduled_at, published_at, published_url, publish_error")
     .eq("id", postId.trim())
     .maybeSingle();
   if (error) throw new Error(error.message);

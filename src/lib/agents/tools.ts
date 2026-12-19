@@ -161,7 +161,8 @@ export function buildMcpServer(p: Principal) {
     "get_post",
     {
       title: "Get post",
-      description: "Returns one post: title, notes, current text, status, dates, channel, publish result and the AI draft options.",
+      description:
+        "Returns one post: title, notes (the user's own facts), angle (Postbrain's planned direction for an AI idea: not a fact), current text, status, dates, channel, publish result and the AI draft options.",
       inputSchema: z.object({ post: postArg }),
       annotations: { readOnlyHint: true },
     },

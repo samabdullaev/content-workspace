@@ -15,7 +15,7 @@ type Row = Database["public"]["Tables"]["content_items"]["Row"];
 // Callers check access and save the notes first; this writes the options and moves idea → drafting.
 // Errors are AiError with a message fit to show, as the editor action returned them before.
 
-export type DraftItem = Pick<Row, "id" | "title" | "raw_input" | "language" | "rubric_id" | "channel_id" | "status">;
+export type DraftItem = Pick<Row, "id" | "title" | "raw_input" | "angle" | "language" | "rubric_id" | "channel_id" | "status">;
 
 /** Brand context loaded once per caller; Autopilot drafts several posts from one load. */
 export type BrandContext = Awaited<ReturnType<typeof loadBrandContext>>;
@@ -49,6 +49,7 @@ Rubric: ${rubric ? `${rubric.name} (${GOAL_LABELS[rubric.goal]}, ${FORMAT_LABELS
 Channel: ${channel ? `${PLATFORMS[channel.platform].label}, max ${PLATFORMS[channel.platform].maxChars} characters` : "Telegram"}
 Language: ${LANGUAGE_LABELS[language]}
 </item>
+${item.angle ? `\n<planned_angle>\nPostbrain's own idea for this post when it planned it: a direction to follow, not a fact. Never treat it as something that happened.\n${item.angle}\n</planned_angle>\n` : ""}
 
 <raw_notes>
 ${notes || "(no notes: write from the title and brand brain, with slots for any missing facts)"}

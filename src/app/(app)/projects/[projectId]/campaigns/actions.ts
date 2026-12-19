@@ -132,7 +132,7 @@ export async function planChain(projectId: string, campaignId: string): Promise<
       supabase.from("campaigns").select("id, name, type, starts_at, details").eq("id", campaignId).eq("project_id", projectId).single(),
       supabase
         .from("content_items")
-        .select("title, planned_for, raw_input")
+        .select("title, planned_for, angle")
         .eq("project_id", projectId)
         .eq("campaign_id", campaignId)
         .eq("is_suggestion", false)
@@ -150,7 +150,7 @@ export async function planChain(projectId: string, campaignId: string): Promise<
     const earliest = Math.max(MIN_OFFSET, dayOffset(eventDay, brandToday()));
     if (earliest > MAX_OFFSET) return { error: "This campaign is over. There are no days left to plan." };
     const acceptedLines = accepted.data.map(
-      (p) => `- ${p.planned_for ? offsetLabel(dayOffset(eventDay, p.planned_for)) : "no date"}: ${p.title}${p.raw_input ? ` (${p.raw_input})` : ""}`,
+      (p) => `- ${p.planned_for ? offsetLabel(dayOffset(eventDay, p.planned_for)) : "no date"}: ${p.title}${p.angle ? ` (${p.angle})` : ""}`,
     );
     const result = await generate({
       action: "campaign_chain",
@@ -188,7 +188,7 @@ ${acceptedLines.length ? "Propose only the posts this chain is still missing." :
           rubric_id: rubric?.id ?? null,
           channel_id: rubric?.channel_id ?? fallbackChannel,
           title: p.title.trim().slice(0, 200),
-          raw_input: p.angle,
+          angle: p.angle.slice(0, 1000),
           planned_for: addDays(eventDay, p.offset_days),
           source: "campaign" as const,
           is_suggestion: true,

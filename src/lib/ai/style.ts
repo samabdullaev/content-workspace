@@ -93,3 +93,14 @@ export function locateAiPhrases(text: string): Slot[] {
   const haystack = normaliseApostrophes(text);
   return findAiPhrases(text).map((phrase) => ({ text: phrase, index: haystack.indexOf(normaliseApostrophes(phrase)) }));
 }
+
+export type AppliedFix = { from: string; to: string };
+
+/**
+ * The AI draft with the Check with brain fixes the founder applied, in order. Learning compares the final text
+ * with this, so a fix the brain suggested (from its own rules) never comes back as a "new rule from your edit".
+ * A fix whose text is no longer in the draft is skipped.
+ */
+export function applyFixes(draft: string, fixes: AppliedFix[]): string {
+  return fixes.reduce((text, f) => (f.from && text.includes(f.from) ? text.replace(f.from, f.to) : text), draft);
+}

@@ -193,13 +193,15 @@ export async function startFirstPost(projectId: string, input: z.input<typeof fi
       channelId ??= data.channel_id;
     }
 
-    const rawInput = [notes, angle && `Angle: ${angle}`].filter(Boolean).join("\n\n");
+    // The founder's line of real detail is the notes; the AI idea's angle is kept apart (content_items.angle).
+    const rawInput = notes;
     const { data: item, error } = await supabase
       .from("content_items")
       .insert({
         project_id: projectId,
         title,
         raw_input: rawInput || null,
+        angle: angle || null,
         rubric_id: rubricId,
         channel_id: channelId,
         planned_for: brandToday(),

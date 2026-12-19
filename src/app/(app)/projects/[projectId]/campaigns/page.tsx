@@ -10,7 +10,7 @@ async function Campaigns({ params }: Pick<PageProps<"/projects/[projectId]/campa
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("campaigns")
-    .select("id, name, type, starts_at, details, status, items:content_items(id, title, raw_input, planned_for, status, is_suggestion)")
+    .select("id, name, type, starts_at, details, status, items:content_items(id, title, raw_input, angle, planned_for, status, is_suggestion)")
     .eq("project_id", projectId)
     .order("starts_at", { ascending: true });
   if (error) throw new Error(error.message);

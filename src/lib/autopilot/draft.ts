@@ -40,7 +40,7 @@ export async function draftAhead({
 
   const { data, error } = await db
     .from("content_items")
-    .select("id, title, raw_input, language, rubric_id, channel_id, status, body, draft_options(id)")
+    .select("id, title, raw_input, angle, language, rubric_id, channel_id, status, body, draft_options(id)")
     .eq("project_id", projectId)
     .in("status", ["idea", "drafting"])
     .gte("planned_for", today)

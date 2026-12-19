@@ -40,6 +40,7 @@ import {
   learnFromEdit,
   moveStatus,
   publishNow,
+  recordAppliedFix,
   schedulePost,
   updateItem,
   updatePublished,
@@ -877,7 +878,7 @@ export function ItemEditor({
                     htmlFor="notes-field"
                     className="text-sm font-semibold"
                   >
-                    Your raw notes
+                    Your notes
                   </label>
                   {step > 0 ? (
                     <Button
@@ -889,9 +890,20 @@ export function ItemEditor({
                     </Button>
                   ) : null}
                 </div>
-                <p className="text-xs text-muted-foreground">
-                  What actually happened. Postbrain writes only from these
-                  facts.
+                {item.angle ? (
+                  // The AI's planned direction, kept apart from the founder's facts (content_items.angle).
+                  <div className="mt-2 flex gap-2 rounded-xl bg-muted/60 px-3 py-2 text-xs leading-relaxed">
+                    <AiMark className="mt-px size-4 shrink-0 rounded-[5px] [&_svg]:size-2.5" />
+                    <p>
+                      <span className="font-medium text-foreground">Postbrain&apos;s idea: </span>
+                      <span className="text-muted-foreground">{item.angle}</span>
+                    </p>
+                  </div>
+                ) : null}
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {item.angle
+                    ? "Add what really happened: a number, a name, a moment. Postbrain writes facts only from your notes."
+                    : "What actually happened. Postbrain writes facts only from these notes."}
                 </p>
                 <Textarea
                   id="notes-field"
@@ -907,7 +919,9 @@ export function ItemEditor({
                 />
                 {!notes.trim() ? (
                   <p className="mt-2 text-xs text-muted-foreground">
-                    No notes: drafts will leave [slots] for missing facts.
+                    {item.angle
+                      ? "No notes yet: drafts follow Postbrain's idea and leave [slots] for the facts."
+                      : "No notes: drafts will leave [slots] for missing facts."}
                   </p>
                 ) : null}
               </div>
@@ -1307,7 +1321,11 @@ export function ItemEditor({
                   projectId={projectId}
                   itemId={item.id}
                   body={body}
-                  onApply={(next) => changeBody(next)}
+                  onApply={(next, _range, fix) => {
+                    changeBody(next);
+                    // So learning from the edit doesn't turn the brain's own fix into a new rule.
+                    void recordAppliedFix(projectId, item.id, fix);
+                  }}
                   onLocate={(index, length) => selectInField(field("body"), index, length)}
                 />
               </section>

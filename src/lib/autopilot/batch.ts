@@ -22,7 +22,7 @@ const FALLBACK_CONCURRENCY = 3;
 type BatchRequest = { custom_id: string; item_id: string; usage_id: number };
 export type DraftItemRow = DraftItem & { body: string | null; draft_options: { id: string }[] };
 
-const ITEM_COLUMNS = "id, title, raw_input, language, rubric_id, channel_id, status, body, draft_options(id)";
+const ITEM_COLUMNS = "id, title, raw_input, angle, language, rubric_id, channel_id, status, body, draft_options(id)";
 
 /** Writes options synchronously for each item, on reserved usage rows, a few at a time. */
 async function draftNow(
