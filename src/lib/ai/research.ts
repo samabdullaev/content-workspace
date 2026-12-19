@@ -203,8 +203,17 @@ export async function runMarketResearch(projectId: string, userId: string, input
   const searches = responses.reduce((sum, r) => sum + (r.usage.server_tool_use?.web_search_requests ?? 0), 0);
   const { brief, sources } = verify(parsed, searchedUrls(responses), stats, searches);
 
-  // Server-only write (no insert policy for users); the caller already checked owner/editor.
-  const { data, error } = await createAdminClient()
+  // Server-only write (no insert policy for users). A run takes about a minute, so re-check
+  // owner/editor right before saving in case the user's access changed meanwhile.
+  const admin = createAdminClient();
+  const { data: member } = await admin
+    .from("project_members")
+    .select("role")
+    .eq("project_id", projectId)
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (!member || member.role === "reviewer") throw new AiError("You no longer have edit access to this brand.");
+  const { data, error } = await admin
     .from("market_briefs")
     .insert({
       project_id: projectId,
