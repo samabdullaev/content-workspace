@@ -27,7 +27,7 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
   const userId = claims?.claims.sub;
   if (!userId) redirect("/login");
 
-  const [items, suggestions, rubrics, channels, membership] = await Promise.all([
+  const [items, suggestions, rubrics, channels, membership, failed] = await Promise.all([
     supabase
       .from("content_items")
       .select("id, title, status, planned_for, rubric_id, channel_id, raw_input, scheduled_at, draft_options(chosen)")
@@ -50,8 +50,17 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
     supabase.from("rubrics").select("id, name, color, per_month, active, channel_id").eq("project_id", projectId).order("created_at"),
     supabase.from("channels").select("id, name, platform").eq("project_id", projectId),
     supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", userId).maybeSingle(),
+    // Posts whose last send failed, from any month: they must never be missed.
+    supabase
+      .from("content_items")
+      .select("id, title, channel_id, publish_error")
+      .eq("project_id", projectId)
+      .eq("status", "approved")
+      .not("publish_error", "is", null)
+      .order("updated_at", { ascending: false })
+      .limit(20),
   ]);
-  for (const res of [items, suggestions, rubrics, channels, membership]) if (res.error) throw new Error(res.error.message);
+  for (const res of [items, suggestions, rubrics, channels, membership, failed]) if (res.error) throw new Error(res.error.message);
 
   // A post scheduled into another month only shows there.
   const monthItems = items.data!.filter((i) => {
@@ -85,6 +94,7 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
         suggestions={suggestions.data!}
         rubrics={rubrics.data!}
         channels={channels.data!}
+        failed={failed.data!}
       />
     </>
   );

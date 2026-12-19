@@ -29,7 +29,8 @@ export async function updateSession(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
   const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC_PATHS.includes(path) || path.startsWith("/api/");
+  // /review/<token> is the no-login client review page (it checks the token itself).
+  const isPublic = PUBLIC_PATHS.includes(path) || path.startsWith("/api/") || path.startsWith("/review/");
 
   if (!signedIn && !isPublic) {
     const url = request.nextUrl.clone();

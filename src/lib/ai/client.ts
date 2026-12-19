@@ -40,6 +40,11 @@ type GenerateArgs<T extends z.ZodType> = {
   userId: string;
   projectId: string;
   system: string;
+  /**
+   * Optional brand context (loadBrandContext().text). Sent ahead of `prompt` as a cached block,
+   * so repeated calls of the same action within 5 minutes read it from the prompt cache.
+   */
+  context?: string;
   prompt: string;
   schema: T;
   effort?: "low" | "medium" | "high";
@@ -52,6 +57,7 @@ export async function generate<T extends z.ZodType>({
   userId,
   projectId,
   system,
+  context,
   prompt,
   schema,
   effort = "medium",
@@ -67,7 +73,17 @@ export async function generate<T extends z.ZodType>({
       betas: ["server-side-fallback-2026-07-01"],
       fallbacks: "default",
       system,
-      messages: [{ role: "user", content: prompt }],
+      messages: [
+        {
+          role: "user",
+          content: context
+            ? [
+                { type: "text", text: context, cache_control: { type: "ephemeral" } },
+                { type: "text", text: prompt },
+              ]
+            : prompt,
+        },
+      ],
       output_config: { effort, format: betaZodOutputFormat(schema) },
     });
   } catch (error) {

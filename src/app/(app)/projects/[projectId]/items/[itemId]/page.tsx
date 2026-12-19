@@ -11,7 +11,7 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
   const { data: item, error } = await supabase
     .from("content_items")
     .select(
-      "id, title, raw_input, body, language, status, planned_for, scheduled_at, published_at, external_post_id, publish_error, check_text, check_media, check_design, rubric_id, channel_id, parent_id, platform_fields, created_at, updated_at",
+      "id, title, raw_input, body, language, status, planned_for, scheduled_at, published_at, external_post_id, publish_error, check_text, check_media, check_design, rubric_id, channel_id, parent_id, platform_fields, published_url, published_body, published_buttons, created_at, updated_at",
     )
     .eq("id", itemId)
     .eq("project_id", projectId)

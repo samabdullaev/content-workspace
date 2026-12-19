@@ -2,6 +2,7 @@
 
 import { ChevronDownIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
+import { QueueButton } from "@/components/app/queue-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { STATUS_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
@@ -84,9 +85,25 @@ function Column({
           ))}
         </div>
       ) : null}
-      {items.map((item) => (
-        <BoardCard key={item.id} item={item} />
-      ))}
+      {items.map((item) =>
+        status === "approved" && plan.role !== "reviewer" ? (
+          // Approved: one click into the channel's next free posting time. Outside the card link (no nested buttons).
+          <div key={item.id} className="flex flex-col gap-1">
+            <BoardCard item={item} />
+            <QueueButton
+              projectId={plan.projectId}
+              itemId={item.id}
+              channelId={item.channel_id}
+              status={item.status}
+              variant="ghost"
+              size="xs"
+              className="self-start text-foreground/75"
+            />
+          </div>
+        ) : (
+          <BoardCard key={item.id} item={item} />
+        ),
+      )}
       {items.length === 0 && ideas.length === 0 ? (
         <div className="flex h-[72px] shrink-0 items-center justify-center rounded-xl border-[1.5px] border-dashed border-current/20 px-3 text-center text-xs text-muted-foreground">
           {empty}

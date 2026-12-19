@@ -151,6 +151,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"channel_slots": {
+                  Row: {
+                    "at": string,"channel_id": string,"created_at": string,"project_id": string,"weekday": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "at": string,"channel_id": string,"created_at"?: string,"project_id": string,"weekday": number
+                  }
+                  Update: {
+                    "at"?: string,"channel_id"?: string,"created_at"?: string,"project_id"?: string,"weekday"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "channel_slots_channel_same_project_fkey"
+      columns: ["channel_id","project_id"]
+isOneToOne: false
+      referencedRelation: "channels"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "channel_slots_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"channel_snapshots": {
                   Row: {
                     "captured_on": string,"channel_id": string,"project_id": string,"subscribers": number
@@ -199,14 +225,14 @@ isOneToOne: false
                   ]
                 },"content_items": {
                   Row: {
-                    "assignee_id": string | null,"body": string | null,"campaign_id": string | null,"channel_id": string | null,"check_design": boolean,"check_media": boolean,"check_text": boolean,"created_at": string,"created_by": string | null,"external_post_id": string | null,"framework": string | null,"headline_type": string | null,"id": string,"is_suggestion": boolean,"language": Database["public"]['Enums']["content_language"],"parent_id": string | null,"planned_for": string | null,"platform_fields": NonNullable<Json>,"project_id": string,"publish_error": string | null,"published_at": string | null,"raw_input": string | null,"rubric_id": string | null,"scheduled_at": string | null,"source": Database["public"]['Enums']["idea_source"],"status": Database["public"]['Enums']["item_status"],"title": string,"updated_at": string
+                    "assignee_id": string | null,"body": string | null,"campaign_id": string | null,"channel_id": string | null,"check_design": boolean,"check_media": boolean,"check_text": boolean,"created_at": string,"created_by": string | null,"external_post_id": string | null,"framework": string | null,"headline_type": string | null,"id": string,"is_suggestion": boolean,"language": Database["public"]['Enums']["content_language"],"parent_id": string | null,"planned_for": string | null,"platform_fields": NonNullable<Json>,"project_id": string,"publish_error": string | null,"published_at": string | null,"published_body": string | null,"published_buttons": Json | null,"published_url": string | null,"raw_input": string | null,"rubric_id": string | null,"scheduled_at": string | null,"source": Database["public"]['Enums']["idea_source"],"status": Database["public"]['Enums']["item_status"],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assignee_id"?: string | null,"body"?: string | null,"campaign_id"?: string | null,"channel_id"?: string | null,"check_design"?: boolean,"check_media"?: boolean,"check_text"?: boolean,"created_at"?: string,"created_by"?: string | null,"external_post_id"?: string | null,"framework"?: string | null,"headline_type"?: string | null,"id"?: string,"is_suggestion"?: boolean,"language"?: Database["public"]['Enums']["content_language"],"parent_id"?: string | null,"planned_for"?: string | null,"platform_fields"?: NonNullable<Json>,"project_id": string,"publish_error"?: string | null,"published_at"?: string | null,"raw_input"?: string | null,"rubric_id"?: string | null,"scheduled_at"?: string | null,"source"?: Database["public"]['Enums']["idea_source"],"status"?: Database["public"]['Enums']["item_status"],"title": string,"updated_at"?: string
+                    "assignee_id"?: string | null,"body"?: string | null,"campaign_id"?: string | null,"channel_id"?: string | null,"check_design"?: boolean,"check_media"?: boolean,"check_text"?: boolean,"created_at"?: string,"created_by"?: string | null,"external_post_id"?: string | null,"framework"?: string | null,"headline_type"?: string | null,"id"?: string,"is_suggestion"?: boolean,"language"?: Database["public"]['Enums']["content_language"],"parent_id"?: string | null,"planned_for"?: string | null,"platform_fields"?: NonNullable<Json>,"project_id": string,"publish_error"?: string | null,"published_at"?: string | null,"published_body"?: string | null,"published_buttons"?: Json | null,"published_url"?: string | null,"raw_input"?: string | null,"rubric_id"?: string | null,"scheduled_at"?: string | null,"source"?: Database["public"]['Enums']["idea_source"],"status"?: Database["public"]['Enums']["item_status"],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "assignee_id"?: string | null,"body"?: string | null,"campaign_id"?: string | null,"channel_id"?: string | null,"check_design"?: boolean,"check_media"?: boolean,"check_text"?: boolean,"created_at"?: string,"created_by"?: string | null,"external_post_id"?: string | null,"framework"?: string | null,"headline_type"?: string | null,"id"?: string,"is_suggestion"?: boolean,"language"?: Database["public"]['Enums']["content_language"],"parent_id"?: string | null,"planned_for"?: string | null,"platform_fields"?: NonNullable<Json>,"project_id"?: string,"publish_error"?: string | null,"published_at"?: string | null,"raw_input"?: string | null,"rubric_id"?: string | null,"scheduled_at"?: string | null,"source"?: Database["public"]['Enums']["idea_source"],"status"?: Database["public"]['Enums']["item_status"],"title"?: string,"updated_at"?: string
+                    "assignee_id"?: string | null,"body"?: string | null,"campaign_id"?: string | null,"channel_id"?: string | null,"check_design"?: boolean,"check_media"?: boolean,"check_text"?: boolean,"created_at"?: string,"created_by"?: string | null,"external_post_id"?: string | null,"framework"?: string | null,"headline_type"?: string | null,"id"?: string,"is_suggestion"?: boolean,"language"?: Database["public"]['Enums']["content_language"],"parent_id"?: string | null,"planned_for"?: string | null,"platform_fields"?: NonNullable<Json>,"project_id"?: string,"publish_error"?: string | null,"published_at"?: string | null,"published_body"?: string | null,"published_buttons"?: Json | null,"published_url"?: string | null,"raw_input"?: string | null,"rubric_id"?: string | null,"scheduled_at"?: string | null,"source"?: Database["public"]['Enums']["idea_source"],"status"?: Database["public"]['Enums']["item_status"],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -273,6 +299,120 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"item_comments": {
+                  Row: {
+                    "author_id": string | null,"body": string,"created_at": string,"guest_name": string | null,"id": string,"item_id": string,"kind": Database["public"]['Enums']["comment_kind"],"mentions": (string)[],"project_id": string,"review_link_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "author_id"?: string | null,"body": string,"created_at"?: string,"guest_name"?: string | null,"id"?: string,"item_id": string,"kind"?: Database["public"]['Enums']["comment_kind"],"mentions"?: (string)[],"project_id": string,"review_link_id"?: string | null
+                  }
+                  Update: {
+                    "author_id"?: string | null,"body"?: string,"created_at"?: string,"guest_name"?: string | null,"id"?: string,"item_id"?: string,"kind"?: Database["public"]['Enums']["comment_kind"],"mentions"?: (string)[],"project_id"?: string,"review_link_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "item_comments_author_id_fkey"
+      columns: ["author_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "item_comments_item_same_project_fkey"
+      columns: ["item_id","project_id"]
+isOneToOne: false
+      referencedRelation: "content_items"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "item_comments_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "item_comments_review_link_id_fkey"
+      columns: ["review_link_id"]
+isOneToOne: false
+      referencedRelation: "review_links"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"item_events": {
+                  Row: {
+                    "actor_id": string | null,"comment_id": string | null,"created_at": string,"from_status": Database["public"]['Enums']["item_status"] | null,"guest_name": string | null,"id": number,"item_id": string,"kind": Database["public"]['Enums']["item_event_kind"],"project_id": string,"review_link_id": string | null,"to_status": Database["public"]['Enums']["item_status"] | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "actor_id"?: string | null,"comment_id"?: string | null,"created_at"?: string,"from_status"?: Database["public"]['Enums']["item_status"] | null,"guest_name"?: string | null,"id"?: never,"item_id": string,"kind": Database["public"]['Enums']["item_event_kind"],"project_id": string,"review_link_id"?: string | null,"to_status"?: Database["public"]['Enums']["item_status"] | null
+                  }
+                  Update: {
+                    "actor_id"?: string | null,"comment_id"?: string | null,"created_at"?: string,"from_status"?: Database["public"]['Enums']["item_status"] | null,"guest_name"?: string | null,"id"?: never,"item_id"?: string,"kind"?: Database["public"]['Enums']["item_event_kind"],"project_id"?: string,"review_link_id"?: string | null,"to_status"?: Database["public"]['Enums']["item_status"] | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "item_events_actor_id_fkey"
+      columns: ["actor_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "item_events_comment_id_fkey"
+      columns: ["comment_id"]
+isOneToOne: false
+      referencedRelation: "item_comments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "item_events_item_same_project_fkey"
+      columns: ["item_id","project_id"]
+isOneToOne: false
+      referencedRelation: "content_items"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "item_events_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "item_events_review_link_id_fkey"
+      columns: ["review_link_id"]
+isOneToOne: false
+      referencedRelation: "review_links"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"notifications": {
+                  Row: {
+                    "attempts": number,"claimed_at": string | null,"created_at": string,"error": string | null,"id": number,"item_id": string | null,"kind": Database["public"]['Enums']["notification_kind"],"payload": NonNullable<Json>,"project_id": string,"sent_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "attempts"?: number,"claimed_at"?: string | null,"created_at"?: string,"error"?: string | null,"id"?: never,"item_id"?: string | null,"kind": Database["public"]['Enums']["notification_kind"],"payload"?: NonNullable<Json>,"project_id": string,"sent_at"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "attempts"?: number,"claimed_at"?: string | null,"created_at"?: string,"error"?: string | null,"id"?: never,"item_id"?: string | null,"kind"?: Database["public"]['Enums']["notification_kind"],"payload"?: NonNullable<Json>,"project_id"?: string,"sent_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "notifications_item_same_project_fkey"
+      columns: ["item_id","project_id"]
+isOneToOne: false
+      referencedRelation: "content_items"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "notifications_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "notifications_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"post_metrics": {
                   Row: {
                     "captured_at": string,"clicks": number | null,"comments": number | null,"created_by": string | null,"felt_right": boolean | null,"id": string,"item_id": string,"leads": number | null,"note": string | null,"project_id": string,"reactions": number | null,"shares": number | null,"source": Database["public"]['Enums']["metric_source"],"views": number | null
@@ -318,6 +458,38 @@ isOneToOne: false
                   }
                   Relationships: [
                     
+                  ]
+                },"project_invites": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"expires_at": string,"id": string,"project_id": string,"revoked_at": string | null,"role": Database["public"]['Enums']["member_role"],"token_hash": string,"used_at": string | null,"used_by": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"expires_at": string,"id"?: string,"project_id": string,"revoked_at"?: string | null,"role": Database["public"]['Enums']["member_role"],"token_hash": string,"used_at"?: string | null,"used_by"?: string | null
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"expires_at"?: string,"id"?: string,"project_id"?: string,"revoked_at"?: string | null,"role"?: Database["public"]['Enums']["member_role"],"token_hash"?: string,"used_at"?: string | null,"used_by"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "project_invites_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_invites_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "project_invites_used_by_fkey"
+      columns: ["used_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"project_members": {
                   Row: {
@@ -365,6 +537,38 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"review_links": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"expires_at": string,"id": string,"item_id": string | null,"last_used_at": string | null,"period_end": string | null,"period_start": string | null,"project_id": string,"revoked_at": string | null,"token_hash": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"expires_at": string,"id"?: string,"item_id"?: string | null,"last_used_at"?: string | null,"period_end"?: string | null,"period_start"?: string | null,"project_id": string,"revoked_at"?: string | null,"token_hash": string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"expires_at"?: string,"id"?: string,"item_id"?: string | null,"last_used_at"?: string | null,"period_end"?: string | null,"period_start"?: string | null,"project_id"?: string,"revoked_at"?: string | null,"token_hash"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "review_links_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "review_links_item_same_project_fkey"
+      columns: ["item_id","project_id"]
+isOneToOne: false
+      referencedRelation: "content_items"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "review_links_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"rubrics": {
                   Row: {
                     "active": boolean,"channel_id": string | null,"color": Database["public"]['Enums']["rubric_color"],"created_at": string,"default_framework": string | null,"description": string | null,"format": Database["public"]['Enums']["content_format"],"goal": Database["public"]['Enums']["content_goal"],"id": string,"name": string,"per_month": number,"project_id": string,"reference_urls": (string)[]
@@ -391,14 +595,77 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"telegram_link_codes": {
+                  Row: {
+                    "code_hash": string,"created_at": string,"expires_at": string,"used_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code_hash": string,"created_at"?: string,"expires_at"?: string,"used_at"?: string | null,"user_id": string
+                  }
+                  Update: {
+                    "code_hash"?: string,"created_at"?: string,"expires_at"?: string,"used_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "telegram_link_codes_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"telegram_links": {
+                  Row: {
+                    "enabled": boolean,"linked_at": string,"notify_reminders": boolean,"tg_user_id": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "enabled"?: boolean,"linked_at"?: string,"notify_reminders"?: boolean,"tg_user_id": number,"user_id": string
+                  }
+                  Update: {
+                    "enabled"?: boolean,"linked_at"?: string,"notify_reminders"?: boolean,"tg_user_id"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "telegram_links_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
             [_ in never]: never
           }
           Functions: {
-            "can_edit_project":
+            "accept_invite":
+{ Args: { "p_token": string }; Returns: string
+                           },
+"can_edit_project":
 { Args: { "p_project_id": string }; Returns: boolean
+                           },
+"collab_token":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"collab_token_hash":
+{ Args: { "p_token": string }; Returns: string
+                           },
+"create_project_invite":
+{ Args: { "p_days": number,"p_project_id": string,"p_role": Database["public"]['Enums']["member_role"] }; Returns: string
+                           },
+"create_review_link":
+{ Args: { "p_days": number,"p_item_id": string,"p_period_end": string,"p_period_start": string,"p_project_id": string }; Returns: string
+                           },
+"enqueue_review_digests":
+{ Args: { "p_day": string }; Returns: number
+                           },
+"invite_preview":
+{ Args: { "p_token": string }; Returns: {
+              "already_member": boolean,"project_id": string,"project_name": string,"role": Database["public"]['Enums']["member_role"]
+            }[]
                            },
 "is_project_member":
 { Args: { "p_project_id": string }; Returns: boolean
@@ -406,18 +673,67 @@ isOneToOne: false
 "is_project_owner":
 { Args: { "p_project_id": string }; Returns: boolean
                            },
+"log_item_event":
+{ Args: { "p_comment_id": string,"p_from": Database["public"]['Enums']["item_status"],"p_item_id": string,"p_kind": Database["public"]['Enums']["item_event_kind"],"p_project_id": string,"p_to": Database["public"]['Enums']["item_status"] }; Returns: undefined
+                           },
+"notification_actor":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
 "reserve_ai_usage":
 { Args: { "p_action": string,"p_daily_limit": number,"p_model": string,"p_project_id": string,"p_user_id": string }; Returns: number
                            },
+"review_decide":
+{ Args: { "p_comment": string,"p_decision": string,"p_guest_name": string,"p_item_id": string,"p_token": string }; Returns: string
+                           },
+"review_link_by_token":
+{ Args: { "p_token": string }; Returns: {
+              "created_at": string,
+"created_by": string | null,
+"expires_at": string,
+"id": string,
+"item_id": string | null,
+"last_used_at": string | null,
+"period_end": string | null,
+"period_start": string | null,
+"project_id": string,
+"revoked_at": string | null,
+"token_hash": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "review_links"
+        isOneToOne: true
+        isSetofReturn: false
+      } },
+"review_page":
+{ Args: { "p_token": string }; Returns: Json
+                           },
+"review_scope_items":
+{ Args: { "p_link_id": string }; Returns: {
+              "body": string,"channel_name": string,"id": string,"planned_for": string,"platform": Database["public"]['Enums']["platform"],"scheduled_at": string,"status": Database["public"]['Enums']["item_status"],"title": string
+            }[]
+                           },
+"set_channel_slots":
+{ Args: { "p_channel_id": string,"p_project_id": string,"p_slots": Json }; Returns: undefined
+                           },
 "signup_count":
 { Args: Record<PropertyKey, never>; Returns: number
+                           },
+"telegram_approve_item":
+{ Args: { "p_item_id": string,"p_user_id": string }; Returns: string
+                           },
+"telegram_redeem_link_code":
+{ Args: { "p_code_hash": string,"p_tg_user_id": number }; Returns: string
+                           },
+"trigger_notify_cron":
+{ Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "trigger_publish_cron":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            }
           }
           Enums: {
-            "asset_kind": "snippet"|"glossary"|"reference_post"|"logo"|"colour"|"font"|"photo"|"template"|"document","campaign_status": "planned"|"done"|"cancelled","campaign_type": "event"|"launch"|"other","content_format": "post"|"carousel"|"reels"|"stories"|"video"|"shorts"|"article"|"poll"|"poster"|"photo_dump"|"live"|"forward","content_goal": "awareness"|"reach"|"engagement"|"trust"|"value"|"traffic"|"sales"|"community_growth","content_language": "en"|"uz"|"uz_cyrl"|"ru","idea_source": "team"|"audience_request"|"event_feedback"|"comments"|"trend"|"other_brand"|"analytics"|"ai_plan"|"campaign"|"capture_bot"|"mcp","item_status": "idea"|"drafting"|"in_review"|"approved"|"scheduled"|"published"|"archived","member_role": "owner"|"editor"|"reviewer","metric_source": "manual","onboarding_path": "import"|"scratch","option_label": "typical"|"bold"|"rare","platform": "telegram"|"linkedin"|"instagram"|"youtube"|"x","project_type": "personal"|"startup"|"community"|"other","rubric_color": "butter"|"rose"|"sky"|"lilac"|"peach"|"mint","rule_kind": "never"|"always"|"style","rule_source": "onboarding"|"edit"|"manual"|"results","rule_status": "proposed"|"active"|"dismissed"
+            "asset_kind": "snippet"|"glossary"|"reference_post"|"logo"|"colour"|"font"|"photo"|"template"|"document","campaign_status": "planned"|"done"|"cancelled","campaign_type": "event"|"launch"|"other","comment_kind": "comment"|"changes_requested","content_format": "post"|"carousel"|"reels"|"stories"|"video"|"shorts"|"article"|"poll"|"poster"|"photo_dump"|"live"|"forward","content_goal": "awareness"|"reach"|"engagement"|"trust"|"value"|"traffic"|"sales"|"community_growth","content_language": "en"|"uz"|"uz_cyrl"|"ru","idea_source": "team"|"audience_request"|"event_feedback"|"comments"|"trend"|"other_brand"|"analytics"|"ai_plan"|"campaign"|"capture_bot"|"mcp","item_event_kind": "status_changed"|"commented"|"changes_requested","item_status": "idea"|"drafting"|"in_review"|"approved"|"scheduled"|"published"|"archived","member_role": "owner"|"editor"|"reviewer","metric_source": "manual","notification_kind": "review_requested"|"approved"|"published"|"publish_failed"|"review_digest","onboarding_path": "import"|"scratch","option_label": "typical"|"bold"|"rare","platform": "telegram"|"linkedin"|"instagram"|"youtube"|"x","project_type": "personal"|"startup"|"community"|"other","rubric_color": "butter"|"rose"|"sky"|"lilac"|"peach"|"mint","rule_kind": "never"|"always"|"style","rule_source": "onboarding"|"edit"|"manual"|"results","rule_status": "proposed"|"active"|"dismissed"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -537,7 +853,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "asset_kind": ["snippet", "glossary", "reference_post", "logo", "colour", "font", "photo", "template", "document"],"campaign_status": ["planned", "done", "cancelled"],"campaign_type": ["event", "launch", "other"],"content_format": ["post", "carousel", "reels", "stories", "video", "shorts", "article", "poll", "poster", "photo_dump", "live", "forward"],"content_goal": ["awareness", "reach", "engagement", "trust", "value", "traffic", "sales", "community_growth"],"content_language": ["en", "uz", "uz_cyrl", "ru"],"idea_source": ["team", "audience_request", "event_feedback", "comments", "trend", "other_brand", "analytics", "ai_plan", "campaign", "capture_bot", "mcp"],"item_status": ["idea", "drafting", "in_review", "approved", "scheduled", "published", "archived"],"member_role": ["owner", "editor", "reviewer"],"metric_source": ["manual"],"onboarding_path": ["import", "scratch"],"option_label": ["typical", "bold", "rare"],"platform": ["telegram", "linkedin", "instagram", "youtube", "x"],"project_type": ["personal", "startup", "community", "other"],"rubric_color": ["butter", "rose", "sky", "lilac", "peach", "mint"],"rule_kind": ["never", "always", "style"],"rule_source": ["onboarding", "edit", "manual", "results"],"rule_status": ["proposed", "active", "dismissed"]
+            "asset_kind": ["snippet", "glossary", "reference_post", "logo", "colour", "font", "photo", "template", "document"],"campaign_status": ["planned", "done", "cancelled"],"campaign_type": ["event", "launch", "other"],"comment_kind": ["comment", "changes_requested"],"content_format": ["post", "carousel", "reels", "stories", "video", "shorts", "article", "poll", "poster", "photo_dump", "live", "forward"],"content_goal": ["awareness", "reach", "engagement", "trust", "value", "traffic", "sales", "community_growth"],"content_language": ["en", "uz", "uz_cyrl", "ru"],"idea_source": ["team", "audience_request", "event_feedback", "comments", "trend", "other_brand", "analytics", "ai_plan", "campaign", "capture_bot", "mcp"],"item_event_kind": ["status_changed", "commented", "changes_requested"],"item_status": ["idea", "drafting", "in_review", "approved", "scheduled", "published", "archived"],"member_role": ["owner", "editor", "reviewer"],"metric_source": ["manual"],"notification_kind": ["review_requested", "approved", "published", "publish_failed", "review_digest"],"onboarding_path": ["import", "scratch"],"option_label": ["typical", "bold", "rare"],"platform": ["telegram", "linkedin", "instagram", "youtube", "x"],"project_type": ["personal", "startup", "community", "other"],"rubric_color": ["butter", "rose", "sky", "lilac", "peach", "mint"],"rule_kind": ["never", "always", "style"],"rule_source": ["onboarding", "edit", "manual", "results"],"rule_status": ["proposed", "active", "dismissed"]
           }
         }
 } as const

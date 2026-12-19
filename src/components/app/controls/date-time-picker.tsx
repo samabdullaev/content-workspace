@@ -5,7 +5,7 @@ import { BRAND_UTC_OFFSET_HOURS } from "@/lib/dates";
 import { DatePicker } from "./date-picker";
 import { SelectField } from "./select-field";
 
-const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
+export const TIMES = Array.from({ length: 48 }, (_, i) => `${String(Math.floor(i / 2)).padStart(2, "0")}:${i % 2 ? "30" : "00"}`);
 const OFFSET = `+${String(BRAND_UTC_OFFSET_HOURS).padStart(2, "0")}:00`;
 
 /** "YYYY-MM-DD" + "HH:MM" in the brand's timezone → UTC ISO string. */

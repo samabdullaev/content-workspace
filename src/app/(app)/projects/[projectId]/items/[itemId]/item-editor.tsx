@@ -1,5 +1,10 @@
 "use client";
 
+import { QueueButton } from "@/components/app/queue-button";
+import { BrainCheck } from "./ai/brain-check";
+import { HookLab } from "./ai/hook-lab";
+import { RewriteMenu } from "./ai/rewrite-menu";
+import { ScriptSwitch } from "./ai/script-switch";
 import { SnippetPicker } from "../../library/snippet-picker";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -17,7 +22,13 @@ import {
   RUBRIC_COLOR_STYLES,
   STATUS_STYLES,
 } from "@/lib/constants";
-import { readYoutubeFields } from "@/lib/platform-specs";
+import {
+  PLATFORM_COMPOSE_URLS,
+  publishedChanges,
+  readTelegramFields,
+  readYoutubeFields,
+} from "@/lib/platform-specs";
+import { toPlain } from "@/lib/telegram-format";
 import { cn } from "@/lib/utils";
 import {
   cancelSchedule,
@@ -28,8 +39,14 @@ import {
   publishNow,
   schedulePost,
   updateItem,
+  updatePublished,
 } from "./actions";
 import { DraftCards, DraftSkeletons, PickedStrip } from "./draft-compare";
+import { FormatToolbar, formatShortcut } from "./format-toolbar";
+import { copyPlain, MarkPosted } from "./mark-posted";
+import { LinkedinPreview, YoutubePreview } from "./platform-previews";
+import { TelegramOptions } from "./telegram-options";
+import { TelegramRichText } from "./telegram-rich-text";
 import {
   currentStep,
   formatBrandDateTime,
@@ -195,16 +212,28 @@ function PostFrame({
   platform,
   channelName,
   time,
+  buttons,
+  pinned,
+  silent,
   children,
 }: {
   platform: keyof typeof PLATFORMS;
   channelName: string;
   time?: string;
+  buttons?: { text: string; url: string }[];
+  pinned?: boolean;
+  silent?: boolean;
   children: React.ReactNode;
 }) {
   if (platform === "telegram") {
     return (
-      <TelegramBubble channelName={channelName} time={time}>
+      <TelegramBubble
+        channelName={channelName}
+        time={time}
+        buttons={buttons}
+        pinned={pinned}
+        silent={silent}
+      >
         {children}
       </TelegramBubble>
     );
@@ -257,6 +286,10 @@ export function ItemEditor({
   const [youtubeFields, setYoutubeFields] = useState(() =>
     readYoutubeFields(item.platform_fields),
   );
+  const [telegramFields, setTelegramFields] = useState(() =>
+    readTelegramFields(item.platform_fields),
+  );
+  const [view, setView] = useState<"write" | "preview">("write");
   const { pending, errors, run, clear } = useActions();
 
   const save = useCallback(
@@ -288,6 +321,33 @@ export function ItemEditor({
   const url = postUrl ?? telegramPostUrl(channel, item.external_post_id);
   const telegramReady =
     channel?.platform === "telegram" && Boolean(channel.external_id);
+  // A post Postbrain sent to Telegram stays editable: changes go out with "Update in Telegram".
+  const liveEdit =
+    status === "published" &&
+    telegramReady &&
+    Boolean(item.external_post_id) &&
+    canEdit;
+  const textEditable = editable || liveEdit;
+  const liveChanges = liveEdit
+    ? publishedChanges(
+        {
+          body,
+          platform_fields: telegramFields,
+          published_body: item.published_body,
+          published_buttons: item.published_buttons,
+        },
+        { body: item.body ?? "", platform_fields: item.platform_fields },
+      )
+    : null;
+  const liveChanged = Boolean(liveChanges?.text || liveChanges?.buttons);
+  const showPreview = view === "preview" || !textEditable;
+  const visibleLength =
+    platform === "telegram" ? toPlain(body).length : body.length;
+
+  function changeBody(next: string) {
+    setBody(next);
+    autosave.queue({ body: next });
+  }
   const showCompare =
     !pending.draft && options.length > 0 && (step === 1 || compareOpen);
 
@@ -375,6 +435,16 @@ export function ItemEditor({
       return publishNow(projectId, item.id);
     }).then((r) => {
       if (r?.url) setPostUrl(r.url);
+      if (r?.note) toast.warning(r.note, { duration: 12_000 });
+    });
+  }
+
+  function updateLive() {
+    void run("publish", async () => {
+      if (!(await flush())) return { error: UNSAVED };
+      return updatePublished(projectId, item.id);
+    }).then((r) => {
+      if (r) toast.success("Updated in Telegram.");
     });
   }
 
@@ -410,12 +480,11 @@ export function ItemEditor({
     });
   }
 
-  function copyText() {
-    navigator.clipboard.writeText(body).then(
-      () =>
-        toast.success(`Copied. Paste it into ${PLATFORMS[platform].label}.`),
-      () => toast.error("Couldn't copy. Select the text and copy it by hand."),
-    );
+  function copyAndOpen() {
+    // Plain text: these platforms have no formatting, so links go as "label (url)".
+    void copyPlain(body, platform);
+    const compose = PLATFORM_COMPOSE_URLS[platform];
+    if (compose) window.open(compose, "_blank", "noopener,noreferrer");
   }
 
   function selectProblem(target: "body" | "title", slot: Slot) {
@@ -509,8 +578,14 @@ export function ItemEditor({
         onClick: () => setScheduleOpen((o) => !o),
       });
     } else if (channel && channel.platform !== "telegram") {
-      primary = { label: "Copy text", onClick: copyText, kbd: "⌘⏎" };
-      note = `${PLATFORMS[channel.platform].label} posts are copied and pasted by hand for now.`;
+      primary = {
+        label: PLATFORM_COMPOSE_URLS[channel.platform]
+          ? `Copy & open ${PLATFORMS[channel.platform].label}`
+          : "Copy text",
+        onClick: copyAndOpen,
+        kbd: "⌘⏎",
+      };
+      note = "Post it, then paste the live link above to mark it posted.";
     } else if (channel) {
       primary = {
         label: "Connect channel",
@@ -548,7 +623,23 @@ export function ItemEditor({
         {item.published_at ? ` ${formatBrandDateTime(item.published_at)}` : ""}
       </span>
     );
-    if (url) primary = { label: "View on Telegram", href: url };
+    if (liveEdit && liveChanged) {
+      primary = {
+        label: "Update in Telegram",
+        onClick: updateLive,
+        pending: pending.publish,
+        pendingLabel: "Updating…",
+        kbd: "⌘⏎",
+      };
+      if (url) secondary.push({ label: "View on Telegram", href: url });
+    } else if (url) {
+      primary = { label: "View on Telegram", href: url };
+    } else if (item.published_url && channel) {
+      primary = {
+        label: `View on ${PLATFORMS[channel.platform].label}`,
+        href: item.published_url,
+      };
+    }
   }
 
   const barError =
@@ -725,6 +816,14 @@ export function ItemEditor({
         )}
       >
         <div className="flex min-w-0 flex-col gap-4">
+          {item.publish_error && status === "published" ? (
+            <div
+              role="status"
+              className="rounded-2xl border border-[#f3dfb3] bg-[#fff8e8] px-4 py-3 text-sm text-[#7a5200]"
+            >
+              {item.publish_error}
+            </div>
+          ) : null}
           {item.publish_error && status === "approved" ? (
             <div
               role="alert"
@@ -869,6 +968,50 @@ export function ItemEditor({
             >
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-semibold">Final post</h2>
+                {textEditable ? (
+                  <span
+                    role="tablist"
+                    aria-label="Post view"
+                    className="flex rounded-full border bg-card p-0.5 text-xs"
+                  >
+                    {(["write", "preview"] as const).map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        role="tab"
+                        aria-selected={view === v}
+                        onClick={() => setView(v)}
+                        className={cn(
+                          "cursor-pointer rounded-full px-2.5 py-0.5 font-medium capitalize",
+                          view === v
+                            ? "bg-foreground text-background"
+                            : "text-muted-foreground hover:text-foreground",
+                        )}
+                      >
+                        {v}
+                      </button>
+                    ))}
+                  </span>
+                ) : null}
+                {platform === "telegram" && textEditable && !showPreview ? (
+                  <FormatToolbar fieldId="body" onChange={changeBody} />
+                ) : null}
+                {editable && !showPreview ? (
+                  <span className="flex flex-wrap items-center gap-1">
+                    <RewriteMenu
+                      projectId={projectId}
+                      itemId={item.id}
+                      body={body}
+                      fieldId="body"
+                      onApply={(next, { start, end }) => {
+                        changeBody(next);
+                        requestAnimationFrame(() => selectInField(field("body"), start, end - start));
+                      }}
+                    />
+                    <HookLab projectId={projectId} itemId={item.id} body={body} onPick={(next) => changeBody(next)} />
+                    <ScriptSwitch projectId={projectId} value={body} onConvert={(next) => changeBody(next)} />
+                  </span>
+                ) : null}
                 <span className="ml-auto flex items-center gap-1">
                   {editable ? (
                     <SnippetPicker
@@ -906,41 +1049,56 @@ export function ItemEditor({
                   ) : null}
                 </span>
               </div>
-              <PostFrame
-                platform={platform}
-                channelName={channelName}
-                time={
-                  item.scheduled_at
-                    ? formatBrandTime(item.scheduled_at)
-                    : item.published_at
-                      ? formatBrandTime(item.published_at)
-                      : undefined
-                }
-              >
-                {editable ? (
-                  <Textarea
-                    id="body"
-                    aria-label={
-                      platform === "youtube" ? "Video description" : "Post text"
-                    }
-                    value={body}
-                    placeholder="Write the post here…"
-                    onChange={(e) => {
-                      setBody(e.target.value);
-                      autosave.queue({ body: e.target.value });
-                    }}
-                    onBlur={() => void flush()}
-                    className="min-h-40 resize-none rounded-md border-transparent bg-transparent p-0 text-[14.5px] leading-relaxed shadow-none focus-visible:border-transparent focus-visible:ring-0 md:text-[14.5px] dark:bg-transparent"
-                  />
-                ) : (
-                  <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-line">
-                    {body}
-                  </p>
-                )}
-              </PostFrame>
+              {showPreview && platform === "linkedin" ? (
+                <LinkedinPreview name={channelName} body={body} />
+              ) : showPreview && platform === "youtube" ? (
+                <YoutubePreview
+                  channelName={channelName}
+                  body={body}
+                  fields={youtubeFields}
+                />
+              ) : (
+                <PostFrame
+                  platform={platform}
+                  channelName={channelName}
+                  buttons={platform === "telegram" ? telegramFields.buttons : undefined}
+                  pinned={platform === "telegram" && telegramFields.pin}
+                  silent={platform === "telegram" && telegramFields.silent}
+                  time={
+                    item.scheduled_at
+                      ? formatBrandTime(item.scheduled_at)
+                      : item.published_at
+                        ? formatBrandTime(item.published_at)
+                        : undefined
+                  }
+                >
+                  {!showPreview ? (
+                    <Textarea
+                      id="body"
+                      aria-label={
+                        platform === "youtube" ? "Video description" : "Post text"
+                      }
+                      value={body}
+                      placeholder="Write the post here…"
+                      onChange={(e) => changeBody(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (platform === "telegram") formatShortcut(e, changeBody);
+                      }}
+                      onBlur={() => void flush()}
+                      className="min-h-40 resize-none rounded-md border-transparent bg-transparent p-0 text-[14.5px] leading-relaxed shadow-none focus-visible:border-transparent focus-visible:ring-0 md:text-[14.5px] dark:bg-transparent"
+                    />
+                  ) : platform === "telegram" ? (
+                    <TelegramRichText body={body} />
+                  ) : (
+                    <p className="text-[14.5px] leading-relaxed break-words whitespace-pre-line">
+                      {toPlain(body, { withLinks: true })}
+                    </p>
+                  )}
+                </PostFrame>
+              )}
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <CharRing
-                  used={body.length}
+                  used={visibleLength}
                   max={PLATFORMS[platform].maxChars}
                 />
                 {slots.length ? (
@@ -975,6 +1133,36 @@ export function ItemEditor({
                 itemId={item.id}
                 rules={proposedRules}
               />
+              {platform === "telegram" && channel && status !== "archived" ? (
+                <TelegramOptions
+                  projectId={projectId}
+                  itemId={item.id}
+                  initial={telegramFields}
+                  editable={textEditable && canEdit}
+                  published={status === "published"}
+                  onChange={setTelegramFields}
+                />
+              ) : null}
+              {liveEdit ? (
+                <p className="text-xs text-muted-foreground">
+                  {liveChanged
+                    ? "You changed this post since it went out. Press Update in Telegram to send the changes."
+                    : "Published. Edit the text or buttons here and update the post in Telegram."}{" "}
+                  To delete it, delete it in Telegram: bots can only delete posts in the first 48 hours.
+                </p>
+              ) : null}
+              {channel &&
+              channel.platform !== "telegram" &&
+              (status === "approved" || status === "scheduled") ? (
+                <MarkPosted
+                  projectId={projectId}
+                  itemId={item.id}
+                  platform={channel.platform}
+                  body={body}
+                  canEdit={canEdit}
+                  flush={flush}
+                />
+              ) : null}
               {platform === "youtube" && channel ? (
                 <YoutubeFields
                   projectId={projectId}
@@ -1002,6 +1190,12 @@ export function ItemEditor({
 
           {/* ---------- action bar ---------- */}
           <div className="sticky bottom-3 z-20 flex flex-col gap-2 rounded-2xl border bg-card/90 p-2.5 shadow-[0_8px_24px_rgba(17,17,17,0.08)] backdrop-blur">
+            {scheduleOpen && status === "approved" && item.channel_id ? (
+              <div className="flex flex-wrap items-center gap-2 px-1 text-sm text-muted-foreground">
+                Or use your posting times:
+                <QueueButton projectId={projectId} itemId={item.id} channelId={item.channel_id} status={status} showNext onQueued={() => setScheduleOpen(false)} />
+              </div>
+            ) : null}
             {scheduleOpen &&
             (status === "approved" || status === "scheduled") ? (
               <SchedulePanel
@@ -1083,16 +1277,35 @@ export function ItemEditor({
                 body={body}
                 platform={platform}
                 platformFields={
-                  platform === "youtube" ? youtubeFields : undefined
+                  platform === "youtube"
+                    ? youtubeFields
+                    : platform === "telegram"
+                      ? telegramFields
+                      : undefined
                 }
                 onSelect={selectProblem}
               />
             </section>
+            {editable && body.trim() ? (
+              <section className="rounded-2xl border bg-card p-4">
+                <BrainCheck
+                  projectId={projectId}
+                  itemId={item.id}
+                  body={body}
+                  onApply={(next) => changeBody(next)}
+                  onLocate={(index, length) => selectInField(field("body"), index, length)}
+                />
+              </section>
+            ) : null}
             <section className="rounded-2xl border bg-card p-4">
               <h2 className="mb-2 text-sm font-semibold">Production</h2>
               <Production projectId={projectId} item={item} />
               <h2 className="mt-4 mb-1 text-sm font-semibold">Details</h2>
-              <Details item={item} channel={channel} postUrl={url} />
+              <Details
+                item={item}
+                channel={channel}
+                postUrl={url ?? item.published_url}
+              />
             </section>
           </aside>
         ) : null}

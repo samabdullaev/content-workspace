@@ -23,6 +23,9 @@ export type EditorItem = Pick<
   | "check_design"
   | "parent_id"
   | "platform_fields"
+  | "published_url"
+  | "published_body"
+  | "published_buttons"
   | "created_at"
   | "updated_at"
 >;

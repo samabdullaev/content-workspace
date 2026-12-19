@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { RUBRIC_COLOR_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { nextFreeSlot } from "../queue-actions";
 import { createItem } from "./actions";
 import { formatDay, type Rubric } from "./plan-rules";
 
@@ -20,6 +21,27 @@ function QuickAddForm({ projectId, rubrics, defaultDate, defaultRubric }: { proj
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
   const [added, setAdded] = useState(0);
+  const [slotNote, setSlotNote] = useState<string>();
+  const [finding, startFinding] = useTransition();
+  const channelId = rubrics.find((r) => r.id === rubricId)?.channel_id ?? null;
+
+  // Fills the date with the rubric's channel's next free posting time (the same rule as Add to queue).
+  function fillNextSlot() {
+    if (!channelId) {
+      setError("Pick a rubric with a channel to find its next free slot.");
+      return;
+    }
+    startFinding(async () => {
+      setError(undefined);
+      const result = await nextFreeSlot(projectId, channelId);
+      if (!result.slot) {
+        setError(result.error);
+        return;
+      }
+      setDate(result.slot.day);
+      setSlotNote(`Next free slot: ${result.slot.label}`);
+    });
+  }
   const inputRef = useRef<HTMLInputElement>(null);
 
   function save() {
@@ -72,7 +94,22 @@ function QuickAddForm({ projectId, rubrics, defaultDate, defaultRubric }: { proj
             ...rubrics.map((r) => ({ value: r.id, label: r.name, dotClassName: cn(RUBRIC_COLOR_STYLES[r.color].className, "ring-1 ring-foreground/15") })),
           ]}
         />
-        <DatePicker aria-label="Planned date" value={date} onChange={setDate} placeholder="No date" className="w-40" />
+        <DatePicker
+          aria-label="Planned date"
+          value={date}
+          onChange={(d) => {
+            setDate(d);
+            setSlotNote(undefined);
+          }}
+          placeholder="No date"
+          className="w-40"
+        />
+      </div>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Button type="button" variant="ghost" size="xs" className="-ml-1 text-foreground/75" disabled={finding || pending} onClick={fillNextSlot}>
+          {finding ? "Finding a slot…" : "Plan for next free slot"}
+        </Button>
+        {slotNote ? <span className="text-xs text-muted-foreground">{slotNote}</span> : null}
       </div>
       {error ? (
         <p role="alert" className="text-sm text-destructive">

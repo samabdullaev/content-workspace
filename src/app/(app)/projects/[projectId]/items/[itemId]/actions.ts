@@ -6,11 +6,13 @@ import { AiError, generate } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { ADAPT_SYSTEM, adaptSchema } from "@/lib/ai/prompts/adapt";
 import { DRAFT_SYSTEM, RULE_FROM_EDIT_SYSTEM, draftSchema, ruleFromEditSchema } from "@/lib/ai/prompts/draft";
-import { findSlots } from "@/lib/ai/style";
 import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
 import {
   PLATFORM_FIELDS_SCHEMAS,
   PLATFORM_WRITING_SPECS,
+  publishedChanges,
+  publishedUrlProblem,
+  telegramFieldsSchema,
   YOUTUBE_TAGS_TOTAL_MAX,
   YOUTUBE_THUMBNAIL_WORDS_MAX,
   YOUTUBE_TITLE_MAX,
@@ -20,7 +22,9 @@ import {
 import { Constants, type Database } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { TelegramError, sendMessage } from "@/lib/telegram";
+import { postProblem, publishItem, telegramKeyboard } from "@/lib/publish";
+import { TelegramError, editMessageReplyMarkup, editMessageText, isNotModified } from "@/lib/telegram";
+import { toTelegram } from "@/lib/telegram-format";
 
 type Result = { error?: string };
 
@@ -38,11 +42,6 @@ function refreshItem(projectId: string, itemId: string) {
   revalidatePath(itemPath(projectId, itemId));
   revalidatePath(`/projects/${projectId}/plan`);
   revalidatePath(`/projects/${projectId}/home`);
-}
-
-function slotError(text: string) {
-  const slots = findSlots(text);
-  return slots.length ? `Fill these first: ${slots.map((s) => s.text).join(" ")}` : null;
 }
 
 async function session() {
@@ -210,6 +209,13 @@ export async function moveStatus(projectId: string, itemId: string, from: Status
   if (badIds(projectId, itemId)) return { error: "Invalid post." };
   if (!MOVES[from]?.includes(to)) return { error: "That step isn't available from here." };
   const supabase = await createClient();
+  if (to === "approved") {
+    // Approve only what can actually go out: same rules as schedule and send (src/lib/publish.ts).
+    const loaded = await loadPostForChecks(supabase, projectId, itemId);
+    if ("error" in loaded) return { error: loaded.error };
+    const problem = postProblem(loaded.item.body, loaded.platform, loaded.item.platform_fields);
+    if (problem) return { error: problem };
+  }
   const { data, error } = await supabase
     .from("content_items")
     .update({ status: to })
@@ -346,89 +352,60 @@ export async function reopenRule(projectId: string, itemId: string, ruleId: stri
   return {};
 }
 
-// Publish an approved post to its connected Telegram channel, once.
-export async function publishNow(projectId: string, itemId: string): Promise<Result & { url?: string }> {
-  if (badIds(projectId, itemId)) return { error: "Invalid post." };
-  const supabase = await createClient();
+type ServerClient = Awaited<ReturnType<typeof createClient>>;
+
+/** The post and its channel through the user's client, so RLS decides access. */
+async function loadPostForChecks(supabase: ServerClient, projectId: string, itemId: string) {
   const { data: item, error } = await supabase
     .from("content_items")
-    .select("id, body, status, channel_id")
+    .select("id, body, status, channel_id, platform_fields, published_body, published_buttons, external_post_id")
     .eq("id", itemId)
     .eq("project_id", projectId)
     .single();
-  if (error) return { error: "Post not found." };
-  if (item.status !== "approved") return { error: "Approve the post before publishing." };
-  const body = item.body?.trim() ?? "";
-  if (!body) return { error: "The post is empty." };
-  const slots = slotError(body);
-  if (slots) return { error: slots };
-
+  if (error) return { error: "Post not found." } as const;
   const { data: channel } = item.channel_id
     ? await supabase.from("channels").select("platform, external_id, handle").eq("id", item.channel_id).single()
     : { data: null };
-  if (!channel || channel.platform !== "telegram" || !channel.external_id) {
-    return { error: "Connect this post's Telegram channel first (Channels page)." };
-  }
+  return { item, channel, platform: channel?.platform ?? null } as const;
+}
 
-  // Claim the post before sending, so a double click can't publish it twice.
-  const { data: claimed, error: claimError } = await supabase
+async function checkPublishable(projectId: string, itemId: string) {
+  const supabase = await createClient();
+  const loaded = await loadPostForChecks(supabase, projectId, itemId);
+  if ("error" in loaded) return { error: loaded.error } as const;
+  const { item, channel } = loaded;
+  if (item.status !== "approved") return { error: "Approve the post first." } as const;
+  const problem = postProblem(item.body, loaded.platform, item.platform_fields);
+  if (problem) return { error: problem } as const;
+  if (!channel || channel.platform !== "telegram" || !channel.external_id) {
+    return { error: "Connect this post's Telegram channel first (Channels page)." } as const;
+  }
+  return { supabase } as const;
+}
+
+// Publish an approved post to its connected Telegram channel, once. The send itself is publishItem(),
+// shared with the cron route.
+export async function publishNow(projectId: string, itemId: string): Promise<Result & { url?: string; note?: string }> {
+  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const check = await checkPublishable(projectId, itemId);
+  if ("error" in check) return { error: check.error };
+
+  // Claim the post before sending, so a double click can't publish it twice. The user's client makes
+  // RLS the access check; from here on only server code writes the publish fields.
+  const { data: claimed, error: claimError } = await check.supabase
     .from("content_items")
-    .update({ status: "scheduled" })
+    .update({ status: "scheduled", scheduled_at: null })
     .eq("id", itemId)
+    .eq("project_id", projectId)
     .eq("status", "approved")
     .select("id");
   if (claimError) return { error: claimError.message };
   if (!claimed?.length) return { error: "This post is already being published." };
 
-  try {
-    const message = await sendMessage(channel.external_id, body);
-    // Only server code may mark a post published (DB trigger); access was checked above via RLS.
-    const { error: doneError } = await createAdminClient()
-      .from("content_items")
-      .update({
-        status: "published",
-        published_at: new Date().toISOString(),
-        external_post_id: String(message.message_id),
-        check_text: true,
-        publish_error: null,
-      })
-      .eq("id", itemId);
-    if (doneError) return { error: doneError.message };
-    refreshItem(projectId, itemId);
-    const username = channel.handle?.replace(/^@/, "");
-    return { url: username ? `https://t.me/${username}/${message.message_id}` : undefined };
-  } catch (err) {
-    const reason = err instanceof TelegramError ? `Telegram said: ${err.message}` : "Sending failed. Try again.";
-    await supabase.from("content_items").update({ status: "approved" }).eq("id", itemId);
-    // Only server code may write publish_error (DB trigger), so the reason is stored with the secret key.
-    await createAdminClient().from("content_items").update({ publish_error: reason.slice(0, 500) }).eq("id", itemId);
-    refreshItem(projectId, itemId);
-    if (err instanceof TelegramError) return { error: reason };
-    throw err;
-  }
-}
-
-async function checkPublishable(projectId: string, itemId: string) {
-  const supabase = await createClient();
-  const { data: item, error } = await supabase
-    .from("content_items")
-    .select("id, body, status, channel_id")
-    .eq("id", itemId)
-    .eq("project_id", projectId)
-    .single();
-  if (error) return { error: "Post not found." } as const;
-  if (item.status !== "approved") return { error: "Approve the post first." } as const;
-  const body = item.body?.trim() ?? "";
-  if (!body) return { error: "The post is empty." } as const;
-  const slots = slotError(body);
-  if (slots) return { error: slots } as const;
-  const { data: channel } = item.channel_id
-    ? await supabase.from("channels").select("platform, external_id").eq("id", item.channel_id).single()
-    : { data: null };
-  if (!channel || channel.platform !== "telegram" || !channel.external_id) {
-    return { error: "Connect this post's Telegram channel first (Channels page)." } as const;
-  }
-  return { supabase } as const;
+  const result = await publishItem(projectId, itemId);
+  refreshItem(projectId, itemId);
+  if (!result.ok) return { error: result.error };
+  return { url: result.url, note: result.note };
 }
 
 export async function schedulePost(projectId: string, itemId: string, when: string): Promise<Result> {
@@ -643,4 +620,113 @@ export async function updatePlatformFields(projectId: string, itemId: string, fi
   if (!data?.length) return { error: "Post not found, or you can't edit it." };
   revalidatePath(itemPath(projectId, itemId));
   return {};
+}
+
+// ---------- after publishing ----------
+
+const markPostedInput = z.object({ url: z.string().trim().min(1, "Paste the link to the live post.").max(2000) });
+
+/**
+ * "Mark as posted" for platforms posted by hand (LinkedIn, YouTube, …): the person pasted the post,
+ * then pastes its live link here. Owners and editors only, from approved (or a queued slot).
+ * Only server code may mark a post published (DB trigger), so the write uses the admin client after
+ * the role, status and platform checks.
+ */
+export async function markPosted(projectId: string, itemId: string, url: string): Promise<Result> {
+  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  const parsed = markPostedInput.safeParse({ url });
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  try {
+    const { supabase } = await requireEditor(projectId);
+    const loaded = await loadPostForChecks(supabase, projectId, itemId);
+    if ("error" in loaded) return { error: loaded.error };
+    const { item, platform } = loaded;
+    if (!platform) return { error: "Set a channel for this post first." };
+    if (platform === "telegram") return { error: "Telegram posts are published by Postbrain. Use Publish now." };
+    if (item.status !== "approved" && item.status !== "scheduled") return { error: "Approve the post first." };
+    const urlProblem = publishedUrlProblem(platform, parsed.data.url);
+    if (urlProblem) return { error: urlProblem };
+
+    const { data, error } = await createAdminClient()
+      .from("content_items")
+      .update({
+        status: "published",
+        published_at: new Date().toISOString(),
+        published_url: parsed.data.url,
+        published_body: item.body,
+        scheduled_at: null,
+        check_text: true,
+        publish_error: null,
+      })
+      .eq("id", itemId)
+      .eq("project_id", projectId)
+      .eq("status", item.status)
+      .select("id");
+    if (error) return { error: error.message };
+    if (!data?.length) return { error: "This post changed in another tab. Reload to see where it is." };
+    refreshItem(projectId, itemId);
+    revalidatePath(`/projects/${projectId}/results`);
+    return {};
+  } catch (error) {
+    if (error instanceof AiError) return { error: error.message };
+    throw error;
+  }
+}
+
+/**
+ * "Update in Telegram": sends the edited text and/or buttons of a published post. Text changes use
+ * editMessageText (which also carries the buttons); button-only changes use editMessageReplyMarkup.
+ * Telegram's "message is not modified" counts as success. Deleting is not offered: bots can delete
+ * only within 48 hours, so the editor points to Telegram for that.
+ */
+export async function updatePublished(projectId: string, itemId: string): Promise<Result> {
+  if (badIds(projectId, itemId)) return { error: "Invalid post." };
+  try {
+    const { supabase } = await requireEditor(projectId);
+    const loaded = await loadPostForChecks(supabase, projectId, itemId);
+    if ("error" in loaded) return { error: loaded.error };
+    const { item, channel } = loaded;
+    if (item.status !== "published") return { error: "Only published posts can be updated." };
+    if (!channel || channel.platform !== "telegram" || !channel.external_id || !item.external_post_id) {
+      return { error: "This post wasn't published to Telegram by Postbrain." };
+    }
+    const problem = postProblem(item.body, "telegram", item.platform_fields);
+    if (problem) return { error: problem };
+    const changes = publishedChanges(item);
+    if (!changes.text && !changes.buttons) return {};
+
+    const fields = telegramFieldsSchema.parse(item.platform_fields ?? {});
+    const keyboard = telegramKeyboard(fields.buttons);
+    const messageId = Number(item.external_post_id);
+    try {
+      if (changes.text) {
+        const { text, entities } = toTelegram(item.body ?? "");
+        await editMessageText(channel.external_id, messageId, text, { entities, inline_keyboard: keyboard, link_preview: fields.link_preview });
+      } else {
+        await editMessageReplyMarkup(channel.external_id, messageId, keyboard);
+      }
+    } catch (err) {
+      if (!isNotModified(err)) {
+        if (err instanceof TelegramError) {
+          return {
+            error: /not found/i.test(err.message)
+              ? "Telegram can't find this post any more. It may have been deleted in the channel."
+              : `Telegram said: ${err.message}`,
+          };
+        }
+        throw err;
+      }
+    }
+    const { error } = await createAdminClient()
+      .from("content_items")
+      .update({ published_body: item.body, published_buttons: fields.buttons, publish_error: null })
+      .eq("id", itemId)
+      .eq("project_id", projectId);
+    if (error) return { error: error.message };
+    refreshItem(projectId, itemId);
+    return {};
+  } catch (error) {
+    if (error instanceof AiError) return { error: error.message };
+    throw error;
+  }
 }

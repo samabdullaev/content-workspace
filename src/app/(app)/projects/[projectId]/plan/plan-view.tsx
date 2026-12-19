@@ -15,7 +15,7 @@ import {
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
-import { PlusIcon } from "lucide-react";
+import { CalendarClockIcon, ClipboardPasteIcon, PlusIcon } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useOptimistic, useRef, useState, useTransition } from "react";
@@ -58,6 +58,7 @@ import {
   type View,
 } from "./plan-rules";
 import { useMonthHref } from "./month-nav";
+import { FailedBanner, ImportDialog, ScheduleWeekDialog, type FailedItem } from "./plan-queue";
 import { QuickAdd } from "./quick-add";
 
 type ItemPatch = { id: string } & Partial<Pick<Item, "planned_for" | "status" | "scheduled_at">>;
@@ -124,6 +125,7 @@ export function PlanView({
   suggestions,
   rubrics,
   channels,
+  failed,
 }: {
   projectId: string;
   month: string;
@@ -134,6 +136,7 @@ export function PlanView({
   suggestions: Suggestion[];
   rubrics: Rubric[];
   channels: Channel[];
+  failed: FailedItem[];
 }) {
   const router = useRouter();
   const rubricMap = new Map(rubrics.map((r) => [r.id, r]));
@@ -156,6 +159,8 @@ export function PlanView({
   const [planError, setPlanError] = useState<string>();
   const [newOpen, setNewOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [weekOpen, setWeekOpen] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [scheduling, setScheduling] = useState<Item | null>(null);
@@ -390,7 +395,19 @@ export function PlanView({
               <TabsTrigger value="board">Board</TabsTrigger>
             </TabsList>
           </Tabs>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {canEdit ? (
+              <>
+                <Button variant="ghost" size="sm" className="h-9 gap-2" onClick={() => setWeekOpen(true)}>
+                  <CalendarClockIcon />
+                  Schedule my week
+                </Button>
+                <Button variant="ghost" size="sm" className="h-9 gap-2" onClick={() => setImportOpen(true)}>
+                  <ClipboardPasteIcon />
+                  Import
+                </Button>
+              </>
+            ) : null}
             <Button
               variant="ghost"
               size="sm"
@@ -419,6 +436,8 @@ export function PlanView({
             ) : null}
           </div>
         </div>
+
+        <FailedBanner projectId={projectId} items={failed} channels={channelMap} canEdit={canEdit} />
 
         {rubrics.length === 0 ? (
           <p className="rounded-xl border border-dashed bg-card/60 px-3 py-2.5 text-sm text-muted-foreground">
@@ -521,6 +540,8 @@ export function PlanView({
         onSchedule={(when) => scheduling && schedule(scheduling, when)}
       />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />
+      <ImportDialog projectId={projectId} rubrics={rubrics} today={today} open={importOpen} onOpenChange={setImportOpen} />
+      <ScheduleWeekDialog projectId={projectId} open={weekOpen} onOpenChange={setWeekOpen} />
     </PlanProvider>
   );
 }

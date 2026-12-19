@@ -8,6 +8,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { OPTION_STYLES, type Option } from "./editor-utils";
 import { Kbd, TelegramBubble } from "./telegram-bubble";
+import { TelegramRichText } from "./telegram-rich-text";
 
 type CardsProps = {
   options: Option[];
@@ -63,7 +64,7 @@ export function DraftCards({ options, focused, onFocus, onUse, usePending, chann
                 <span className="ml-auto font-mono text-xs text-muted-foreground">{option.body.length} chars</span>
               </header>
               <TelegramBubble channelName={channelName} className="flex-1">
-                <p className="text-[13.5px] leading-relaxed break-words whitespace-pre-line">{option.body}</p>
+                <TelegramRichText body={option.body} className="text-[13.5px]" />
               </TelegramBubble>
               <Button
                 variant={isFocused ? "default" : "outline"}

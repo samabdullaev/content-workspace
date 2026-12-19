@@ -30,6 +30,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
 import { Field, FormError, FormSheet, SheetActions, SheetBody } from "../_setup/form-sheet";
 import { addChannel, deleteChannel, updateChannel, type AddChannelState } from "./actions";
+import { PostingTimesSummary, type PostingSlot } from "./posting-times";
 import { RoleField } from "./role-field";
 import { TelegramWizard, type WizardTarget } from "./telegram-wizard";
 
@@ -63,6 +64,7 @@ function ChannelCard({
   projectId,
   channel,
   scheduled,
+  slots,
   canEdit,
   onEdit,
   onConnect,
@@ -70,6 +72,7 @@ function ChannelCard({
   projectId: string;
   channel: Channel;
   scheduled: number;
+  slots: PostingSlot[];
   canEdit: boolean;
   onEdit: () => void;
   onConnect: () => void;
@@ -110,6 +113,7 @@ function ChannelCard({
           ) : null}
         </div>
       </div>
+      <PostingTimesSummary projectId={projectId} channelId={channel.id} channelName={channel.name} slots={slots} canEdit={canEdit} />
       <footer className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
         <StatusPill channel={channel} />
         {scheduled > 0 ? <span className="text-xs text-muted-foreground">{scheduled} scheduled</span> : null}
@@ -265,6 +269,7 @@ export function ChannelsView({
   codes,
   defaultLanguage,
   scheduledCounts,
+  slotsByChannel,
   canEdit,
 }: {
   projectId: string;
@@ -274,6 +279,7 @@ export function ChannelsView({
   codes: Record<string, string>;
   defaultLanguage: Enums["content_language"];
   scheduledCounts: Record<string, number>;
+  slotsByChannel: Record<string, PostingSlot[]>;
   canEdit: boolean;
 }) {
   const [sheet, setSheet] = useState<SheetState>({ mode: "closed" });
@@ -356,6 +362,7 @@ export function ChannelsView({
               projectId={projectId}
               channel={channel}
               scheduled={scheduledCounts[channel.id] ?? 0}
+              slots={slotsByChannel[channel.id] ?? []}
               canEdit={canEdit}
               onEdit={() => setSheet({ mode: "edit", channel })}
               onConnect={() => setWizard({ kind: "connect", channelId: channel.id, handle: channel.handle, name: channel.name })}

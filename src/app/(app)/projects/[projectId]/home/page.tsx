@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import { loadWeeklyStreak } from "@/lib/streak-data";
+import { StreakChip } from "../items/[itemId]/ai/streak-chip";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatBrandTime } from "@/lib/item-reason";
@@ -32,14 +34,14 @@ function todoHelper(needs: NeedsYou, nextScheduled: string | null) {
 
 async function Main({ params }: Pick<PageProps<"/projects/[projectId]/home">, "params">) {
   const { projectId } = await params;
-  const home = await loadHome(projectId);
+  const [home, streak] = await Promise.all([loadHome(projectId), loadWeeklyStreak(projectId)]);
   const date = new Date(`${home.today}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
 
   return (
     <>
       <div className="flex min-w-0 flex-col gap-1">
         <Eyebrow brand={home.brandName} date={date} />
-        <PageHeader title={headline(home.needs, home.hasAnyPost)} description={EXPLAINER} />
+        <PageHeader title={headline(home.needs, home.hasAnyPost)} description={EXPLAINER} actions={<StreakChip streak={streak} />} />
       </div>
 
       <NextStepCard projectId={projectId} steps={home.steps} />

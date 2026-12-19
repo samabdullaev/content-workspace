@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { PLATFORMS } from "@/lib/constants";
 import type { Database } from "@/lib/supabase/database.types";
+import { formatIssues, toPlain } from "@/lib/telegram-format";
 
 export type Platform = Database["public"]["Enums"]["platform"];
 
@@ -23,8 +24,9 @@ export const INSTAGRAM_HASHTAGS_MAX = 30;
 /** What the AI and the editor need to know about writing for a platform, in one line each. */
 export const PLATFORM_WRITING_SPECS: Record<Platform, string[]> = {
   telegram: [
-    `Plain text, up to ${PLATFORMS.telegram.maxChars} characters; keep it under ${TELEGRAM_CAPTION_MAX} if it may go out as a photo caption.`,
+    `Up to ${PLATFORMS.telegram.maxChars} characters; keep it under ${TELEGRAM_CAPTION_MAX} if it may go out as a photo caption.`,
     "Short paragraphs, no markdown headings, emoji only if the brand uses them.",
+    "Formatting allowed and nothing else: **bold** for the hook line, [label](https://link) instead of a raw URL, a line starting with \"> \" for a quote. Use it sparingly.",
   ],
   linkedin: [
     `Up to ${PLATFORMS.linkedin.maxChars} characters. The first two lines (about ${LINKEDIN_HOOK_MAX} characters) show before "…see more", so they must carry the hook.`,
@@ -89,11 +91,118 @@ export const youtubeFieldsSchema = z.object({
 });
 export type YoutubeFields = z.infer<typeof youtubeFieldsSchema>;
 
+// Telegram post options (features-scheduling.md #4, features-telegram.md #2–#3).
+// Up to 2 URL buttons is a product limit (a CTA or two), not an API limit. Buttons take https only.
+export const TELEGRAM_BUTTONS_MAX = 2;
+export const TELEGRAM_BUTTON_TEXT_MAX = 64;
+
+export const isHttpsUrl = (value: string) => {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && url.hostname.includes(".");
+  } catch {
+    return false;
+  }
+};
+
+export const telegramButtonSchema = z.object({
+  text: z.string().trim().min(1, "Every button needs a label.").max(TELEGRAM_BUTTON_TEXT_MAX, `Button labels: ${TELEGRAM_BUTTON_TEXT_MAX} characters at most.`),
+  url: z.string().trim().max(2000).refine(isHttpsUrl, "Button links must start with https://."),
+});
+
+export const telegramFieldsSchema = z
+  .object({
+    buttons: z.array(telegramButtonSchema).max(TELEGRAM_BUTTONS_MAX, `${TELEGRAM_BUTTONS_MAX} buttons at most.`).default([]),
+    /** disable_notification: subscribers get the post without a sound. */
+    silent: z.boolean().default(false),
+    /** link_preview_options.is_disabled = !link_preview */
+    link_preview: z.boolean().default(true),
+    /** pinChatMessage after the send. A failed pin never undoes the send. */
+    pin: z.boolean().default(false),
+  })
+  .strict();
+export type TelegramFields = z.output<typeof telegramFieldsSchema>;
+export type TelegramButton = z.output<typeof telegramButtonSchema>;
+export const EMPTY_TELEGRAM_FIELDS: TelegramFields = { buttons: [], silent: false, link_preview: true, pin: false };
+
+/** Reads stored Telegram options; anything malformed falls back to the defaults so the editor still opens. */
+export function readTelegramFields(value: unknown): TelegramFields {
+  const loose = z
+    .object({
+      buttons: z.array(z.object({ text: z.string().catch(""), url: z.string().catch("") })).catch([]),
+      silent: z.boolean().catch(false),
+      link_preview: z.boolean().catch(true),
+      pin: z.boolean().catch(false),
+    })
+    .partial()
+    .catch({});
+  return { ...EMPTY_TELEGRAM_FIELDS, ...loose.parse(value ?? {}) };
+}
+
+/**
+ * Everything that would make Telegram reject the post or send something other than the preview:
+ * bad or unclosed markup, the 4096 limit counted after markup, and invalid buttons.
+ * Runs at approve, schedule and send (src/lib/publish.ts), and in the editor's Checks.
+ */
+export function telegramPostProblems(body: string, platformFields: unknown): string[] {
+  const problems = formatIssues(body);
+  const length = toPlain(body).length;
+  if (length > PLATFORMS.telegram.maxChars) problems.push(`The post is ${length} characters; Telegram allows ${PLATFORMS.telegram.maxChars}.`);
+  const fields = telegramFieldsSchema.safeParse(platformFields ?? {});
+  if (!fields.success) problems.push(fields.error.issues[0]?.message ?? "Check the post options.");
+  return problems;
+}
+
+/**
+ * What a published Telegram post differs in from what was last sent (published_body / published_buttons,
+ * written by the publisher). `baseline` stands in for posts published before that snapshot existed.
+ */
+export function publishedChanges(
+  item: { body: string | null; platform_fields: unknown; published_body: string | null; published_buttons: unknown },
+  baseline?: { body: string; platform_fields: unknown },
+) {
+  const buttons = readTelegramFields(item.platform_fields).buttons;
+  const sentBody = item.published_body ?? baseline?.body ?? null;
+  const sentButtons = item.published_buttons ?? (baseline ? readTelegramFields(baseline.platform_fields).buttons : null);
+  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+  return {
+    // Unknown (no snapshot, no baseline) counts as changed: the server then simply sends the current text.
+    text: sentBody === null || (item.body ?? "") !== sentBody,
+    buttons: sentButtons === null || !same(buttons.map((b) => ({ text: b.text, url: b.url })), sentButtons),
+  };
+}
+
+// "Mark as posted" for platforms we can't post to (features-scheduling.md #3): open the composer,
+// paste, then paste the live post's link back. The link must be on the platform's own site.
+export const PLATFORM_COMPOSE_URLS: Partial<Record<Platform, string>> = {
+  linkedin: "https://www.linkedin.com/feed/?shareActive=true",
+  youtube: "https://studio.youtube.com/",
+  instagram: "https://www.instagram.com/",
+  x: "https://x.com/compose/post",
+};
+const POST_URL_HOSTS: Partial<Record<Platform, string[]>> = {
+  linkedin: ["linkedin.com", "lnkd.in"],
+  youtube: ["youtube.com", "youtu.be"],
+  instagram: ["instagram.com"],
+  x: ["x.com", "twitter.com"],
+};
+
+/** Why a pasted live-post link can't be used, or null when it can. */
+export function publishedUrlProblem(platform: Platform, value: string): string | null {
+  if (!isHttpsUrl(value) || value.length > 2000) return "Paste the post's full link, starting with https://.";
+  const host = new URL(value).hostname.toLowerCase();
+  const allowed = POST_URL_HOSTS[platform] ?? [];
+  if (!allowed.some((h) => host === h || host.endsWith(`.${h}`))) {
+    return `That isn't a ${PLATFORMS[platform].label} link. Paste the address of the live post.`;
+  }
+  return null;
+}
+
 const emptyFields = z.object({}).strict();
 
-/** One zod schema per platform for content_items.platform_fields. Only YouTube has extras today. */
+/** One zod schema per platform for content_items.platform_fields. */
 export const PLATFORM_FIELDS_SCHEMAS = {
-  telegram: emptyFields,
+  telegram: telegramFieldsSchema,
   linkedin: emptyFields,
   instagram: emptyFields,
   x: emptyFields,
@@ -183,9 +292,22 @@ function youtubeChecks(fields: YoutubeFields): CheckRow[] {
  */
 export function checkPlatform(platform: Platform, body: string, platformFields?: unknown): CheckRow[] {
   const max = PLATFORMS[platform].maxChars;
-  const used = body.length;
+  // Telegram counts the limit after markup is removed; other platforms get the plain text when copied.
+  const used = platform === "telegram" ? toPlain(body).length : body.length;
   const rows: CheckRow[] = [lengthRow("length", platform === "youtube" ? "Description" : "Length", used, max)];
 
+  if (platform === "telegram" && body.trim()) {
+    const issues = formatIssues(body);
+    rows.push({
+      id: "tg-format",
+      label: "Formatting",
+      value: issues.length ? String(issues.length) : "OK",
+      status: issues.length ? "warn" : "ok",
+      hint: issues.length ? issues.join(" ") : undefined,
+    });
+    const fields = telegramFieldsSchema.safeParse(platformFields ?? {});
+    if (!fields.success) rows.push({ id: "tg-buttons", label: "Buttons", value: "Fix", status: "warn", hint: fields.error.issues[0]?.message });
+  }
   if (platform === "telegram" && used > 0) {
     const fits = used <= TELEGRAM_CAPTION_MAX;
     rows.push({

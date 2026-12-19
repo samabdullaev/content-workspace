@@ -9,7 +9,7 @@ async function Channels({ params }: Pick<PageProps<"/projects/[projectId]/channe
   const { projectId } = await params;
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
-  const [channels, brand, scheduled, membership] = await Promise.all([
+  const [channels, brand, scheduled, membership, slots] = await Promise.all([
     supabase
       .from("channels")
       .select("id, platform, name, handle, language, role, instructions, external_id")
@@ -19,11 +19,15 @@ async function Channels({ params }: Pick<PageProps<"/projects/[projectId]/channe
     // Scheduled posts per channel: removing a channel leaves them with nowhere to publish.
     supabase.from("content_items").select("channel_id").eq("project_id", projectId).eq("status", "scheduled").not("channel_id", "is", null),
     supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", claims?.claims.sub ?? "").maybeSingle(),
+    supabase.from("channel_slots").select("channel_id, weekday, at").eq("project_id", projectId),
   ]);
   if (channels.error) throw new Error(channels.error.message);
   if (brand.error) throw new Error(brand.error.message);
   if (scheduled.error) throw new Error(scheduled.error.message);
   if (membership.error) throw new Error(membership.error.message);
+  if (slots.error) throw new Error(slots.error.message);
+  const slotsByChannel: Record<string, { weekday: number; at: string }[]> = {};
+  for (const s of slots.data) (slotsByChannel[s.channel_id] ??= []).push({ weekday: s.weekday, at: s.at.slice(0, 5) });
 
   const bot = await getBot();
   const codes = Object.fromEntries(channels.data.filter((c) => c.platform === "telegram").map((c) => [c.id, verificationCode(c.id)]));
@@ -39,6 +43,7 @@ async function Channels({ params }: Pick<PageProps<"/projects/[projectId]/channe
       codes={codes}
       defaultLanguage={brand.data?.languages[0] ?? "en"}
       scheduledCounts={scheduledCounts}
+      slotsByChannel={slotsByChannel}
       canEdit={membership.data?.role === "owner" || membership.data?.role === "editor"}
     />
   );

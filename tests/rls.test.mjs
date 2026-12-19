@@ -2,6 +2,7 @@
 // Creates two throwaway users, checks isolation and role limits, then deletes everything it made.
 // Run: npm run test:rls  (needs .env.local with the Supabase URL, publishable and secret keys)
 import { createClient } from "@supabase/supabase-js";
+import { collabChecks } from "./rls-collab.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const admin = createClient(url, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
@@ -87,6 +88,27 @@ try {
   const insertWithError = await b.client.from("content_items").insert({ project_id: projectB.data.id, title: "x", publish_error: "x" });
   check("users cannot create a post with a publish error", Boolean(insertWithError.error));
 
+  // Publishing v2: the live-post link and the "as sent" snapshot are written by server code only.
+  const serverOnly = {
+    published_url: "https://www.linkedin.com/feed/update/urn:li:activity:1",
+    published_body: "fake",
+    published_buttons: [{ text: "x", url: "https://x.uz" }],
+  };
+  for (const [column, value] of Object.entries(serverOnly)) {
+    const set = await b.client.from("content_items").update({ [column]: value }).eq("id", itemB.data.id);
+    check(`users cannot write ${column}`, Boolean(set.error));
+    const born = await b.client.from("content_items").insert({ project_id: projectB.data.id, title: "x", [column]: value });
+    check(`users cannot create a post with ${column}`, Boolean(born.error));
+  }
+  const serverMark = await admin.from("content_items").update(serverOnly).eq("id", itemB.data.id).select("published_url");
+  check("server code can write the publish snapshot", !serverMark.error && serverMark.data?.[0]?.published_url === serverOnly.published_url);
+  const editAfter = await b.client.from("content_items").update({ body: "edited after publishing" }).eq("id", itemB.data.id).select("body");
+  check("editor can still edit the body next to a snapshot", !editAfter.error && editAfter.data?.length === 1);
+  const badUrl = await admin.from("content_items").update({ published_url: "javascript:alert(1)" }).eq("id", itemB.data.id);
+  check("published_url must be an https link", Boolean(badUrl.error));
+  const undoMark = await admin.from("content_items").update({ published_url: null, published_body: null, published_buttons: null }).eq("id", itemB.data.id);
+  check("server code can clear the publish snapshot", !undoMark.error);
+
   const itemA = await a.client.from("content_items").insert({ project_id: projectA.data.id, title: "A item" }).select().single();
   check("A creates an item", !itemA.error);
   const ruleFromItem = await b.client
@@ -150,6 +172,32 @@ try {
   check("B cannot log a size for A's channel", Boolean(crossSnap.error));
   const peekSnap = await b.client.from("channel_snapshots").select("channel_id").eq("channel_id", channelA.data.id);
   check("B cannot see A's channel size", peekSnap.data?.length === 0);
+
+  // Posting times: tenant-isolated, same-project, owners/editors only.
+  const slotA = await a.client.from("channel_slots").insert({ project_id: projectA.data.id, channel_id: channelA.data.id, weekday: 1, at: "09:00" });
+  check("A adds a posting time to its channel", !slotA.error);
+  const crossSlot = await b.client.from("channel_slots").insert({ project_id: projectB.data.id, channel_id: channelA.data.id, weekday: 2, at: "10:00" });
+  check("B cannot add a posting time to A's channel", Boolean(crossSlot.error));
+  const plantSlot = await b.client.from("channel_slots").insert({ project_id: projectA.data.id, channel_id: channelA.data.id, weekday: 2, at: "10:00" });
+  check("B cannot add a posting time in A's project", Boolean(plantSlot.error));
+  const peekSlots = await b.client.from("channel_slots").select("weekday").eq("channel_id", channelA.data.id);
+  check("B cannot see A's posting times", peekSlots.data?.length === 0);
+  const wipeSlots = await b.client.from("channel_slots").delete().eq("channel_id", channelA.data.id).select();
+  check("B cannot delete A's posting times", (wipeSlots.data?.length ?? 0) === 0);
+  const rpcCross = await b.client.rpc("set_channel_slots", { p_project_id: projectA.data.id, p_channel_id: channelA.data.id, p_slots: [] });
+  check("B cannot replace A's posting times via the function", Boolean(rpcCross.error));
+  const stillThere = await admin.from("channel_slots").select("weekday").eq("channel_id", channelA.data.id);
+  check("A's posting times survive B's attempts", stillThere.data?.length === 1);
+  const badDay = await a.client.from("channel_slots").insert({ project_id: projectA.data.id, channel_id: channelA.data.id, weekday: 7, at: "09:00" });
+  check("weekday must be 0-6", Boolean(badDay.error));
+  const channelB = await b.client.from("channels").insert({ project_id: projectB.data.id, platform: "telegram", name: "B tg" }).select().single();
+  const rpcOwn = await b.client.rpc("set_channel_slots", {
+    p_project_id: projectB.data.id,
+    p_channel_id: channelB.data.id,
+    p_slots: [{ weekday: 1, at: "09:00" }, { weekday: 3, at: "19:00" }],
+  });
+  const ownSlots = await b.client.from("channel_slots").select("weekday").eq("channel_id", channelB.data.id);
+  check("B replaces its own posting times", !rpcOwn.error && ownSlots.data?.length === 2);
   const resultsRule = await b.client
     .from("brand_rules")
     .insert({ project_id: projectB.data.id, item_id: itemB.data.id, kind: "style", text: "Open with the number", source: "results", status: "proposed", evidence: "n=3" })
@@ -181,6 +229,82 @@ try {
   check("reviewer cannot log results", Boolean(reviewerLogs.error));
   const reviewerEditsResults = await a.client.from("post_metrics").update({ views: 999 }).eq("id", metricB.data.id).select();
   check("reviewer cannot change results", reviewerEditsResults.data?.length === 0);
+
+  // Telegram bot hub: links, one-time codes, notification outbox, approve-from-Telegram.
+  const tgA = 7_000_000_000_000 + (stamp % 1_000_000_000);
+  const tgB = tgA + 1;
+  const { createHash } = await import("node:crypto");
+  const codeHash = createHash("sha256").update(`code-${stamp}`).digest("hex");
+  await admin.from("telegram_link_codes").insert({ code_hash: codeHash, user_id: a.id });
+  const redeemAsUser = await a.client.rpc("telegram_redeem_link_code", { p_code_hash: codeHash, p_tg_user_id: tgA });
+  check("users cannot redeem link codes directly", Boolean(redeemAsUser.error));
+  const peekCodes = await a.client.from("telegram_link_codes").select("code_hash");
+  check("users cannot read link codes, even their own", !peekCodes.error && peekCodes.data?.length === 0);
+  const plantCode = await a.client.from("telegram_link_codes").insert({ code_hash: "0".repeat(64), user_id: a.id });
+  check("users cannot create link codes", Boolean(plantCode.error));
+  const redeem = await admin.rpc("telegram_redeem_link_code", { p_code_hash: codeHash, p_tg_user_id: tgA });
+  check("server redeems a fresh code", redeem.data === a.id);
+  const redeemAgain = await admin.rpc("telegram_redeem_link_code", { p_code_hash: codeHash, p_tg_user_id: tgA + 5 });
+  check("a link code works only once", !redeemAgain.error && redeemAgain.data === null);
+  const expiredHash = createHash("sha256").update(`expired-${stamp}`).digest("hex");
+  await admin.from("telegram_link_codes").insert({ code_hash: expiredHash, user_id: b.id, expires_at: new Date(Date.now() - 1000).toISOString() });
+  const redeemExpired = await admin.rpc("telegram_redeem_link_code", { p_code_hash: expiredHash, p_tg_user_id: tgB });
+  check("an expired link code is refused", !redeemExpired.error && redeemExpired.data === null);
+  await admin.from("telegram_links").insert({ user_id: b.id, tg_user_id: tgB });
+
+  const ownLink = await a.client.from("telegram_links").select("user_id");
+  check("user reads only their own Telegram link", ownLink.data?.length === 1 && ownLink.data[0].user_id === a.id);
+  const peekLink = await a.client.from("telegram_links").select("user_id").eq("user_id", b.id);
+  check("A cannot read B's Telegram link", peekLink.data?.length === 0);
+  const plantLink = await a.client.from("telegram_links").insert({ user_id: a.id, tg_user_id: tgA + 9 });
+  check("users cannot create a Telegram link themselves", Boolean(plantLink.error));
+  const tamperLink = await a.client.from("telegram_links").update({ tg_user_id: tgA + 9 }).eq("user_id", a.id).select();
+  check("users cannot rewrite their Telegram id", Boolean(tamperLink.error) || tamperLink.data?.length === 0);
+  const deleteOther = await a.client.from("telegram_links").delete().eq("user_id", b.id).select();
+  check("A cannot disconnect B", deleteOther.data?.length === 0);
+  const anonLinks = await anon().from("telegram_links").select("user_id");
+  check("anon cannot read Telegram links", anonLinks.data?.length === 0 || Boolean(anonLinks.error));
+
+  // B (owner) sends a post to review: A (reviewer, linked) is notified, B (the sender) is not.
+  const reviewItem = await b.client.from("content_items").insert({ project_id: projectB.data.id, title: "Needs review", status: "drafting" }).select().single();
+  await b.client.from("content_items").update({ status: "in_review" }).eq("id", reviewItem.data.id);
+  const aNotes = await a.client.from("notifications").select("kind, item_id").eq("item_id", reviewItem.data.id);
+  check("reviewer gets a review request", aNotes.data?.length === 1 && aNotes.data[0].kind === "review_requested");
+  const bNotes = await b.client.from("notifications").select("id").eq("item_id", reviewItem.data.id);
+  check("the sender is not notified of their own action", bNotes.data?.length === 0);
+  const peekNotes = await b.client.from("notifications").select("id").eq("user_id", a.id);
+  check("B cannot read A's notifications", peekNotes.data?.length === 0);
+  const plantNote = await a.client.from("notifications").insert({ user_id: a.id, project_id: projectB.data.id, kind: "approved" });
+  check("users cannot write notifications", Boolean(plantNote.error));
+  const anonNotes = await anon().from("notifications").select("id");
+  check("anon cannot read notifications", anonNotes.data?.length === 0 || Boolean(anonNotes.error));
+
+  // Approve from Telegram: only via the server, only members, only posts in review.
+  const approveAsUser = await a.client.rpc("telegram_approve_item", { p_item_id: reviewItem.data.id, p_user_id: a.id });
+  check("users cannot call the Telegram approve function", Boolean(approveAsUser.error));
+  const outsider = await admin.rpc("telegram_approve_item", { p_item_id: itemA.data.id, p_user_id: b.id });
+  check("a member of another brand cannot approve through Telegram", outsider.data === "not_member");
+  const tgApprove = await admin.rpc("telegram_approve_item", { p_item_id: reviewItem.data.id, p_user_id: a.id });
+  check("reviewer approves through Telegram", tgApprove.data === "approved");
+  const twice = await admin.rpc("telegram_approve_item", { p_item_id: reviewItem.data.id, p_user_id: a.id });
+  check("a post can't be approved twice", twice.data === "not_in_review");
+  const approvedNote = await b.client.from("notifications").select("kind").eq("item_id", reviewItem.data.id);
+  check("owner is told the post was approved", approvedNote.data?.some((n) => n.kind === "approved"));
+  const selfNote = await a.client.from("notifications").select("kind").eq("item_id", reviewItem.data.id).eq("kind", "approved");
+  check("the Telegram approver is not notified of their own approval", selfNote.data?.length === 0);
+  await admin.from("content_items").update({ status: "in_review" }).eq("id", reviewItem.data.id);
+  await admin.from("project_members").delete().eq("project_id", projectB.data.id).eq("user_id", a.id);
+  const removed = await admin.rpc("telegram_approve_item", { p_item_id: reviewItem.data.id, p_user_id: a.id });
+  check("a removed member cannot approve through Telegram", removed.data === "not_member");
+  // Restore A as B's reviewer for the checks that follow.
+  await admin.from("project_members").insert({ project_id: projectB.data.id, user_id: a.id, role: "reviewer" });
+  const reviewerSlots = await a.client.from("channel_slots").insert({ project_id: projectB.data.id, channel_id: channelB.data.id, weekday: 5, at: "12:00" });
+  check("reviewer cannot add posting times", Boolean(reviewerSlots.error));
+  const reviewerReadsSlots = await a.client.from("channel_slots").select("weekday").eq("channel_id", channelB.data.id);
+  check("reviewer can read posting times", reviewerReadsSlots.data?.length === 2);
+  const reviewerRpc = await a.client.rpc("set_channel_slots", { p_project_id: projectB.data.id, p_channel_id: channelB.data.id, p_slots: [] });
+  check("reviewer cannot replace posting times", Boolean(reviewerRpc.error));
+  await collabChecks({ admin, anon, signedInUser, check, a, b, projectA, projectB, itemA });
 } catch (error) {
   failures += 1;
   console.error("ERROR", error.message);
