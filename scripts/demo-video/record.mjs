@@ -199,14 +199,15 @@ try {
   // The month is planned in the background on approve: reload until its AI ideas (dashed cards) are on the Calendar.
   await wait("calendar", async () => {
     for (let i = 0; i < 15; i++) {
-      if (await page.locator("main [role=group].border-dashed").count()) return;
+      // Visible ones only: the phone agenda renders hidden copies of the same cards.
+      if (await page.locator("main [role=group].border-dashed").filter({ visible: true }).count()) return;
       await pause(4000);
       await page.reload();
     }
   });
   await pause(1500);
   // The plan starts today: bring the weeks ahead, where the AI ideas are, into view.
-  const idea = page.locator("main [role=group].border-dashed").first();
+  const idea = page.locator("main [role=group].border-dashed").filter({ visible: true }).first();
   if (await idea.count()) await idea.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" }));
   await pause(4500);
 
