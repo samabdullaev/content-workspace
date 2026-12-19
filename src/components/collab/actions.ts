@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateBrandSettings } from "@/app/(app)/projects/[projectId]/settings/revalidate";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
@@ -48,7 +48,7 @@ export async function createReviewLink(
   if (error || !data) {
     return { error: error?.code === "42501" ? "Only owners and editors can share posts for review." : "Couldn't create the link. Try again." };
   }
-  revalidatePath(`/projects/${projectId}/settings`);
+  revalidateBrandSettings(projectId);
   return { token: data };
 }
 
@@ -64,7 +64,7 @@ export async function revokeReviewLink(projectId: string, linkId: string): Promi
     .select("id");
   if (error) return { error: "Couldn't revoke the link. Try again." };
   if (!data.length) return { error: "This link is already revoked, or you can't manage it." };
-  revalidatePath(`/projects/${projectId}/settings`);
+  revalidateBrandSettings(projectId);
   return {};
 }
 

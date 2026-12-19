@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
-import { SectionTabs } from "@/components/app/section-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
@@ -25,7 +24,6 @@ async function Campaigns({ params }: Pick<PageProps<"/projects/[projectId]/campa
 export default function CampaignsPage({ params }: PageProps<"/projects/[projectId]/campaigns">) {
   return (
     <PageBody>
-      <SectionTabs section="calendar" active="campaigns" />
       <PageHeader title="Campaigns" description="Got an event or launch coming? Postbrain plans the posts before, on and after the day." />
       <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
         <Campaigns params={params} />

@@ -8,7 +8,7 @@ function isTyping(target: EventTarget | null) {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName) || target.closest("[role=combobox],[role=listbox]") !== null;
 }
 
-// All brands keyboard: 1–9 open brand N's Home (sidebar order).
+// All brands keyboard: 1–9 open brand N's Calendar (sidebar order).
 export function BrandShortcuts({ brandIds }: { brandIds: string[] }) {
   const router = useRouter();
   useEffect(() => {
@@ -20,7 +20,7 @@ export function BrandShortcuts({ brandIds }: { brandIds: string[] }) {
         const id = brandIds[Number(e.key) - 1];
         if (!id) return;
         e.preventDefault();
-        router.push(`/projects/${id}/home`);
+        router.push(`/projects/${id}/plan`);
       }
     }
     window.addEventListener("keydown", onKeyDown);

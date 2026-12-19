@@ -15,7 +15,8 @@ import { checkWebhookUrl } from "@/lib/webhooks/ssrf";
 
 type Result<T = object> = { error?: string } & Partial<T>;
 
-const PAGE = "/account/agents";
+// Settings → Integrations: the agents, keys and webhooks pages all show this data.
+const PAGES = ["/account/agents", "/account/keys", "/account/webhooks"];
 const SESSION_EXPIRED = "Your session expired. Sign in again.";
 const TESTS_PER_10_MINUTES = 5;
 
@@ -53,7 +54,7 @@ export async function createApiKey(input: z.input<typeof keyInput>): Promise<Res
     return { error: friendly(error, "Couldn't create the key. Try again.") };
   }
   const created = z.object({ key: z.string() }).parse(data);
-  revalidatePath(PAGE);
+  for (const page of PAGES) revalidatePath(page);
   return { key: created.key };
 }
 
@@ -64,7 +65,7 @@ export async function revokeApiKey(id: string): Promise<Result> {
   const { data, error } = await supabase.rpc("revoke_api_key", { p_id: id });
   if (error) return { error: "Couldn't revoke the key. Try again." };
   if (!data) return { error: "This key was already revoked." };
-  revalidatePath(PAGE);
+  for (const page of PAGES) revalidatePath(page);
   return {};
 }
 
@@ -94,7 +95,7 @@ export async function createWebhook(input: z.input<typeof webhookInput>): Promis
     return { error: friendly(error, "Couldn't add the webhook. Try again.") };
   }
   const created = z.object({ secret: z.string() }).parse(data);
-  revalidatePath(PAGE);
+  for (const page of PAGES) revalidatePath(page);
   return { secret: created.secret };
 }
 
@@ -105,7 +106,7 @@ export async function deleteWebhook(id: string): Promise<Result> {
   // RLS: owners and editors of the webhook's brand only.
   const { data, error } = await supabase.from("webhooks").delete().eq("id", id).select("id");
   if (error || !data.length) return { error: "Webhook not found, or you can't change it." };
-  revalidatePath(PAGE);
+  for (const page of PAGES) revalidatePath(page);
   return {};
 }
 
@@ -115,7 +116,7 @@ export async function setWebhookActive(id: string, active: boolean): Promise<Res
   if (!userId) return { error: SESSION_EXPIRED };
   const { data, error } = await supabase.from("webhooks").update({ active }).eq("id", id).select("id");
   if (error || !data.length) return { error: "Webhook not found, or you can't change it." };
-  revalidatePath(PAGE);
+  for (const page of PAGES) revalidatePath(page);
   return {};
 }
 
@@ -157,7 +158,7 @@ export async function sendTestEvent(id: string): Promise<Result<{ delivered: boo
   }
   const { webhook, project, ...rest } = row;
   const result = await deliver(admin, { ...rest, url: webhook.url, secret: webhook.secret, brand_name: project.name });
-  revalidatePath(PAGE);
+  for (const page of PAGES) revalidatePath(page);
   return result.ok
     ? { delivered: true, detail: `Delivered (HTTP ${result.status}).` }
     : { delivered: false, detail: result.error };

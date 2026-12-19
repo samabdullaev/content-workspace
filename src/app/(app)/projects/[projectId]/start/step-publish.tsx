@@ -32,8 +32,8 @@ export function StepPublish({ state }: { state: SetupState }) {
             {post ? "Back to the post" : "Write your first post"}
           </Button>
         }
-        onSkip={state.counts.approved > 0 ? () => go("done") : undefined}
-        skipLabel="Finish for now"
+        onSkip={state.counts.approved > 0 ? () => go("month") : undefined}
+        skipLabel="Skip for now"
       >
         {null}
       </StepFrame>
@@ -78,7 +78,7 @@ export function StepPublish({ state }: { state: SetupState }) {
         step="publish"
         title={post.status === "published" ? "Your first post is live" : "Your first post is scheduled"}
         description={`“${post.title}”`}
-        actions={<Button type="button" onClick={() => go("done")}>Finish</Button>}
+        actions={<Button type="button" onClick={() => go("month")}>Next: plan the month</Button>}
       >
         <PostPreview body={post.body} />
       </StepFrame>
@@ -115,7 +115,7 @@ function PublishPanel({ state, post }: { state: SetupState; post: NonNullable<Se
         toast.success(`Published to ${target?.name ?? "Telegram"}`, {
           action: result.url ? { label: "View", onClick: () => window.open(result.url, "_blank", "noopener,noreferrer") } : undefined,
         });
-      go("done");
+      go("month");
     });
   }
 
@@ -128,8 +128,8 @@ function PublishPanel({ state, post }: { state: SetupState; post: NonNullable<Se
           ? "Publish to Telegram now, or pick a time and Postbrain sends it for you."
           : "Connect your Telegram channel and Postbrain can publish this for you. Or finish now and publish later."
       }
-      onSkip={() => go("done")}
-      skipLabel="Finish for now"
+      onSkip={() => go("month")}
+      skipLabel="Skip for now"
       actions={
         connected.length > 0 ? (
           scheduling ? (
@@ -197,7 +197,7 @@ function PublishPanel({ state, post }: { state: SetupState; post: NonNullable<Se
       ) : null}
 
       {!state.telegram && connected.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Connecting Telegram is unavailable right now. Your post is approved and waits on Home.</p>
+        <p className="text-sm text-muted-foreground">Connecting Telegram is unavailable right now. Your post is approved and waits on the Calendar.</p>
       ) : null}
 
       <ErrorLine message={error} />

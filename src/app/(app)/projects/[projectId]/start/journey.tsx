@@ -7,6 +7,7 @@ import { StepAccounts } from "./step-accounts";
 import { StepBrand } from "./step-brand";
 import { StepChannels } from "./step-channels";
 import { StepMarket } from "./step-market";
+import { StepMonth } from "./step-month";
 import { FinishScreen } from "./finish";
 import { StepPillars } from "./step-pillars";
 import { StepPost } from "./step-post";
@@ -48,6 +49,7 @@ export function Journey({ state, step, done }: { state: SetupState; step: StepId
           {step === "pillars" ? <StepPillars state={state} /> : null}
           {step === "post" ? <StepPost key={state.post?.id ?? "new"} state={state} done={done} /> : null}
           {step === "publish" ? <StepPublish key={state.post?.id ?? "none"} state={state} /> : null}
+          {step === "month" ? <StepMonth state={state} /> : null}
           {step === "done" ? <FinishScreen state={state} done={done} /> : null}
         </main>
       </div>

@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { MarketBriefRow } from "@/lib/research/brief";
 import { briefDateLabel } from "@/lib/research/brief-date";
-import { BriefView, ResearchForm } from "../brain/market-research";
+import { BriefView, ResearchForm } from "../market/market-research";
 import { StepFrame, useStartNav } from "./step-frame";
 import type { SetupState } from "./steps";
 
@@ -72,10 +72,10 @@ export function StepMarket({ state }: { state: SetupState }) {
         <>
           <p className="text-xs text-muted-foreground">
             Researched {briefDateLabel(row.created_at)}.{" "}
-            <Link href={`/projects/${projectId}/brain?tab=market`} className="font-medium text-foreground underline-offset-4 hover:underline">
+            <Link href={`/projects/${projectId}/market`} className="font-medium text-foreground underline-offset-4 hover:underline">
               See the full brief
             </Link>{" "}
-            (competitors, channel numbers, what to avoid) in Brand brain.
+            (competitors, channel numbers, what to avoid) in Market.
           </p>
           <BriefView row={row} variant="summary" />
         </>

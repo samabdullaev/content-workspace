@@ -31,10 +31,10 @@ async function requireUser() {
   return { supabase, userId };
 }
 
-// Home shows onboarding state and proposed rules, so it refreshes with the brain.
+// Plan shows the setup state (Next step), so it refreshes with the brain.
 function revalidateBrain(projectId: string) {
   revalidatePath(`/projects/${projectId}/brain`);
-  revalidatePath(`/projects/${projectId}/home`);
+  revalidatePath(`/projects/${projectId}/plan`);
 }
 
 function toState(error: unknown): ActionState {

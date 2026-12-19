@@ -18,5 +18,5 @@ export async function acceptInvite(_: JoinState, formData: FormData): Promise<Jo
   if (!claims?.claims.sub) redirect(`/login?next=${encodeURIComponent(`/join/${token}`)}`);
   const { data: projectId, error } = await supabase.rpc("accept_invite", { p_token: token });
   if (error || !projectId) return { error: INVALID };
-  redirect(`/projects/${projectId}/home`);
+  redirect(`/projects/${projectId}/plan`);
 }

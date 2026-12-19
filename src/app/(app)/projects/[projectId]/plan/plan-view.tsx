@@ -58,7 +58,7 @@ import {
   type View,
 } from "./plan-rules";
 import { useMonthHref } from "./month-nav";
-import { FailedBanner, ImportDialog, ScheduleWeekDialog, type FailedItem } from "./plan-queue";
+import { ImportDialog, ScheduleWeekDialog } from "./plan-queue";
 import { QuickAdd } from "./quick-add";
 
 type ItemPatch = { id: string } & Partial<Pick<Item, "planned_for" | "status" | "scheduled_at">>;
@@ -125,7 +125,6 @@ export function PlanView({
   suggestions,
   rubrics,
   channels,
-  failed,
 }: {
   projectId: string;
   month: string;
@@ -136,7 +135,6 @@ export function PlanView({
   suggestions: Suggestion[];
   rubrics: Rubric[];
   channels: Channel[];
-  failed: FailedItem[];
 }) {
   const router = useRouter();
   const rubricMap = new Map(rubrics.map((r) => [r.id, r]));
@@ -436,8 +434,6 @@ export function PlanView({
             ) : null}
           </div>
         </div>
-
-        <FailedBanner projectId={projectId} items={failed} channels={channelMap} canEdit={canEdit} />
 
         {rubrics.length === 0 ? (
           <p className="rounded-xl border border-dashed bg-card/60 px-3 py-2.5 text-sm text-muted-foreground">

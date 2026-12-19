@@ -1,6 +1,5 @@
 import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
-import { SectionTabs } from "@/components/app/section-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
@@ -62,7 +61,6 @@ async function Rubrics({ params }: Pick<PageProps<"/projects/[projectId]/rubrics
 export default function RubricsPage({ params }: PageProps<"/projects/[projectId]/rubrics">) {
   return (
     <PageBody>
-      <SectionTabs section="brand" active="rubrics" />
       <PageHeader title="Pillars" description="The few topics you post about again and again, and how often. Your monthly plan is built from them." />
       <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
         <Rubrics params={params} />

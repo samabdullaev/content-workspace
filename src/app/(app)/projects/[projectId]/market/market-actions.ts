@@ -8,7 +8,7 @@ import { parseChannelHandle } from "@/lib/onboarding/telegram-preview";
 import type { MarketBriefRow } from "@/lib/research/brief";
 import { createClient } from "@/lib/supabase/server";
 
-// Market research run, shared by Brand brain → Market and the guided setup's "Market research" step.
+// Market research run, shared by Insights → Market and the guided setup's "Market research" step.
 // Pages that use it export maxDuration = 300: a run takes up to ~2 minutes.
 
 const MAX_CHANNELS = 5;
@@ -48,7 +48,7 @@ export async function runResearch(input: z.input<typeof researchInput>): Promise
     if (!membership || membership.role === "reviewer") return { error: "Only owners and editors can run market research." };
 
     const brief = await runMarketResearch(projectId, userId, { handles, notes });
-    for (const page of ["brain", "start", "rubrics"]) revalidatePath(`/projects/${projectId}/${page}`);
+    for (const page of ["market", "start", "rubrics"]) revalidatePath(`/projects/${projectId}/${page}`);
     return { brief };
   } catch (error) {
     if (error instanceof AiError) return { error: error.message };

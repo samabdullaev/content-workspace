@@ -1,26 +1,20 @@
 import { Suspense } from "react";
-import { PageBody, PageHeader } from "@/components/app/page-header";
+import { PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
-import { loadAutopilotStatus } from "@/lib/autopilot/status";
-import { formatBrandTime } from "@/lib/item-reason";
-import { createClient } from "@/lib/supabase/server";
-import { SettingsView } from "./settings-view";
+import { loadSettingsBase } from "../data";
+import { TeamSettings } from "../settings-view";
 
-async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settings">, "params">) {
+async function Team({ params }: Pick<PageProps<"/projects/[projectId]/settings/team">, "params">) {
   const { projectId } = await params;
-  const supabase = await createClient();
-  const { data: claims } = await supabase.auth.getClaims();
-  const userId = claims?.claims.sub ?? "";
+  const { supabase, userId, project, myRole } = await loadSettingsBase(projectId);
   const now = new Date().toISOString();
-  const [project, members, brand, invites, reviewLinks, autopilot] = await Promise.all([
-    supabase.from("projects").select("id, name, type, industry").eq("id", projectId).single(),
+  const [members, invites, reviewLinks] = await Promise.all([
     // Members can read the team (members_select) and their teammates' profiles (profiles_select).
     supabase
       .from("project_members")
       .select("user_id, role, created_at, profile:profiles!project_members_user_id_fkey(full_name)")
       .eq("project_id", projectId)
       .order("created_at", { ascending: true }),
-    supabase.from("brand_profiles").select("languages").eq("project_id", projectId).maybeSingle(),
     // Owners only (RLS); other roles get an empty list. Token hashes are not readable at all.
     supabase
       .from("project_invites")
@@ -38,20 +32,15 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
       .is("revoked_at", null)
       .gt("expires_at", now)
       .order("created_at", { ascending: false }),
-    loadAutopilotStatus(projectId),
   ]);
-  if (project.error) throw new Error(project.error.message);
   if (members.error) throw new Error(members.error.message);
-  if (brand.error) throw new Error(brand.error.message);
   if (invites.error) throw new Error(invites.error.message);
   if (reviewLinks.error) throw new Error(reviewLinks.error.message);
 
-  const myRole = members.data.find((m) => m.user_id === userId)?.role ?? "reviewer";
   return (
-    <SettingsView
-      project={project.data}
+    <TeamSettings
+      project={project}
       members={members.data.map((m) => ({ userId: m.user_id, role: m.role, name: m.profile?.full_name ?? null }))}
-      languages={brand.data?.languages ?? []}
       userId={userId}
       myRole={myRole}
       invites={invites.data.map((i) => ({
@@ -60,17 +49,6 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
         createdAt: i.created_at,
         expiresAt: i.expires_at,
       }))}
-      autopilot={{
-        enabled: autopilot.enabled,
-        weeklyBudget: autopilot.weeklyBudget,
-        everyDays: autopilot.everyDays,
-        lastRunAt: autopilot.lastRunAt,
-        lastRunLabel: autopilot.lastRunAt ? `Ran ${formatBrandTime(autopilot.lastRunAt)}.` : null,
-        nextRunLabel: autopilot.nextRunAt ? formatBrandTime(autopilot.nextRunAt) : null,
-        running: autopilot.running,
-        onboarded: autopilot.onboarded,
-        summary: autopilot.summary,
-      }}
       reviewLinks={reviewLinks.data.map((l) => ({
         id: l.id,
         itemTitle: l.item?.title ?? null,
@@ -84,13 +62,13 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
   );
 }
 
-export default function SettingsPage({ params }: PageProps<"/projects/[projectId]/settings">) {
+export default function TeamSettingsPage({ params }: PageProps<"/projects/[projectId]/settings/team">) {
   return (
-    <PageBody>
-      <PageHeader title="Settings" description="The brand's name and type, who has access, Autopilot, review links, and the danger zone." />
-      <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
-        <Settings params={params} />
+    <>
+      <PageHeader title="Team" description="Who works on this brand, invites, and no-login review links for clients." />
+      <Suspense fallback={<Skeleton className="h-80 rounded-2xl" />}>
+        <Team params={params} />
       </Suspense>
-    </PageBody>
+    </>
   );
 }

@@ -3,10 +3,8 @@
 import { useState } from "react";
 import { CopyButton } from "@/app/(app)/projects/[projectId]/library/copy-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { Database } from "@/lib/supabase/database.types";
 import { KeysPanel } from "./keys-panel";
-import { WebhooksPanel } from "./webhooks-panel";
 
 type Tables = Database["public"]["Tables"];
 export type MemberRole = Database["public"]["Enums"]["member_role"];
@@ -52,7 +50,7 @@ const PROMPTS: { lang: string; text: string }[] = [
   { lang: "Oʻzbekcha", text: "Tasdiqlangan postlarni payshanba soat 10:00 ga rejalashtir." },
 ];
 
-function ConnectPanel({ mcpUrl, freshKey }: { mcpUrl: string; freshKey: string | null }) {
+export function ConnectPanel({ mcpUrl, freshKey }: { mcpUrl: string; freshKey: string | null }) {
   const key = freshKey ?? "<your key>";
   const claudeCode = `claude mcp add --transport http postbrain ${mcpUrl} --header "Authorization: Bearer ${key}"`;
   const cursor = JSON.stringify({ mcpServers: { postbrain: { url: mcpUrl, headers: { Authorization: `Bearer ${key}` } } } }, null, 2);
@@ -78,7 +76,7 @@ function ConnectPanel({ mcpUrl, freshKey }: { mcpUrl: string; freshKey: string |
           <CardDescription>
             {freshKey
               ? "Your new key is filled in below. Copy the snippet for your tool now: the key won't be shown again."
-              : "Create a key in the API keys tab first, then paste it where it says <your key>. Your assistant writes with your tokens; Postbrain keeps the brain and learns from your corrections — we never read your chats."}
+              : "Create a key in Settings → API keys first, then paste it where it says <your key>. Your assistant writes with your tokens; Postbrain keeps the brain and learns from your corrections — we never read your chats."}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
@@ -119,44 +117,15 @@ function ConnectPanel({ mcpUrl, freshKey }: { mcpUrl: string; freshKey: string |
   );
 }
 
-export function AgentsView({
-  mcpUrl,
-  brands,
-  keys,
-  webhooks,
-  deliveries,
-}: {
-  mcpUrl: string;
-  brands: BrandOption[];
-  keys: KeyRow[];
-  webhooks: WebhookRow[];
-  deliveries: DeliveryRow[];
-}) {
-  const [tab, setTab] = useState<string>("agents");
-  // A key just created on this page, kept in memory only so the Agents tab can fill in the snippets.
+/** Settings → API keys. "Set up my assistant" shows the connect snippets right here, with the new key filled in. */
+export function KeysView({ mcpUrl, brands, keys }: { mcpUrl: string; brands: BrandOption[]; keys: KeyRow[] }) {
+  // A key just created on this page, kept in memory only (it's never shown again after you leave).
   const [freshKey, setFreshKey] = useState<string | null>(null);
-
+  const [setupOpen, setSetupOpen] = useState(false);
   return (
-    <Tabs value={tab} onValueChange={(v) => setTab(String(v))}>
-      <TabsList>
-        <TabsTrigger value="agents">Agents</TabsTrigger>
-        <TabsTrigger value="keys">API keys</TabsTrigger>
-        <TabsTrigger value="webhooks">Webhooks</TabsTrigger>
-      </TabsList>
-      <TabsContent value="agents" className="pt-3">
-        <ConnectPanel mcpUrl={mcpUrl} freshKey={freshKey} />
-      </TabsContent>
-      <TabsContent value="keys" className="pt-3">
-        <KeysPanel
-          brands={brands}
-          keys={keys}
-          onCreated={(key) => setFreshKey(key)}
-          onShowSetup={() => setTab("agents")}
-        />
-      </TabsContent>
-      <TabsContent value="webhooks" className="pt-3">
-        <WebhooksPanel brands={brands} webhooks={webhooks} deliveries={deliveries} />
-      </TabsContent>
-    </Tabs>
+    <div className="flex flex-col gap-4">
+      <KeysPanel brands={brands} keys={keys} onCreated={(key) => setFreshKey(key)} onShowSetup={() => setSetupOpen(true)} />
+      {setupOpen ? <ConnectPanel mcpUrl={mcpUrl} freshKey={freshKey} /> : null}
+    </div>
   );
 }

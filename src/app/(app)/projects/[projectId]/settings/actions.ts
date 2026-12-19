@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateBrandSettings } from "./revalidate";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { Constants } from "@/lib/supabase/database.types";
@@ -24,6 +25,7 @@ function revalidateShell(projectId: string) {
   // The sidebar's brand switcher lives in the project layout.
   revalidatePath(`/projects/${projectId}`, "layout");
   revalidatePath("/projects");
+  revalidateBrandSettings(projectId);
 }
 
 // RLS: owners and editors may update the project (can_edit_project).
@@ -68,7 +70,7 @@ export async function setMemberRole(projectId: string, memberId: string, role: s
     .select("user_id");
   if (error) return { error: error.message };
   if (data.length === 0) return { error: "Member not found." };
-  revalidatePath(`/projects/${projectId}/settings`);
+  revalidateBrandSettings(projectId);
   return { ok: true };
 }
 
@@ -87,7 +89,7 @@ export async function removeMember(projectId: string, memberId: string): Promise
     .select("user_id");
   if (error) return { error: error.message };
   if (data.length === 0) return { error: "Member not found." };
-  revalidatePath(`/projects/${projectId}/settings`);
+  revalidateBrandSettings(projectId);
   return { ok: true };
 }
 

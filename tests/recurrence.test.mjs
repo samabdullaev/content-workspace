@@ -42,7 +42,7 @@ test("notification sentences per kind", () => {
   );
   assert.equal(notificationText({ kind: "autopilot_ready", title: null, actor: null, payload: { ready: 1 } }), "Autopilot: 1 post ready for your OK this week");
   assert.equal(notificationHref("p", "i"), "/projects/p/items/i");
-  assert.equal(notificationHref("p", null), "/projects/p/home");
+  assert.equal(notificationHref("p", null), "/projects/p/plan");
 });
 
 // ---------- repeat kinds (every day / 2 weeks / 30 days) ----------

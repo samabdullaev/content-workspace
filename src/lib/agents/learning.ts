@@ -17,7 +17,7 @@ import { brandArg, MAX_BODY, ok, postArg, rpcError, run } from "./mcp-helpers";
 // assistant writes with the user's own tokens; Postbrain keeps the brand brain and learns from two signals
 // the assistant sends on purpose, never from the chat itself:
 // - propose_rule: the user corrected the assistant ("no hype words") → a proposed rule, source 'agent',
-//   shown in Brain and Home as "From your AI assistant" for the user to accept or dismiss.
+//   shown in Brain as "From your AI assistant" for the user to accept or dismiss.
 // - submit_draft: the assistant's finished draft becomes the post's chosen draft option (label 'agent'), so
 //   the editor's learn-from-edit step later learns from what the user changed in it.
 // No AI call on Postbrain's side here. Writes go through server-only database functions keyed by the API key
@@ -109,7 +109,7 @@ export function registerLearning(server: McpServer, p: Principal) {
         const result = data as { result: "proposed" | "duplicate"; rule_id: string; status: string };
         return ok(
           result.result === "proposed"
-            ? { ...result, next: "Proposed. Tell the user they can accept it in Postbrain (Brain → Rules, or Home). Until then, just follow it in this chat." }
+            ? { ...result, next: "Proposed. Tell the user they can accept it in Postbrain (Brain → Rules). Until then, just follow it in this chat." }
             : {
                 ...result,
                 next:

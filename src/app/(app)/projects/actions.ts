@@ -20,7 +20,6 @@ async function session() {
 
 function revalidateBrand(projectId: string, itemId?: string) {
   revalidatePath("/projects");
-  revalidatePath(`/projects/${projectId}/home`);
   revalidatePath(`/projects/${projectId}/plan`);
   if (itemId) revalidatePath(`/projects/${projectId}/items/${itemId}`);
 }

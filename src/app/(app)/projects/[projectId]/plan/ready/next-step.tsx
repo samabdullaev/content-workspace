@@ -1,24 +1,8 @@
-"use client";
-
 import { ArrowRightIcon } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import type { SetupStep } from "./types";
-
-/** Eyebrow: brand · date. The timezone sits in the date's tooltip. */
-export function Eyebrow({ brand, date }: { brand: string; date: string }) {
-  return (
-    <p className="text-[13px] text-muted-foreground">
-      {brand} ·{" "}
-      <Tooltip>
-        <TooltipTrigger render={<span tabIndex={0} className="rounded outline-none focus-visible:ring-2 focus-visible:ring-ring/50" />}>{date}</TooltipTrigger>
-        <TooltipContent>Tashkent time</TooltipContent>
-      </Tooltip>
-    </p>
-  );
-}
+import type { SetupStep } from "@/lib/data/setup-progress";
 
 /** Shown only while the brand's setup journey is incomplete: one sentence, one button, progress. */
 export function NextStepCard({ projectId, steps }: { projectId: string; steps: SetupStep[] }) {

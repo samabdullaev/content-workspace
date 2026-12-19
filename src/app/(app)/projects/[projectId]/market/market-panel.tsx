@@ -8,7 +8,7 @@ import type { MarketBriefRow } from "@/lib/research/brief";
 import { briefDateLabel } from "@/lib/research/brief-date";
 import { BriefView, ResearchForm } from "./market-research";
 
-/** Brand brain → Market: the latest brief in full, with "Run again" for owners and editors. */
+/** Insights → Market: the latest brief in full, with "Run again" for owners and editors. */
 export function MarketPanel({ projectId, row: initialRow, canEdit }: { projectId: string; row: MarketBriefRow | null; canEdit: boolean }) {
   const router = useRouter();
   const [row, setRow] = useState(initialRow);

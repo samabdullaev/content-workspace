@@ -1,0 +1,150 @@
+"use client";
+
+import { ArrowRightIcon, CalendarRangeIcon, CheckIcon, SparklesIcon } from "lucide-react";
+import Link from "next/link";
+import { useState, useTransition } from "react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+import { planFirstMonth, type MonthPlanResult } from "./month-actions";
+import { ErrorLine, StepFrame, Thinking, useStartNav } from "./step-frame";
+import type { SetupState } from "./steps";
+
+function monthName(month: string) {
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString("en-GB", { month: "long", timeZone: "UTC" });
+}
+
+const WHAT_HAPPENS = [
+  "Postbrain plans the month from your pillars and posting days. The ideas wait on your Calendar for you to add or skip.",
+  "Autopilot starts right away and drafts the posts due this week, so you only pick one and approve.",
+  "After that it runs by itself on your plan's schedule. It never publishes without you.",
+];
+
+function Outcome({ ok, children }: { ok: boolean; children: React.ReactNode }) {
+  return (
+    <li className="flex items-start gap-2.5 text-sm">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full",
+          ok ? "bg-[#e5f6ec] text-[#18794e]" : "bg-muted text-muted-foreground",
+        )}
+      >
+        {ok ? <CheckIcon className="size-3" /> : <span className="size-1.5 rounded-full bg-current" />}
+      </span>
+      <span className="min-w-0">{children}</span>
+    </li>
+  );
+}
+
+export function StepMonth({ state }: { state: SetupState }) {
+  const { projectId, month } = state;
+  const { go, refresh } = useStartNav(projectId);
+  const [result, setResult] = useState<MonthPlanResult | null>(null);
+  const [pending, startTransition] = useTransition();
+  const calendar = `/projects/${projectId}/plan`;
+
+  if (!state.brand.onboarded || state.rubrics.length === 0) {
+    const needsBrand = !state.brand.onboarded;
+    return (
+      <StepFrame
+        step="month"
+        title="Plan your first month"
+        description={needsBrand ? "The plan is written in your voice, so it needs the brand brain first." : "The plan is built from your pillars. Add at least one first."}
+        onSkip={() => go("done")}
+      >
+        <Button type="button" className="self-start" onClick={() => go(needsBrand ? "brand" : "pillars")}>
+          {needsBrand ? "Go to About your brand" : "Add pillars"}
+        </Button>
+      </StepFrame>
+    );
+  }
+
+  function run() {
+    startTransition(async () => {
+      const res = await planFirstMonth(projectId);
+      setResult(res);
+      if (!res.error) refresh();
+    });
+  }
+
+  const planned = result?.planned !== undefined && !result.error;
+  const alreadyPlanned = !result && month.aiPlanned > 0;
+
+  return (
+    <StepFrame
+      step="month"
+      title={planned ? `${monthName(result.month!)} is planned` : "Plan your first month"}
+      description={
+        planned
+          ? "Here's what just happened."
+          : alreadyPlanned
+            ? `The AI has planned ${month.aiPlanned} ${month.aiPlanned === 1 ? "post" : "posts"} for this brand so far. Plan again anytime from the Calendar.`
+            : "One click: Postbrain plans the month and starts Autopilot, so you come back to drafts instead of a blank page."
+      }
+      actions={
+        planned || alreadyPlanned ? (
+          <>
+            <Button type="button" nativeButton={false} render={<Link href={calendar} />}>
+              <CalendarRangeIcon /> Open the Calendar
+            </Button>
+            <Button type="button" variant="outline" onClick={() => go("done")}>
+              Finish setup <ArrowRightIcon />
+            </Button>
+          </>
+        ) : (
+          <Button type="button" onClick={run} disabled={pending}>
+            <SparklesIcon />
+            {pending ? "Planning…" : "Plan my month and start Autopilot"}
+          </Button>
+        )
+      }
+      onSkip={planned || alreadyPlanned ? undefined : () => go("done")}
+    >
+      {planned ? (
+        <ul className="flex flex-col gap-2.5">
+          <Outcome ok={result.planned! > 0}>
+            <b className="font-medium">
+              {result.planned} {result.planned === 1 ? "idea" : "ideas"} planned for {monthName(result.month!)}.
+            </b>{" "}
+            They wait on your Calendar: add the ones you like, skip the rest.
+          </Outcome>
+          <Outcome ok={result.autopilot?.started ?? false}>{result.autopilot?.message}</Outcome>
+          <Outcome ok>You&apos;ll find drafts to pick under &ldquo;Ready for you&rdquo; at the top of the Calendar.</Outcome>
+        </ul>
+      ) : alreadyPlanned ? (
+        <ul className="flex flex-col gap-2.5">
+          <Outcome ok>
+            {month.aiPlanned} AI-planned {month.aiPlanned === 1 ? "post" : "posts"} on your Calendar.
+          </Outcome>
+          <Outcome ok={month.autopilot.enabled}>
+            {month.autopilot.everyDays === null
+              ? "Autopilot isn't included in the Free plan."
+              : month.autopilot.running
+                ? "Autopilot is running now."
+                : month.autopilot.enabled
+                  ? month.autopilot.lastRunAt
+                    ? "Autopilot is on and has run for this brand."
+                    : "Autopilot is on and starts its first run shortly."
+                  : "Autopilot is off. Turn it on in Settings → Autopilot."}
+          </Outcome>
+        </ul>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {WHAT_HAPPENS.map((line) => (
+            <li key={line} className="flex items-start gap-2.5 text-sm text-muted-foreground">
+              <span aria-hidden="true" className="mt-2 size-1.5 shrink-0 rounded-full bg-brand" />
+              {line}
+            </li>
+          ))}
+          <li className="text-xs text-muted-foreground">
+            {month.autopilot.everyDays === null
+              ? "Planning uses AI credits. Autopilot isn't in the Free plan, so only the plan is made."
+              : "Planning and each Autopilot run use AI credits from your plan."}
+          </li>
+        </ul>
+      )}
+      {pending ? <Thinking text="Planning the month… this takes about half a minute." /> : null}
+      <ErrorLine message={result?.error} />
+    </StepFrame>
+  );
+}

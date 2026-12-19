@@ -46,7 +46,7 @@ export function BrandCard({ pulse, today }: { pulse: BrandPulse; today: string }
         <BrandTile name={brand.name} />
         <div className="flex min-w-0 flex-1 flex-col">
           <Link
-            href={`${base}/home`}
+            href={`${base}/plan`}
             data-card-link
             className="truncate font-heading text-base font-semibold outline-none after:absolute after:inset-0 after:rounded-2xl"
           >
@@ -71,11 +71,11 @@ export function BrandCard({ pulse, today }: { pulse: BrandPulse; today: string }
             }
           />
           <DropdownMenuContent align="end" className="w-44">
-            <DropdownMenuItem render={<Link href={`${base}/home`} />}>Home</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={`${base}/plan`} />}>Calendar</DropdownMenuItem>
             <DropdownMenuItem render={<Link href={`${base}/plan`} />}>Plan</DropdownMenuItem>
             <DropdownMenuItem render={<Link href={`${base}/brain`} />}>Brand brain</DropdownMenuItem>
             <DropdownMenuItem render={<Link href={`${base}/channels`} />}>Channels</DropdownMenuItem>
-            <DropdownMenuItem render={<Link href={`${base}/settings`} />}>Settings</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={`${base}/settings/general`} />}>Settings</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </header>
@@ -112,7 +112,7 @@ export function BrandCard({ pulse, today }: { pulse: BrandPulse; today: string }
       {/* Counts: only non-zero */}
       {counts.due + counts.inReview + counts.ready + counts.scheduled + counts.ideas > 0 ? (
         <div className="flex flex-wrap gap-1.5">
-          <CountChip value={counts.due} label="due" href={`${base}/home`} urgent />
+          <CountChip value={counts.due} label="due" href={`${base}/plan`} urgent />
           <CountChip value={counts.inReview} label="in review" href={`${base}/plan?status=in_review`} />
           <CountChip value={counts.ready} label="ready" href={`${base}/plan?status=approved`} />
           <CountChip value={counts.scheduled} label="scheduled" href={`${base}/plan?status=scheduled`} />

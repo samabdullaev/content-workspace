@@ -27,11 +27,10 @@ function badIds(projectId: string, itemId: string) {
   return !uuid.safeParse(projectId).success || !uuid.safeParse(itemId).success;
 }
 
-// The editor, Plan and Home all show the post's status, so status changes refresh all three.
+// The editor and Plan both show the post's status, so status changes refresh both.
 function refreshItem(projectId: string, itemId: string) {
   revalidatePath(itemPath(projectId, itemId));
   revalidatePath(`/projects/${projectId}/plan`);
-  revalidatePath(`/projects/${projectId}/home`);
 }
 
 async function session() {
@@ -240,7 +239,7 @@ ${text}
       );
       if (error) return { error: error.message };
       revalidatePath(itemPath(projectId, itemId));
-      revalidatePath(`/projects/${projectId}/home`);
+      revalidatePath(`/projects/${projectId}/brain`);
     }
     return { proposed: Math.min(fresh.length, 3) };
   } catch (error) {
@@ -263,7 +262,6 @@ export async function resolveRule(projectId: string, itemId: string, ruleId: str
   if (!data?.length) return { error: "This rule was already handled." };
   revalidatePath(itemPath(projectId, itemId));
   revalidatePath(`/projects/${projectId}/brain`);
-  revalidatePath(`/projects/${projectId}/home`);
   return {};
 }
 
@@ -283,7 +281,6 @@ export async function reopenRule(projectId: string, itemId: string, ruleId: stri
   if (!data?.length) return { error: "This rule can't be undone any more." };
   revalidatePath(itemPath(projectId, itemId));
   revalidatePath(`/projects/${projectId}/brain`);
-  revalidatePath(`/projects/${projectId}/home`);
   return {};
 }
 

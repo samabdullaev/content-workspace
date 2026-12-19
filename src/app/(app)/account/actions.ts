@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { getBot } from "@/lib/telegram";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -59,6 +60,22 @@ export async function disconnectTelegram(): Promise<{ error?: string }> {
     console.error("disconnectTelegram failed", error);
     return { error: "Couldn't disconnect. Try again." };
   }
-  revalidatePath("/account");
+  revalidatePath("/account/telegram");
+  return {};
+}
+
+const nameSchema = z.string().trim().min(1, "Enter your name.").max(80, "Keep it under 80 characters.");
+
+/** Settings → Profile: your display name (shown to teammates and in the sidebar). RLS: profiles_update, own row only. */
+export async function updateProfileName(name: string): Promise<{ error?: string }> {
+  const parsed = nameSchema.safeParse(name);
+  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
+  const { supabase, userId } = await currentUserId();
+  if (!userId) return { error: SESSION_EXPIRED };
+  const { data, error } = await supabase.from("profiles").update({ full_name: parsed.data }).eq("id", userId).select("id");
+  if (error) return { error: error.message };
+  if (!data.length) return { error: "Couldn't find your profile. Sign in again." };
+  // The name shows in every page's sidebar.
+  revalidatePath("/", "layout");
   return {};
 }

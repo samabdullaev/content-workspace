@@ -21,7 +21,6 @@ async function requireUser() {
 
 function revalidate(projectId: string, itemId?: string) {
   revalidatePath(`/projects/${projectId}/plan`);
-  revalidatePath(`/projects/${projectId}/home`);
   if (itemId) revalidatePath(`/projects/${projectId}/items/${itemId}`);
 }
 

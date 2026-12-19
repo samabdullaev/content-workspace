@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { draftOptions, publishNow, schedulePost } from "../items/[itemId]/actions";
+import { draftOptions, publishNow, schedulePost } from "../../items/[itemId]/actions";
 
 type Result = { error?: string };
 
@@ -17,9 +17,8 @@ async function requireUser() {
   return { supabase, userId };
 }
 
-// Home shows items from every other screen, so every change here refreshes Home and Plan together.
+// Row actions of Plan's "Ready for you" strip. Every change refreshes Plan (and the post's editor).
 function refresh(projectId: string, itemId?: string) {
-  revalidatePath(`/projects/${projectId}/home`);
   revalidatePath(`/projects/${projectId}/plan`);
   if (itemId) revalidatePath(`/projects/${projectId}/items/${itemId}`);
 }
@@ -144,56 +143,15 @@ export async function archiveItem(projectId: string, itemId: string): Promise<Re
   return {};
 }
 
-const ideaSchema = z.object({
-  title: z.string().trim().min(1, "Give the idea a title.").max(200),
-  planned_for: isoDate,
-});
-
-export async function addIdea(projectId: string, title: string, plannedFor: string): Promise<Result> {
-  if (badIds(projectId)) return { error: "Invalid brand." };
-  const parsed = ideaSchema.safeParse({ title, planned_for: plannedFor });
-  if (!parsed.success) return { error: parsed.error.issues[0]?.message };
-  const { supabase, userId } = await requireUser();
-  if (!userId) return { error: "Your session expired. Sign in again." };
-  const { error } = await supabase.from("content_items").insert({
-    project_id: projectId,
-    title: parsed.data.title,
-    planned_for: parsed.data.planned_for,
-    source: "team",
-    created_by: userId,
-  });
-  if (error) return { error: error.message };
-  refresh(projectId);
-  return {};
-}
-
-export async function resolveProposedRule(projectId: string, ruleId: string, accept: boolean): Promise<Result> {
-  if (badIds(projectId) || !uuid.safeParse(ruleId).success) return { error: "Invalid rule." };
-  const { supabase, userId } = await requireUser();
-  if (!userId) return { error: "Your session expired. Sign in again." };
-  const { data, error } = await supabase
-    .from("brand_rules")
-    .update({ status: accept ? "active" : "dismissed" })
-    .eq("id", ruleId)
-    .eq("project_id", projectId)
-    .eq("status", "proposed")
-    .select("id");
-  if (error) return { error: error.message };
-  if (!data?.length) return { error: "This rule was already handled." };
-  revalidatePath(`/projects/${projectId}/home`);
-  revalidatePath(`/projects/${projectId}/brain`);
-  return {};
-}
-
-// The item editor's publish actions don't refresh Home, so Home calls them through these wrappers.
-export async function publishFromHome(projectId: string, itemId: string): Promise<Result & { url?: string }> {
+// The item editor's publish actions don't refresh Plan, so the strip calls them through these wrappers.
+export async function publishFromPlan(projectId: string, itemId: string): Promise<Result & { url?: string }> {
   if (badIds(projectId, itemId)) return { error: "Invalid post." };
   const result = await publishNow(projectId, itemId);
   refresh(projectId, itemId);
   return result;
 }
 
-export async function scheduleFromHome(projectId: string, itemId: string, when: string): Promise<Result> {
+export async function scheduleFromPlanRow(projectId: string, itemId: string, when: string): Promise<Result> {
   if (badIds(projectId, itemId)) return { error: "Invalid post." };
   const result = await schedulePost(projectId, itemId, when);
   if (!result.error) refresh(projectId, itemId);

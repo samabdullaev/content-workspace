@@ -41,6 +41,5 @@ export async function quickCreatePost(projectId: string, title: string): Promise
     .single();
   if (error) return { error: error.code === "42501" ? "Only owners and editors can add posts." : "Couldn't add the post. Try again." };
   revalidatePath(`/projects/${pid}/plan`);
-  revalidatePath(`/projects/${pid}/home`);
   return { id: data.id };
 }

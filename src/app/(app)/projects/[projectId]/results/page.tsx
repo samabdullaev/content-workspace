@@ -3,15 +3,18 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
-import { SectionTabs } from "@/components/app/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DAILY_AI_LIMIT } from "@/lib/ai/client";
 import { dayLabel } from "@/lib/data/brand-pulse";
 import { brandToday } from "@/lib/dates";
+import { loadWeeklyStreak } from "@/lib/streak-data";
 import { createClient } from "@/lib/supabase/server";
+import { StreakChip } from "../items/[itemId]/ai/streak-chip";
 import { HistoryBaseline } from "./baseline";
 import { loadResults } from "./data";
+import { MonthCards } from "./month-cards";
+import { loadMonthPlanStats } from "./month-stats";
 import { ResultsView, type ChannelSize } from "./results-view";
 import { monthLabel, shiftMonth, snapshotForMonth } from "./stats";
 
@@ -52,8 +55,10 @@ async function Results({ params, searchParams }: PageProps<"/projects/[projectId
   const requested = typeof search.month === "string" && /^\d{4}-(0[1-9]|1[0-2])$/.test(search.month) ? search.month : null;
   const month = requested && requested <= currentMonth ? requested : currentMonth;
 
-  const [data, membership] = await Promise.all([
+  const [data, planStats, streak, membership] = await Promise.all([
     loadResults(projectId, month),
+    loadMonthPlanStats(projectId, month),
+    loadWeeklyStreak(projectId),
     supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", userId).maybeSingle(),
   ]);
   if (membership.error) throw new Error(membership.error.message);
@@ -85,7 +90,24 @@ async function Results({ params, searchParams }: PageProps<"/projects/[projectId
 
   return (
     <>
-      <PageHeader title={`Results · ${monthLabel(month)}`} description={description} actions={<MonthSwitch base={base} month={month} currentMonth={currentMonth} />} />
+      <PageHeader
+        title={`Results · ${monthLabel(month)}`}
+        description={description}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <StreakChip streak={streak} />
+            <MonthSwitch base={base} month={month} currentMonth={currentMonth} />
+          </div>
+        }
+      />
+      <MonthCards
+        projectId={projectId}
+        month={month}
+        isCurrentMonth={month === currentMonth}
+        stats={planStats}
+        published={s.published}
+        withResults={s.withResults}
+      />
       <HistoryBaseline projectId={projectId} channels={data.channels} />
       <ResultsView
         key={month}
@@ -130,7 +152,6 @@ function ResultsSkeleton() {
 export default function ResultsPage(props: PageProps<"/projects/[projectId]/results">) {
   return (
     <PageBody>
-      <SectionTabs section="insights" active="results" />
       <Suspense fallback={<ResultsSkeleton />}>
         <Results {...props} />
       </Suspense>

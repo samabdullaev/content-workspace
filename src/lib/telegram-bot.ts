@@ -123,7 +123,7 @@ export function ideaTitle(text: string) {
 }
 
 export const itemUrl = (projectId: string, itemId: string) => `${APP_URL}/projects/${projectId}/items/${itemId}`;
-export const brandHomeUrl = (projectId: string) => `${APP_URL}/projects/${projectId}/home`;
+export const brandPlanUrl = (projectId: string) => `${APP_URL}/projects/${projectId}/plan`;
 
 // ---------------------------------------------------------------------------
 // Quiet hours: 22:00–08:00 brand time (Tashkent, src/lib/dates.ts).

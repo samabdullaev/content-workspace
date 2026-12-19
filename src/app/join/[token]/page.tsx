@@ -53,7 +53,7 @@ async function Invite({ params }: Pick<PageProps<"/join/[token]">, "params">) {
       <>
         <h1 className="font-heading text-2xl font-semibold tracking-tight">You&apos;re already on {invite.project_name}</h1>
         <p className="text-muted-foreground">Your role stays the same. Invite links never change an existing role.</p>
-        <Button nativeButton={false} render={<Link href={`/projects/${invite.project_id}/home`} />}>
+        <Button nativeButton={false} render={<Link href={`/projects/${invite.project_id}/plan`} />}>
           Open {invite.project_name}
         </Button>
       </>

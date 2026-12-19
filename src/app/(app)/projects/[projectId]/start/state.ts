@@ -19,7 +19,7 @@ export async function loadSetupState(projectId: string, requestedItem: string | 
   const items = () => supabase.from("content_items").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("is_suggestion", false);
   const itemId = requestedItem && z.uuid().safeParse(requestedItem).success ? requestedItem : null;
 
-  const [project, membership, profile, rules, channels, rubrics, reviewed, approved, published, latest, requested, market, history] = await Promise.all([
+  const [project, membership, profile, rules, channels, rubrics, reviewed, approved, published, latest, requested, market, history, aiPlanned, autopilot, cadence] = await Promise.all([
     supabase.from("projects").select("name").eq("id", projectId).single(),
     supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", userId).maybeSingle(),
     supabase.from("brand_profiles").select("onboarding_path, character, audience_demographics, languages").eq("project_id", projectId).single(),
@@ -49,11 +49,15 @@ export async function loadSetupState(projectId: string, requestedItem: string | 
       : Promise.resolve({ data: null, error: null }),
     loadLatestBrief(projectId),
     loadLatestHistory(projectId),
+    // Posts and waiting ideas the AI planned (Plan with AI or Autopilot): the "first month" step is done once any exist.
+    supabase.from("content_items").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("source", "ai_plan").neq("status", "archived"),
+    supabase.from("brand_autopilot").select("enabled, last_run_at, next_run_at, running_since").eq("project_id", projectId).maybeSingle(),
+    supabase.rpc("project_autopilot_every_days", { p_project_id: projectId }),
   ]);
   // Snippet texts already in the Library, so suggested headers/footers show as saved.
   const snippets = await supabase.from("assets").select("text_value").eq("project_id", projectId).eq("kind", "snippet");
   if (snippets.error) throw new Error(snippets.error.message);
-  for (const res of [project, membership, profile, rules, channels, rubrics, reviewed, approved, published, latest, requested]) {
+  for (const res of [project, membership, profile, rules, channels, rubrics, reviewed, approved, published, latest, requested, aiPlanned, autopilot, cadence]) {
     if (res.error) throw new Error(res.error.message);
   }
 
@@ -96,6 +100,17 @@ export async function loadSetupState(projectId: string, requestedItem: string | 
         }
       : null,
     telegram: await telegramSetup(telegramChannels.map((c) => c.id)),
+    month: {
+      aiPlanned: aiPlanned.count ?? 0,
+      autopilot: {
+        enabled: autopilot.data?.enabled ?? false,
+        everyDays: cadence.data,
+        lastRunAt: autopilot.data?.last_run_at ?? null,
+        nextRunAt: autopilot.data?.next_run_at ?? null,
+        // Same 10-minute window as loadAutopilotStatus.
+        running: Boolean(autopilot.data?.running_since && Date.parse(autopilot.data.running_since) > Date.now() - 10 * 60_000),
+      },
+    },
   };
 }
 
@@ -129,6 +144,7 @@ export function resumeStep(state: SetupState): StepId {
   if (!done.pillars && !pastSetup) return "pillars";
   if (!done.post) return "post";
   if (!done.publish) return "publish";
+  if (!done.month) return "month";
   return "done";
 }
 
@@ -144,6 +160,7 @@ export function stepDone(state: SetupState): Record<StepId, boolean> {
     pillars: state.rubrics.length > 0,
     post: state.counts.reviewed > 0,
     publish,
+    month: state.month.aiPlanned > 0,
     done: brand && publish,
   };
 }

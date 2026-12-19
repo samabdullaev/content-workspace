@@ -1,6 +1,5 @@
 "use client";
 
-import { PlusIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { addDaysIso, brandTodayIso, formatDay } from "@/components/app/controls/date-picker";
@@ -8,19 +7,18 @@ import { DateTimePicker, brandDateTimeToIso } from "@/components/app/controls/da
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { formatBrandTime } from "@/lib/item-reason";
 import { cn } from "@/lib/utils";
-import { addIdea, saveNotes, scheduleFromHome } from "./actions";
-import type { HomeItem } from "./types";
+import { saveNotes, scheduleFromPlanRow } from "./actions";
+import type { ReadyItem } from "./types";
 
 // Popovers never get wider than the phone screen.
 const POPOVER_WIDTH = "w-[min(22rem,calc(100vw-2rem))]";
 
 /** "Add notes" in place: raw notes for an idea, saved with ⌘/Ctrl + Enter. */
-export function NotesPopover({ projectId, item, className }: { projectId: string; item: HomeItem; className?: string }) {
+export function NotesPopover({ projectId, item, className }: { projectId: string; item: ReadyItem; className?: string }) {
   const [open, setOpen] = useState(false);
   const [notes, setNotes] = useState("");
   const [pending, startTransition] = useTransition();
@@ -74,7 +72,7 @@ export function ScheduleDialog({
   onOpenChange,
 }: {
   projectId: string;
-  item: HomeItem;
+  item: ReadyItem;
   today: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -93,14 +91,14 @@ export function ScheduleDialog({
   );
 }
 
-function ScheduleForm({ projectId, item, today, onDone }: { projectId: string; item: HomeItem; today: string; onDone: () => void }) {
+function ScheduleForm({ projectId, item, today, onDone }: { projectId: string; item: ReadyItem; today: string; onDone: () => void }) {
   const defaultDate = item.plannedFor && item.plannedFor >= today ? item.plannedFor : today;
   const [when, setWhen] = useState<string | null>(() => brandDateTimeToIso(defaultDate, "10:00"));
   const [pending, startTransition] = useTransition();
   const submit = () =>
     startTransition(async () => {
       if (!when) return void toast.error("Pick a date and time.");
-      const res = await scheduleFromHome(projectId, item.id, when);
+      const res = await scheduleFromPlanRow(projectId, item.id, when);
       if (res.error) return void toast.error(res.error);
       onDone();
       toast.success(`Scheduled · goes out ${formatBrandTime(when)}`, { description: item.title });
@@ -123,55 +121,6 @@ function ScheduleForm({ projectId, item, today, onDone }: { projectId: string; i
   );
 }
 
-/** "+ Add idea" for a given day: a title in a popover, saved as an idea planned for that day. */
-export function AddIdeaPopover({
-  projectId,
-  iso,
-  label = "Add idea",
-  className,
-}: {
-  projectId: string;
-  iso: string;
-  label?: string;
-  className?: string;
-}) {
-  const [open, setOpen] = useState(false);
-  const [title, setTitle] = useState("");
-  const [pending, startTransition] = useTransition();
-  const submit = () =>
-    startTransition(async () => {
-      const res = await addIdea(projectId, title, iso);
-      if (res.error) return void toast.error(res.error);
-      setOpen(false);
-      setTitle("");
-      toast.success(`Idea added for ${formatDay(iso)}`);
-    });
-  return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger render={<Button size="sm" variant="ghost" className={className} />}>
-        <PlusIcon /> {label}
-      </PopoverTrigger>
-      <PopoverContent align="start" className={cn(POPOVER_WIDTH, "p-3")}>
-        <form
-          className="flex flex-col gap-2"
-          onSubmit={(e) => {
-            e.preventDefault();
-            submit();
-          }}
-        >
-          <label htmlFor={`idea-${iso}`} className="text-sm font-medium">
-            New idea for {formatDay(iso)}
-          </label>
-          <Input id={`idea-${iso}`} autoFocus maxLength={200} value={title} placeholder="What's the post about?" onChange={(e) => setTitle(e.target.value)} />
-          <Button type="submit" size="sm" className="self-end" disabled={pending || !title.trim()}>
-            {pending ? "Adding…" : "Add idea"}
-          </Button>
-        </form>
-      </PopoverContent>
-    </Popover>
-  );
-}
-
 function isoOf(d: Date) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
@@ -187,7 +136,7 @@ export function MoveDialog({
   onOpenChange,
   onMove,
 }: {
-  item: HomeItem;
+  item: ReadyItem;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onMove: (iso: string) => void;

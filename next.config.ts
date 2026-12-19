@@ -4,8 +4,19 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   async redirects() {
-    // A project opens on its home dashboard.
-    return [{ source: "/projects/:projectId", destination: "/projects/:projectId/home", permanent: false }];
+    // A brand opens on its Calendar (Plan). Old URLs keep working (docs/design/navigation.md).
+    return [
+      { source: "/projects/:projectId", destination: "/projects/:projectId/plan", permanent: false },
+      { source: "/projects/:projectId/home", destination: "/projects/:projectId/plan", permanent: false },
+      {
+        source: "/projects/:projectId/brain",
+        has: [{ type: "query", key: "tab", value: "market" }],
+        destination: "/projects/:projectId/market",
+        permanent: false,
+      },
+      { source: "/projects/:projectId/settings", destination: "/projects/:projectId/settings/general", permanent: false },
+      { source: "/account", destination: "/account/profile", permanent: false },
+    ];
   },
   partialPrefetching: true,
   experimental: {

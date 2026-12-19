@@ -20,7 +20,7 @@ export type AutopilotStatus = {
   onboarded: boolean;
 };
 
-/** What the Home and Settings cards show, read with the signed-in user's session (members can read). */
+/** What Plan and Settings → Autopilot show, read with the signed-in user's session (members can read). */
 export async function loadAutopilotStatus(projectId: string): Promise<AutopilotStatus> {
   const supabase = await createClient();
   const week = weekStart(brandToday());

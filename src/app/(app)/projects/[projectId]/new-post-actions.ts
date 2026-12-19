@@ -178,7 +178,6 @@ export async function composePost(projectId: string, input: ComposeInput): Promi
   }
 
   revalidatePath(`/projects/${projectId}/plan`);
-  revalidatePath(`/projects/${projectId}/home`);
   return { id: parent.id, count, versions: versions.length };
 }
 

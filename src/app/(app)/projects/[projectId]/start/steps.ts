@@ -5,7 +5,7 @@ import type { Database } from "@/lib/supabase/database.types";
 type Tables = Database["public"]["Tables"];
 type Enums = Database["public"]["Enums"];
 
-export const STEP_IDS = ["brand", "accounts", "market", "voice", "channels", "pillars", "post", "publish", "done"] as const;
+export const STEP_IDS = ["brand", "accounts", "market", "voice", "channels", "pillars", "post", "publish", "month", "done"] as const;
 export type StepId = (typeof STEP_IDS)[number];
 
 export type StepMeta = { id: Exclude<StepId, "done">; title: string; hint: string; minutes: number; optional: boolean };
@@ -19,6 +19,7 @@ export const STEPS: StepMeta[] = [
   { id: "pillars", title: "Pillars", hint: "Your recurring series", minutes: 1, optional: true },
   { id: "post", title: "First post", hint: "Idea → drafts → your edit", minutes: 4, optional: false },
   { id: "publish", title: "Approve & publish", hint: "Ship it, or schedule it", minutes: 1, optional: false },
+  { id: "month", title: "Plan your first month", hint: "AI plans it, Autopilot starts", minutes: 1, optional: false },
 ];
 
 export type RuleLite = Pick<Tables["brand_rules"]["Row"], "id" | "kind" | "text">;
@@ -49,6 +50,11 @@ export type SetupState = {
       })
     | null;
   telegram: { botUsername: string; botAdminUrl: string; codes: Record<string, string> } | null;
+  /** "Plan your first month": AI-planned posts and ideas so far, and Autopilot's state. */
+  month: {
+    aiPlanned: number;
+    autopilot: { enabled: boolean; everyDays: number | null; lastRunAt: string | null; nextRunAt: string | null; running: boolean };
+  };
 };
 
 export function startHref(projectId: string, step: StepId, itemId?: string) {

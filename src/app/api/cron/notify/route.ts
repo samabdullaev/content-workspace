@@ -7,7 +7,7 @@ import type { Database } from "@/lib/supabase/database.types";
 import {
   BotApiError,
   approveData,
-  brandHomeUrl,
+  brandPlanUrl,
   escapeHtml,
   excerpt,
   isQuietHours,
@@ -196,7 +196,7 @@ async function digestMessage(admin: Admin, n: Notification): Promise<Message | n
   const list = items.map((i) => `• ${escapeHtml(excerpt(i.title, 80))}`).join("\n");
   const more = count > items.length ? `\n…and ${count - items.length} more` : "";
   const html = `<b>${escapeHtml(project.name)}</b> · ${count} post${count === 1 ? "" : "s"} waiting for review\n\n${list}${more}`;
-  return { html, keyboard: [[{ text: "Open review queue", url: brandHomeUrl(n.project_id) }]] };
+  return { html, keyboard: [[{ text: "Open review queue", url: brandPlanUrl(n.project_id) }]] };
 }
 
 /**
@@ -210,5 +210,5 @@ async function autopilotMessage(admin: Admin, n: Notification): Promise<Message 
   ]);
   if (!project || ready === 0) return null;
   const html = `<b>${escapeHtml(project.name)}</b> · Autopilot: ${ready} post${ready === 1 ? "" : "s"} ready for your OK this week\n\nDrafts are written. Pick one, tweak it, approve.`;
-  return { html, keyboard: [[{ text: "Open in Postbrain", url: brandHomeUrl(n.project_id) }]] };
+  return { html, keyboard: [[{ text: "Open in Postbrain", url: brandPlanUrl(n.project_id) }]] };
 }

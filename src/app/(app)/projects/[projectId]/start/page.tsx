@@ -16,8 +16,8 @@ async function Start({ params, searchParams }: PageProps<"/projects/[projectId]/
         title="Setup is for owners and editors"
         text="You can review and approve posts in this brand, but setting it up is done by its owner or an editor."
         action={
-          <Button variant="outline" nativeButton={false} render={<Link href={`/projects/${projectId}/home`} />}>
-            Open Home
+          <Button variant="outline" nativeButton={false} render={<Link href={`/projects/${projectId}/plan`} />}>
+            Open Calendar
           </Button>
         }
       />

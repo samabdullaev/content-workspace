@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 // Shapes Autopilot stores as JSON (brand_autopilot.last_summary, market_signals.items/sources).
-// Pure module (no server-only): the Home and Settings cards parse the same shapes they display.
+// Pure module (no server-only): Plan and Settings parse the same shapes they display.
 
 export const SIGNAL_KINDS = ["news", "event", "holiday", "trend", "platform"] as const;
 export type SignalKind = (typeof SIGNAL_KINDS)[number];

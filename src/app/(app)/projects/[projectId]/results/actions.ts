@@ -110,7 +110,6 @@ export async function reviewWhatWorked(
     if ("error" in outcome) return { error: outcome.error };
     if (outcome.proposed > 0) {
       revalidatePath(`/projects/${projectId}/brain`);
-      revalidatePath(`/projects/${projectId}/home`);
     }
     return { observations: outcome.observations, proposed: outcome.proposed };
   } catch (error) {

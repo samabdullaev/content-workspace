@@ -508,144 +508,105 @@ function DeleteBrand({ project }: { project: Project }) {
   );
 }
 
-export function SettingsView({
+export type { Member, Project };
+
+/** Settings → General: name, type, industry, languages, and the owner's danger zone. */
+export function GeneralSettings({
+  project,
+  languages,
+  myRole,
+}: {
+  project: Project;
+  languages: Enums["content_language"][];
+  myRole: Enums["member_role"];
+}) {
+  const canEdit = myRole === "owner" || myRole === "editor";
+  return (
+    <>
+      <Section id="general" title="Brand" description={canEdit ? undefined : "Only owners and editors can change these."}>
+        <NameRow project={project} canEdit={canEdit} />
+        <TypeRow project={project} canEdit={canEdit} />
+        <IndustryRow project={project} canEdit={canEdit} />
+        <Row label="Languages" hint="What posts are written in.">
+          <div className="flex flex-wrap items-center gap-2">
+            {languages.length ? (
+              languages.map((l) => (
+                <span key={l} className="rounded-full bg-muted px-2.5 py-0.5 text-xs">
+                  {LANGUAGE_LABELS[l]}
+                </span>
+              ))
+            ) : (
+              <span className="text-sm text-muted-foreground">Not set yet</span>
+            )}
+            <Link href={`/projects/${project.id}/brain`} className="text-sm font-medium underline-offset-2 hover:underline">
+              Edit in Brand brain →
+            </Link>
+          </div>
+        </Row>
+      </Section>
+      {myRole === "owner" ? (
+        <Section id="danger" title="Danger zone" danger>
+          <DeleteBrand project={project} />
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
+/** Settings → Team: members, invites, and no-login client review links. */
+export function TeamSettings({
   project,
   members,
-  languages,
   userId,
   myRole,
   invites,
   reviewLinks,
-  autopilot,
 }: {
   project: Project;
   members: Member[];
-  languages: Enums["content_language"][];
   userId: string;
   myRole: Enums["member_role"];
   invites: PendingInvite[];
   reviewLinks: ActiveReviewLink[];
-  autopilot: AutopilotSettingsData;
 }) {
   const canEdit = myRole === "owner" || myRole === "editor";
   const isOwner = myRole === "owner";
-  const nav = [
-    { id: "general", label: "General" },
-    { id: "team", label: "Team" },
-    { id: "autopilot", label: "Autopilot" },
-    ...(canEdit ? [{ id: "review", label: "Client review" }] : []),
-    ...(isOwner ? [{ id: "danger", label: "Danger zone" }] : []),
-  ];
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
-      <nav
-        aria-label="Settings sections"
-        className="flex flex-wrap gap-1.5 lg:sticky lg:top-6 lg:flex-col lg:gap-0.5"
-      >
-        {nav.map((n) => (
-          <a
-            key={n.id}
-            href={`#${n.id}`}
-            className="rounded-full border bg-card px-3 py-1 text-sm text-muted-foreground hover:bg-foreground/[0.04] hover:text-foreground lg:rounded-lg lg:border-transparent lg:bg-transparent lg:px-3 lg:py-2"
-          >
-            {n.label}
-          </a>
-        ))}
-      </nav>
-      <div className="flex min-w-0 flex-col gap-5">
-        <Section
-          id="general"
-          title="General"
-          description={
-            canEdit ? undefined : "Only owners and editors can change these."
-          }
-        >
-          <NameRow project={project} canEdit={canEdit} />
-          <TypeRow project={project} canEdit={canEdit} />
-          <IndustryRow project={project} canEdit={canEdit} />
-          <Row label="Languages" hint="What posts are written in.">
-            <div className="flex flex-wrap items-center gap-2">
-              {languages.length ? (
-                languages.map((l) => (
-                  <span
-                    key={l}
-                    className="rounded-full bg-muted px-2.5 py-0.5 text-xs"
-                  >
-                    {LANGUAGE_LABELS[l]}
-                  </span>
-                ))
-              ) : (
-                <span className="text-sm text-muted-foreground">
-                  Not set yet
-                </span>
-              )}
-              <Link
-                href={`/projects/${project.id}/brain`}
-                className="text-sm font-medium underline-offset-2 hover:underline"
-              >
-                Edit in Brand brain →
-              </Link>
-            </div>
-          </Row>
-        </Section>
-
-        <Section
-          id="team"
-          title="Team"
-          description={`${members.length} ${members.length === 1 ? "person has" : "people have"} access to this brand.`}
-        >
-          <ul className="divide-y">
-            {members.map((m) => (
-              <MemberRow
-                key={m.userId}
-                projectId={project.id}
-                member={m}
-                isMe={m.userId === userId}
-                isOwner={isOwner}
-              />
-            ))}
-          </ul>
-          {isOwner ? (
-            <TeamInvites
-              projectId={project.id}
-              brandName={project.name}
-              invites={invites}
-            />
-          ) : (
-            <p className="px-5 py-3 text-xs text-muted-foreground">
-              Only the owner can invite people.
-            </p>
-          )}
-        </Section>
-
-        <Section
-          id="autopilot"
-          title="Autopilot"
-          description={
-            canEdit
-              ? "Postbrain plans, drafts and learns for this brand every week. You review; it never publishes."
-              : "Only owners and editors can change Autopilot."
-          }
-        >
-          <AutopilotSettings projectId={project.id} data={autopilot} canEdit={canEdit} />
-        </Section>
-
-        {canEdit ? (
-          <Section
-            id="review"
-            title="Client review"
-            description="No-login links for clients to approve posts."
-          >
-            <ReviewLinks projectId={project.id} links={reviewLinks} />
-          </Section>
-        ) : null}
-
+    <>
+      <Section id="team" title="People" description={`${members.length} ${members.length === 1 ? "person has" : "people have"} access to this brand.`}>
+        <ul className="divide-y">
+          {members.map((m) => (
+            <MemberRow key={m.userId} projectId={project.id} member={m} isMe={m.userId === userId} isOwner={isOwner} />
+          ))}
+        </ul>
         {isOwner ? (
-          <Section id="danger" title="Danger zone" danger>
-            <DeleteBrand project={project} />
-          </Section>
-        ) : null}
-      </div>
-    </div>
+          <TeamInvites projectId={project.id} brandName={project.name} invites={invites} />
+        ) : (
+          <p className="px-5 py-3 text-xs text-muted-foreground">Only the owner can invite people.</p>
+        )}
+      </Section>
+      {canEdit ? (
+        <Section id="review" title="Client review" description="No-login links for clients to approve posts.">
+          <ReviewLinks projectId={project.id} links={reviewLinks} />
+        </Section>
+      ) : null}
+    </>
+  );
+}
+
+/** Settings → Autopilot. */
+export function AutopilotSection({ projectId, data, canEdit }: { projectId: string; data: AutopilotSettingsData; canEdit: boolean }) {
+  return (
+    <Section
+      id="autopilot"
+      title="Autopilot"
+      description={
+        canEdit
+          ? "Postbrain plans, drafts and learns for this brand on a schedule. You review; it never publishes."
+          : "Only owners and editors can change Autopilot."
+      }
+    >
+      <AutopilotSettings projectId={projectId} data={data} canEdit={canEdit} />
+    </Section>
   );
 }

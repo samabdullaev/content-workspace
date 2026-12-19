@@ -1,6 +1,5 @@
 "use client";
 
-import { AlertTriangleIcon } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
 import { toast } from "sonner";
@@ -19,7 +18,7 @@ export type FailedItem = { id: string; title: string; channel_id: string | null;
 
 // ---------- failures you can't miss ----------
 
-function FailedRow({ projectId, item, channel, canEdit }: { projectId: string; item: FailedItem; channel?: Channel; canEdit: boolean }) {
+export function FailedRow({ projectId, item, channel, canEdit }: { projectId: string; item: FailedItem; channel?: Channel; canEdit: boolean }) {
   const [pending, startTransition] = useTransition();
   function retry() {
     startTransition(async () => {
@@ -58,24 +57,6 @@ function FailedRow({ projectId, item, channel, canEdit }: { projectId: string; i
         </div>
       ) : null}
     </li>
-  );
-}
-
-/** Red group on top of Plan: posts whose last send failed (they're back in Approved with publish_error). */
-export function FailedBanner({ projectId, items, channels, canEdit }: { projectId: string; items: FailedItem[]; channels: Map<string, Channel>; canEdit: boolean }) {
-  if (items.length === 0) return null;
-  return (
-    <section aria-labelledby="failed-title" className="flex flex-col gap-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-3">
-      <h2 id="failed-title" className="flex items-center gap-2 px-1 text-sm font-semibold text-destructive">
-        <AlertTriangleIcon className="size-4" />
-        {items.length === 1 ? "1 post didn't go out" : `${items.length} posts didn't go out`}
-      </h2>
-      <ul className="flex flex-col gap-1.5">
-        {items.map((item) => (
-          <FailedRow key={item.id} projectId={projectId} item={item} channel={item.channel_id ? channels.get(item.channel_id) : undefined} canEdit={canEdit} />
-        ))}
-      </ul>
-    </section>
   );
 }
 

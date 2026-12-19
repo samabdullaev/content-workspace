@@ -1,14 +1,14 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
-import { SectionTabs } from "@/components/app/section-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BRAND_UTC_OFFSET_HOURS, brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
-import { PlanOpportunities } from "../home/autopilot-card";
+import { PlanOpportunities } from "./autopilot";
 import { dayOf, isLate, monthBounds, monthTarget, shiftMonth } from "./plan-rules";
 import { MonthNav } from "./month-nav";
 import { PlanView } from "./plan-view";
+import { ReadySection } from "./ready/ready-section";
 
 /** UTC instant of 00:00 brand time on the given day. */
 function brandMidnightUtc(iso: string) {
@@ -29,7 +29,7 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
   const userId = claims?.claims.sub;
   if (!userId) redirect("/login");
 
-  const [items, suggestions, rubrics, channels, membership, failed] = await Promise.all([
+  const [items, suggestions, rubrics, channels, membership] = await Promise.all([
     supabase
       .from("content_items")
       .select("id, title, status, planned_for, rubric_id, channel_id, raw_input, scheduled_at, recurrence_id, draft_options(chosen), recurrence:recurrences(every, weekdays)")
@@ -52,17 +52,8 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
     supabase.from("rubrics").select("id, name, color, per_month, active, channel_id").eq("project_id", projectId).order("created_at"),
     supabase.from("channels").select("id, name, platform").eq("project_id", projectId),
     supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", userId).maybeSingle(),
-    // Posts whose last send failed, from any month: they must never be missed.
-    supabase
-      .from("content_items")
-      .select("id, title, channel_id, publish_error")
-      .eq("project_id", projectId)
-      .eq("status", "approved")
-      .not("publish_error", "is", null)
-      .order("updated_at", { ascending: false })
-      .limit(20),
   ]);
-  for (const res of [items, suggestions, rubrics, channels, membership, failed]) if (res.error) throw new Error(res.error.message);
+  for (const res of [items, suggestions, rubrics, channels, membership]) if (res.error) throw new Error(res.error.message);
 
   // A post scheduled into another month only shows there.
   const monthItems = items.data!.filter((i) => {
@@ -96,7 +87,6 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
         suggestions={suggestions.data!}
         rubrics={rubrics.data!}
         channels={channels.data!}
-        failed={failed.data!}
       />
     </>
   );
@@ -134,7 +124,9 @@ function PlanSkeleton() {
 export default function PlanPage(props: PageProps<"/projects/[projectId]/plan">) {
   return (
     <PageBody>
-      <SectionTabs section="calendar" active="plan" />
+      <Suspense fallback={<Skeleton className="h-12 rounded-2xl" />}>
+        <ReadySection params={props.params} />
+      </Suspense>
       <Suspense fallback={<PlanSkeleton />}>
         <Plan {...props} />
       </Suspense>

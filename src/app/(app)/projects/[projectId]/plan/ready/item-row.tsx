@@ -12,13 +12,13 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PLATFORMS, RUBRIC_COLOR_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { approveItem, archiveItem, moveItems, publishFromHome, returnToReview, sendBackItem, unapproveItem, writeDrafts } from "./actions";
+import { approveItem, archiveItem, moveItems, publishFromPlan, returnToReview, sendBackItem, unapproveItem, writeDrafts } from "./actions";
 import { MoveDialog, NotesPopover, ScheduleDialog } from "./row-popovers";
-import type { HomeItem } from "./types";
+import type { ReadyItem } from "./types";
 
 type Primary = "notes" | "drafts" | "pick" | "open" | "approve" | "publish" | "none";
 
-function primaryFor(item: HomeItem): Primary {
+function primaryFor(item: ReadyItem): Primary {
   switch (item.status) {
     case "idea":
       return item.hasNotes ? "drafts" : "notes";
@@ -35,7 +35,7 @@ function primaryFor(item: HomeItem): Primary {
 }
 
 /** The row's task in plain words, verb first. The primary button repeats the verb. */
-function taskFor(primary: Primary, item: HomeItem): string {
+function taskFor(primary: Primary, item: ReadyItem): string {
   switch (primary) {
     case "notes":
       return "Add notes so Postbrain can write drafts";
@@ -61,8 +61,8 @@ function daysLate(plannedFor: string, today: string) {
 // 40px tap targets on phones, compact on desktop.
 const ACTION_SIZE = "h-10 sm:h-8";
 
-/** One post that needs the user: platform · title / meta · one primary action · ⋯. */
-export function ItemRow({ projectId, item, today }: { projectId: string; item: HomeItem; today: string }) {
+/** One post in "Ready for you": platform · title / meta · one primary action · ⋯. */
+export function ItemRow({ projectId, item, today }: { projectId: string; item: ReadyItem; today: string }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [busy, setBusy] = useState<string | null>(null);
@@ -117,7 +117,7 @@ export function ItemRow({ projectId, item, today }: { projectId: string; item: H
 
   const publish = () =>
     act("Publishing…", async () => {
-      const res = await publishFromHome(projectId, item.id);
+      const res = await publishFromPlan(projectId, item.id);
       if (res.error) {
         toast.error(res.error, res.error.includes("Channels") ? { action: { label: "Channels", onClick: () => router.push(`${base}/channels`) } } : undefined);
         return;
@@ -161,7 +161,7 @@ export function ItemRow({ projectId, item, today }: { projectId: string; item: H
 
   return (
     <li
-      data-home-row
+      data-ready-row
       tabIndex={0}
       aria-label={`${item.title}: ${item.reason}`}
       className="flex flex-col rounded-lg outline-none transition-colors hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50"
@@ -261,7 +261,7 @@ function PrimaryAction({
 }: {
   primary: Primary;
   projectId: string;
-  item: HomeItem;
+  item: ReadyItem;
   editorHref: string;
   pending: boolean;
   onDrafts: () => void;

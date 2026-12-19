@@ -1,13 +1,16 @@
 "use client";
 
 import {
+  BellIcon,
   BookMarkedIcon,
   BotIcon,
   CalendarDaysIcon,
   ChartLineIcon,
   CheckIcon,
+  CoinsIcon,
   FlagIcon,
   HouseIcon,
+  KeyRoundIcon,
   KeyboardIcon,
   ListChecksIcon,
   ListTreeIcon,
@@ -16,8 +19,10 @@ import {
   SendIcon,
   SettingsIcon,
   SparklesIcon,
-  SunIcon,
   TelescopeIcon,
+  UserIcon,
+  UsersIcon,
+  WebhookIcon,
   type LucideIcon,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -53,7 +58,7 @@ import { cn } from "@/lib/utils";
 type Brand = { id: string; name: string };
 
 // "Go to" targets, grouped like the sidebar. `keys` are the second key of a G-chord (first one is shown).
-// G H still opens Today and the old letters still work; Channels moved from G T to G N because G T is now Today.
+// Today is gone (Calendar is the brand's main page): G H, the old Home chord, now opens the Calendar too.
 const PAGES: {
   path: string;
   label: string;
@@ -62,24 +67,34 @@ const PAGES: {
   keywords?: string[];
   icon: LucideIcon;
 }[] = [
-  { path: "home", label: "Today", keys: ["T", "H"], keywords: ["home"], icon: SunIcon },
-  { path: "plan", label: "Plan", section: "Calendar", keys: ["P"], keywords: ["calendar", "month"], icon: CalendarDaysIcon },
-  { path: "campaigns", label: "Campaigns", section: "Calendar", keys: ["C"], keywords: ["events", "launches"], icon: FlagIcon },
-  { path: "results", label: "Results", section: "Insights", keys: ["E"], keywords: ["insights", "numbers", "views"], icon: ChartLineIcon },
-  { path: "brain?tab=market", label: "Market", section: "Insights", keys: ["M"], keywords: ["market brief", "research", "competitors"], icon: TelescopeIcon },
+  { path: "plan", label: "Calendar", section: "Plan", keys: ["P", "H"], keywords: ["plan", "month", "today", "home", "ready for you"], icon: CalendarDaysIcon },
+  { path: "campaigns", label: "Campaigns", section: "Plan", keys: ["C"], keywords: ["events", "launches"], icon: FlagIcon },
+  { path: "results", label: "Results", section: "Insights", keys: ["E"], keywords: ["insights", "numbers", "views", "this month"], icon: ChartLineIcon },
+  { path: "market", label: "Market", section: "Insights", keys: ["M"], keywords: ["market brief", "research", "competitors"], icon: TelescopeIcon },
   { path: "brain", label: "Brain", section: "Brand", keys: ["B"], keywords: ["brand brain", "voice", "rules"], icon: SparklesIcon },
   { path: "rubrics", label: "Pillars", section: "Brand", keys: ["R"], keywords: ["rubrics", "series", "topics"], icon: ListTreeIcon },
   { path: "channels", label: "Channels", section: "Brand", keys: ["N"], keywords: ["telegram", "linkedin"], icon: SendIcon },
   { path: "library", label: "Library", section: "Brand", keys: ["L"], keywords: ["snippets", "terms"], icon: BookMarkedIcon },
-  { path: "settings", label: "Settings", keys: ["S"], icon: SettingsIcon },
+  { path: "settings/general", label: "Settings", keys: ["S"], keywords: ["brand settings", "general"], icon: SettingsIcon },
+  { path: "settings/team", label: "Team", section: "Settings", keys: [], keywords: ["members", "invite", "client review"], icon: UsersIcon },
+  { path: "settings/autopilot", label: "Autopilot", section: "Settings", keys: [], keywords: ["run now", "budget"], icon: BotIcon },
   { path: "start", label: "Setup guide", keys: [], keywords: ["finish setup", "onboarding"], icon: ListChecksIcon },
+];
+
+// Account-level settings (no brand in the URL); ?brand= keeps this brand in the sidebar.
+const ACCOUNT_PAGES: { path: string; label: string; keywords: string[]; icon: LucideIcon }[] = [
+  { path: "profile", label: "Profile", keywords: ["account", "name"], icon: UserIcon },
+  { path: "telegram", label: "Telegram notifications", keywords: ["account", "bot", "notifications"], icon: BellIcon },
+  { path: "plan", label: "Plan & credits", keywords: ["billing", "credits", "upgrade"], icon: CoinsIcon },
+  { path: "agents", label: "AI agents", keywords: ["mcp", "claude", "cursor"], icon: BotIcon },
+  { path: "keys", label: "API keys", keywords: ["api", "token"], icon: KeyRoundIcon },
+  { path: "webhooks", label: "Webhooks", keywords: ["zapier", "make", "n8n"], icon: WebhookIcon },
 ];
 
 const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: "⌘ K", label: "Search and commands" },
   { keys: "Shift N or C", label: "New post" },
-  { keys: "G then T", label: "Today" },
-  { keys: "G then P / C", label: "Calendar: Plan, Campaigns" },
+  { keys: "G then P / C", label: "Plan: Calendar, Campaigns (G H also opens Calendar)" },
   { keys: "G then E / M", label: "Insights: Results, Market" },
   { keys: "G then B / R / N / L", label: "Brand: Brain, Pillars, Channels, Library" },
   { keys: "G then S", label: "Settings" },
@@ -118,15 +133,15 @@ export function CommandPalette({
   const gPressed = useRef(0);
 
   const base = `/projects/${projectId}`;
-  const segment = pathname.split("/")[3] ?? "home";
+  // Switching brand keeps the same page, settings sub-pages included (a post id doesn't carry over).
+  const parts = pathname.split("/");
+  const samePage = parts[1] !== "projects" || !parts[3] || parts[3] === "items" ? "plan" : parts.slice(3).join("/");
 
   const go = (href: string) => {
     setOpen(false);
     router.push(href);
   };
-  // Switching brand keeps you on the same page (a post id doesn't carry over, so the editor falls back to Plan).
-  const switchBrand = (id: string) =>
-    go(`/projects/${id}/${segment === "items" ? "plan" : segment}`);
+  const switchBrand = (id: string) => go(`/projects/${id}/${samePage}`);
 
   const openPalette = (nextMode: "root" | "new" = "root") => {
     setMode(nextMode);
@@ -148,9 +163,7 @@ export function CommandPalette({
         const brand = brands[Number(e.key) - 1];
         if (brand) {
           e.preventDefault();
-          router.push(
-            `/projects/${brand.id}/${segment === "items" ? "plan" : segment}`,
-          );
+          router.push(`/projects/${brand.id}/${samePage}`);
         }
         return;
       }
@@ -186,7 +199,7 @@ export function CommandPalette({
     // Capture phase so palette shortcuts run before (and can stop) page-level single-letter shortcuts.
     window.addEventListener("keydown", onKey, { capture: true });
     return () => window.removeEventListener("keydown", onKey, { capture: true });
-  }, [base, brands, router, segment]);
+  }, [base, brands, router, samePage]);
 
   // Live post search, debounced.
   useEffect(() => {
@@ -344,9 +357,18 @@ export function CommandPalette({
                   <CommandItem onSelect={() => go("/projects")}>
                     <HouseIcon /> All brands
                   </CommandItem>
-                  <CommandItem keywords={["mcp", "api keys", "webhooks", "claude", "cursor"]} onSelect={() => go("/account/agents")}>
-                    <BotIcon /> AI agents &amp; API
-                  </CommandItem>
+                  {ACCOUNT_PAGES.map((p) => (
+                    <CommandItem
+                      key={p.path}
+                      value={`Settings ${p.label}`}
+                      keywords={p.keywords}
+                      onSelect={() => go(`/account/${p.path}?brand=${projectId}`)}
+                    >
+                      <p.icon />
+                      <span className="text-muted-foreground">Settings ·</span>
+                      {p.label}
+                    </CommandItem>
+                  ))}
                 </CommandGroup>
                 {brands.length > 1 ? (
                   <>

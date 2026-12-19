@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon, CalendarRangeIcon, CheckIcon, HomeIcon } from "lucide-react";
+import { ArrowRightIcon, CalendarRangeIcon, CheckIcon } from "lucide-react";
 import Link from "next/link";
 import { LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
@@ -22,6 +22,7 @@ export function FinishScreen({ state, done }: { state: SetupState; done: Record<
       value: counts.published > 0 ? "Out" : counts.approved > 0 ? "Approved" : "Not yet",
       ok: counts.approved > 0,
     },
+    { label: "First month", value: state.month.aiPlanned > 0 ? `${state.month.aiPlanned} planned` : "Not yet", ok: state.month.aiPlanned > 0 },
   ];
 
   return (
@@ -47,7 +48,7 @@ export function FinishScreen({ state, done }: { state: SetupState; done: Record<
         </p>
       </div>
 
-      <dl className="grid w-full max-w-xl grid-cols-2 gap-2 sm:grid-cols-4">
+      <dl className="grid w-full max-w-2xl grid-cols-2 gap-2 sm:grid-cols-5">
         {facts.map((f) => (
           <div key={f.label} className={cn("rounded-xl border p-3", f.ok ? "bg-panel" : "border-dashed")}>
             <dt className="text-xs text-muted-foreground">{f.label}</dt>
@@ -71,15 +72,12 @@ export function FinishScreen({ state, done }: { state: SetupState; done: Record<
       ) : null}
 
       {counts.approved > 0 && counts.published === 0 ? (
-        <p className="text-sm text-muted-foreground">Your approved post waits on Home. Publish or schedule it from there when Telegram is connected.</p>
+        <p className="text-sm text-muted-foreground">Your approved post waits on the Calendar. Publish or schedule it from there when Telegram is connected.</p>
       ) : null}
 
       <div className="flex flex-wrap justify-center gap-2">
         <Button size="lg" nativeButton={false} render={<Link href={`${base}/plan`} />}>
-          <CalendarRangeIcon /> Plan the month
-        </Button>
-        <Button size="lg" variant="outline" nativeButton={false} render={<Link href={`${base}/home`} />}>
-          <HomeIcon /> Open Home
+          <CalendarRangeIcon /> Open the Calendar
         </Button>
       </div>
     </section>

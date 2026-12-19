@@ -3,7 +3,7 @@ import type { WeeklyStreak } from "@/lib/streak";
 import { cn } from "@/lib/utils";
 
 /**
- * "4 weeks on rhythm" chip for the Home header. Server- or client-renderable; pass loadWeeklyStreak(projectId).
+ * "4 weeks on rhythm" chip for the Results header. Server- or client-renderable; pass loadWeeklyStreak(projectId).
  * Renders nothing when the brand has no publishing goal (no active rubrics).
  */
 export function StreakChip({ streak, className }: { streak: WeeklyStreak; className?: string }) {

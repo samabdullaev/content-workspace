@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { revalidateBrandSettings } from "./revalidate";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
@@ -15,8 +16,8 @@ const changesSchema = z
   .refine((v) => v.enabled !== undefined || v.weekly_budget_actions !== undefined, "Nothing to change.");
 
 function refresh(projectId: string) {
-  revalidatePath(`/projects/${projectId}/settings`);
-  revalidatePath(`/projects/${projectId}/home`);
+  revalidateBrandSettings(projectId);
+  revalidatePath(`/projects/${projectId}/plan`);
 }
 
 /** On/off and weekly budget. RLS + column grants: owners/editors, these two columns only. */

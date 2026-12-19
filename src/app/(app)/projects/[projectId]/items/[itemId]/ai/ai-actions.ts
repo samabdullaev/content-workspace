@@ -290,7 +290,6 @@ export async function proposeRuleFromInstruction(
   if (insertError) return { error: insertError.message };
   revalidatePath(itemPath(projectId, itemId));
   revalidatePath(`/projects/${projectId}/brain`);
-  revalidatePath(`/projects/${projectId}/home`);
   return { proposed: true };
 }
 

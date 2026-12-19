@@ -25,7 +25,6 @@ async function requireUser() {
 
 function revalidatePlan(projectId: string) {
   revalidatePath(`/projects/${projectId}/plan`);
-  revalidatePath(`/projects/${projectId}/home`);
 }
 
 // Runs an action and turns AiError (session/AI problems) into a normal error result.

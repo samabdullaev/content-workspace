@@ -4,21 +4,25 @@ import { CommandPalette } from "@/components/app/command-palette";
 import { NewPostButton } from "@/components/app/new-post-dialog";
 import { NotificationsBell } from "@/components/app/notifications-bell";
 import {
+  BookMarkedIcon,
   CalendarDaysIcon,
   ChartLineIcon,
   CheckIcon,
   ChevronsUpDownIcon,
   CoinsIcon,
+  FlagIcon,
   LayoutGridIcon,
   ListChecksIcon,
+  ListTreeIcon,
   PlusIcon,
+  SendIcon,
   SettingsIcon,
   SparklesIcon,
-  SunIcon,
+  TelescopeIcon,
   type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { signOut } from "@/app/login/actions";
 import {
   DropdownMenu,
@@ -41,19 +45,24 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { SECTIONS, placeOf, type NavPlace } from "@/components/app/section-tabs";
+import { NAV_GROUPS, placeOf, type NavKey } from "@/components/app/nav-map";
 import { PROJECT_TYPE_LABELS } from "@/lib/constants";
 import { meterLabel, type CreditsMeter } from "@/lib/credits";
 import type { ProjectShell } from "@/lib/data/projects";
 
-// The brand sidebar: four places plus Settings. Each place may hold several pages (see SECTIONS),
-// so its item stays highlighted on any of them, e.g. Brand on /rubrics.
-const NAV: { place: NavPlace; label: string; segment: string; icon: LucideIcon; hint: string }[] = [
-  { place: "today", label: "Today", segment: "home", icon: SunIcon, hint: "What needs you today" },
-  { place: "calendar", label: SECTIONS.calendar.label, segment: "plan", icon: CalendarDaysIcon, hint: "Plan · Campaigns" },
-  { place: "insights", label: SECTIONS.insights.label, segment: "results", icon: ChartLineIcon, hint: "Results · Market" },
-  { place: "brand", label: SECTIONS.brand.label, segment: "brain", icon: SparklesIcon, hint: "Brain · Pillars · Channels · Library" },
-];
+// The brand sidebar lists every page, in groups (NAV_GROUPS in nav-map.ts). No page has section tabs.
+const ICONS: Record<NavKey, LucideIcon> = {
+  plan: CalendarDaysIcon,
+  campaigns: FlagIcon,
+  results: ChartLineIcon,
+  market: TelescopeIcon,
+  brain: SparklesIcon,
+  rubrics: ListTreeIcon,
+  channels: SendIcon,
+  library: BookMarkedIcon,
+};
+
+const ACTIVE = "data-active:bg-white data-active:shadow-[0_1px_2px_rgba(17,17,17,0.06)]";
 
 function initial(name: string) {
   return name.trim().charAt(0).toUpperCase() || "P";
@@ -67,7 +76,7 @@ type AppSidebarProps = Omit<ProjectShell, "project" | "setup" | "role"> & {
 };
 
 /** Footer: credits left this month, linking to Plan & credits. */
-function CreditsMeterLink({ meter, active }: { meter: CreditsMeter; active: boolean }) {
+function CreditsMeterLink({ meter, active, href }: { meter: CreditsMeter; active: boolean; href: string }) {
   const label = meterLabel(meter);
   const share = meter.total > 0 ? meter.left / meter.total : 0;
   return (
@@ -77,7 +86,7 @@ function CreditsMeterLink({ meter, active }: { meter: CreditsMeter; active: bool
           tooltip={label}
           isActive={active}
           className="h-auto py-2 data-active:bg-white data-active:shadow-[0_1px_2px_rgba(17,17,17,0.06)]"
-          render={<Link href="/account/plan" />}
+          render={<Link href={href} />}
         >
           <CoinsIcon />
           <span className="grid flex-1 gap-1.5">
@@ -111,8 +120,10 @@ function BrandSquare({ name, size = "md" }: { name: string; size?: "sm" | "md" }
 
 export function AppSidebar({ project, projects, user, setup = null, role = null }: AppSidebarProps) {
   const pathname = usePathname();
-  const place = placeOf(pathname, useSearchParams().get("tab"));
+  const place = placeOf(pathname);
   const base = project ? `/projects/${project.id}` : null;
+  // One Settings hub: brand settings when a brand is open, otherwise the account pages.
+  const settingsHref = base ? `${base}/settings/general` : "/account/profile";
 
   return (
     <Sidebar variant="inset" collapsible="icon">
@@ -154,7 +165,7 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
                   <DropdownMenuGroup>
                     <DropdownMenuLabel>Brands</DropdownMenuLabel>
                     {projects.map((p) => (
-                      <DropdownMenuItem key={p.id} render={<Link href={`/projects/${p.id}/home`} />}>
+                      <DropdownMenuItem key={p.id} render={<Link href={`/projects/${p.id}/plan`} />}>
                         <BrandSquare name={p.name} size="sm" />
                         <span className="truncate">{p.name}</span>
                         {p.id === project?.id ? <CheckIcon className="ml-auto" aria-label="Current" /> : null}
@@ -181,7 +192,7 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
             <SidebarMenu>
               {projects.map((p, i) => (
                 <SidebarMenuItem key={p.id}>
-                  <SidebarMenuButton tooltip={p.name} render={<Link href={`/projects/${p.id}/home`} />}>
+                  <SidebarMenuButton tooltip={p.name} render={<Link href={`/projects/${p.id}/plan`} />}>
                     <BrandSquare name={p.name} size="sm" />
                     <span className="truncate">{p.name}</span>
                     {i < 9 ? (
@@ -201,59 +212,58 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
             </SidebarMenu>
           </SidebarGroup>
         )}
-        {base ? (
-          <SidebarGroup>
-            <SidebarMenu>
-              {NAV.map((item) => (
-                <SidebarMenuItem key={item.place}>
-                  <SidebarMenuButton
-                    tooltip={`${item.label}: ${item.hint}`}
-                    isActive={place === item.place}
-                    className="data-active:bg-white data-active:shadow-[0_1px_2px_rgba(17,17,17,0.06)]"
-                    render={<Link href={`${base}/${item.segment}`} />}
-                  >
-                    <item.icon />
-                    <span>{item.label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroup>
-        ) : null}
+        {base
+          ? NAV_GROUPS.map((group) => (
+              <SidebarGroup key={group.id} className="py-1">
+                <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+                <SidebarMenu>
+                  {group.items.map((item) => {
+                    const Icon = ICONS[item.key];
+                    return (
+                      <SidebarMenuItem key={item.key}>
+                        <SidebarMenuButton
+                          tooltip={`${item.label}: ${item.hint}`}
+                          isActive={place === item.key}
+                          className={ACTIVE}
+                          render={<Link href={`${base}/${item.path}`} />}
+                        >
+                          <Icon />
+                          <span>{item.label}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </SidebarGroup>
+            ))
+          : null}
       </SidebarContent>
       <SidebarFooter>
-        {base ? (
-          <SidebarMenu>
-            {setup ? (
-              <SidebarMenuItem>
-                <SidebarMenuButton
-                  tooltip={`Finish setup: ${setup.done} of ${setup.total} done`}
-                  isActive={place === "setup"}
-                  className="data-active:bg-white data-active:shadow-[0_1px_2px_rgba(17,17,17,0.06)]"
-                  render={<Link href={`${base}/start`} />}
-                >
-                  <ListChecksIcon />
-                  <span>Finish setup</span>
-                </SidebarMenuButton>
-                <SidebarMenuBadge aria-label={`${setup.done} of ${setup.total} steps done`}>
-                  {setup.done}/{setup.total}
-                </SidebarMenuBadge>
-              </SidebarMenuItem>
-            ) : null}
+        <SidebarMenu>
+          {base && setup ? (
             <SidebarMenuItem>
               <SidebarMenuButton
-                tooltip="Settings"
-                isActive={place === "settings"}
-                className="data-active:bg-white data-active:shadow-[0_1px_2px_rgba(17,17,17,0.06)]"
-                render={<Link href={`${base}/settings`} />}
+                tooltip={`Finish setup: ${setup.done} of ${setup.total} done`}
+                isActive={place === "setup"}
+                className={ACTIVE}
+                render={<Link href={`${base}/start`} />}
               >
-                <SettingsIcon />
-                <span>Settings</span>
+                <ListChecksIcon />
+                <span>Finish setup</span>
               </SidebarMenuButton>
+              <SidebarMenuBadge aria-label={`${setup.done} of ${setup.total} steps done`}>
+                {setup.done}/{setup.total}
+              </SidebarMenuBadge>
             </SidebarMenuItem>
-          </SidebarMenu>
-        ) : null}
-        <CreditsMeterLink meter={user.credits} active={pathname === "/account/plan"} />
+          ) : null}
+          <SidebarMenuItem>
+            <SidebarMenuButton tooltip="Settings" isActive={place === "settings"} className={ACTIVE} render={<Link href={settingsHref} />}>
+              <SettingsIcon />
+              <span>Settings</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+        <CreditsMeterLink meter={user.credits} active={pathname === "/account/plan"} href={project ? `/account/plan?brand=${project.id}` : "/account/plan"} />
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -270,9 +280,7 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
           />
           <DropdownMenuContent align="start" side="top" className="w-56">
             <DropdownMenuItem render={<Link href="/projects" />}>All brands</DropdownMenuItem>
-            <DropdownMenuItem render={<Link href="/account" />}>Account &amp; Telegram</DropdownMenuItem>
-            <DropdownMenuItem render={<Link href="/account/agents" />}>AI agents &amp; API</DropdownMenuItem>
-            <DropdownMenuItem render={<Link href="/account/plan" />}>Plan &amp; credits</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href={settingsHref} />}>Settings</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void signOut()}>Sign out</DropdownMenuItem>
           </DropdownMenuContent>

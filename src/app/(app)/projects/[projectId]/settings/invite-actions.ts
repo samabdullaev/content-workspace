@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidateBrandSettings } from "./revalidate";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
@@ -24,7 +24,7 @@ export async function createInvite(projectId: string, role: string, days: number
     p_days: parsed.data.days,
   });
   if (error || !data) return { error: error?.code === "42501" ? "Only the owner can invite people." : "Couldn't create the invite. Try again." };
-  revalidatePath(`/projects/${projectId}/settings`);
+  revalidateBrandSettings(projectId);
   return { token: data };
 }
 
@@ -41,6 +41,6 @@ export async function revokeInvite(projectId: string, inviteId: string): Promise
     .select("id");
   if (error) return { error: "Couldn't revoke the invite. Try again." };
   if (!data.length) return { error: "This invite was already used or revoked." };
-  revalidatePath(`/projects/${projectId}/settings`);
+  revalidateBrandSettings(projectId);
   return {};
 }

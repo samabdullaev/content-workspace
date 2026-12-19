@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 // A year back is more streak than anyone needs, and keeps the query bounded.
 const LOOKBACK_DAYS = 371;
 
-/** The brand's weekly rhythm streak. Counts the same posts as Home: top-level, not suggestions, published. */
+/** The brand's weekly rhythm streak. Counts: top-level, not suggestions, published. */
 export async function loadWeeklyStreak(projectId: string): Promise<WeeklyStreak> {
   const supabase = await createClient();
   const now = new Date();

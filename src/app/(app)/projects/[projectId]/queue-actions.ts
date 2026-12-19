@@ -138,7 +138,6 @@ async function loadBusy(supabase: Client, projectId: string, channelId: string, 
 
 function refresh(projectId: string, itemId?: string) {
   revalidatePath(`/projects/${projectId}/plan`);
-  revalidatePath(`/projects/${projectId}/home`);
   if (itemId) revalidatePath(`/projects/${projectId}/items/${itemId}`);
 }
 

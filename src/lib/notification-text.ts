@@ -46,5 +46,5 @@ export function notificationText({ kind, title, actor, payload }: Facts): string
 
 /** Where a click goes: the post when there is one, otherwise the brand's Today page. */
 export function notificationHref(projectId: string, itemId: string | null) {
-  return itemId ? `/projects/${projectId}/items/${itemId}` : `/projects/${projectId}/home`;
+  return itemId ? `/projects/${projectId}/items/${itemId}` : `/projects/${projectId}/plan`;
 }
