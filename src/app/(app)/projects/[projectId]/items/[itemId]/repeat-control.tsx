@@ -18,14 +18,14 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { repeatEnd, repeatLabel, shortDate, weekdayOf, type RepeatRule } from "@/lib/recurrence";
+import { REPEAT_KINDS, repeatEnd, ruleLabel, shortDate, weekdayOf, type RepeatEvery, type RepeatRule } from "@/lib/recurrence";
 import { repeatPost, stopRepeating } from "../../recurrence-actions";
 
-export type Recurrence = { id: string; weekdays: number[]; weeks: number; starts_on: string } | null;
+export type Recurrence = { id: string; every: RepeatEvery; weekdays: number[] | null; weeks: number; starts_on: string } | null;
 
 /**
  * Editor header: "↻ Repeats every Fri · until 15 Jan · Stop" on a repeating post, or a "Repeat" button
- * that plans idea copies of this post weekly (owners and editors, posts not yet scheduled).
+ * that plans idea copies of this post every day / week / 2 weeks / 30 days (owners and editors, posts not yet scheduled).
  */
 export function RepeatControl({
   projectId,
@@ -72,7 +72,7 @@ function RepeatChip({ projectId, itemId, recurrence, canStop }: { projectId: str
     <span className="inline-flex items-center gap-1.5 rounded-full border bg-card py-0.5 pr-0.5 pl-2.5 text-xs">
       <Repeat2Icon aria-hidden="true" className="size-3.5 text-foreground/70" />
       <span>
-        Repeats {repeatLabel(recurrence.weekdays)} · until {until}
+        Repeats {ruleLabel(recurrence)} · until {until}
       </span>
       {canStop ? (
         <>
@@ -106,7 +106,7 @@ function RepeatButton({ projectId, itemId, plannedFor }: { projectId: string; it
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [startsOn, setStartsOn] = useState(plannedFor ?? "");
-  const [rule, setRule] = useState<RepeatRule>({ weekdays: plannedFor ? [weekdayOf(plannedFor)] : [], weeks: 4 });
+  const [rule, setRule] = useState<RepeatRule>({ every: "week", weekdays: plannedFor ? [weekdayOf(plannedFor)] : [], weeks: 4 });
   const [error, setError] = useState<string>();
   const [pending, startTransition] = useTransition();
 
@@ -122,7 +122,7 @@ function RepeatButton({ projectId, itemId, plannedFor }: { projectId: string; it
   }
 
   function save() {
-    if (rule.weekdays.length === 0) {
+    if (REPEAT_KINDS[rule.every ?? "week"].usesWeekdays && rule.weekdays.length === 0) {
       setError("Pick at least one day.");
       return;
     }
@@ -134,7 +134,7 @@ function RepeatButton({ projectId, itemId, plannedFor }: { projectId: string; it
         return;
       }
       setOpen(false);
-      toast.success(`Repeating ${repeatLabel(rule.weekdays)}: ${res.count ?? 0} ideas in your plan`);
+      toast.success(`Repeating ${ruleLabel(rule)}: ${res.count ?? 0} posts in your plan`);
       router.refresh();
     });
   }
@@ -150,7 +150,7 @@ function RepeatButton({ projectId, itemId, plannedFor }: { projectId: string; it
       />
       <PopoverContent align="start" className="w-[22rem] max-w-[calc(100vw-1rem)] gap-3 p-3">
         <div>
-          <p className="text-sm font-semibold">Repeat this post weekly</p>
+          <p className="text-sm font-semibold">Repeat this post</p>
           <p className="text-xs text-muted-foreground">Plans an idea with the same title, notes, pillar and channel on each day.</p>
         </div>
         {startsOn ? <RepeatPicker value={rule} onChange={setRule} startsOn={startsOn} /> : null}

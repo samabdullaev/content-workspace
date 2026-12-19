@@ -1,6 +1,6 @@
 "use client";
 
-import { FileImageIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { FileImageIcon, MoreHorizontalIcon, PencilIcon, PlusIcon, StarIcon, Trash2Icon } from "lucide-react";
 import { useOptimistic, useState, useTransition } from "react";
 import { toast } from "sonner";
 import { PlatformMark } from "@/components/app/platform-mark";
@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
-import { deleteAsset, restoreAsset } from "./actions";
+import { deleteAsset, restoreAsset, setSignature } from "./actions";
 import { AssetDialog, type DialogTarget } from "./asset-dialog";
 import { CopyButton } from "./copy-button";
 import { KIND_COPY, TEXT_ASSET_KINDS, type Asset, type LibraryChannel, type TextAssetKind } from "./fields";
@@ -21,7 +21,10 @@ type RowProps = {
   canEdit: boolean;
   onEdit: () => void;
   onDelete: () => void;
+  onStar: (on: boolean) => void;
 };
+
+type Change = { remove: string } | { star: string; on: boolean };
 
 export function LibraryView({
   projectId,
@@ -34,14 +37,26 @@ export function LibraryView({
   channels: LibraryChannel[];
   canEdit: boolean;
 }) {
-  const [assets, removeOptimistic] = useOptimistic(serverAssets, (state: Asset[], id: string) => state.filter((a) => a.id !== id));
+  const [assets, changeOptimistic] = useOptimistic(serverAssets, (state: Asset[], change: Change) => {
+    if ("remove" in change) return state.filter((a) => a.id !== change.remove);
+    const target = state.find((a) => a.id === change.star);
+    if (!target) return state;
+    // One signature per scope: starring replaces the scope's previous one.
+    return state.map((a) =>
+      a.id === target.id
+        ? { ...a, auto_append: change.on }
+        : change.on && a.kind === "snippet" && a.channel_id === target.channel_id
+          ? { ...a, auto_append: false }
+          : a,
+    );
+  });
   const [, startTransition] = useTransition();
   const [tab, setTab] = useState<Tab>("snippet");
   const [dialog, setDialog] = useState<DialogTarget | null>(null);
 
   function remove(asset: Asset) {
     startTransition(async () => {
-      removeOptimistic(asset.id);
+      changeOptimistic({ remove: asset.id });
       const res = await deleteAsset(projectId, asset.id);
       if (res.error || !res.asset) {
         toast.error(res.error ?? "Couldn't delete it.");
@@ -60,6 +75,19 @@ export function LibraryView({
           },
         },
       });
+    });
+  }
+
+  function star(asset: Asset, on: boolean) {
+    startTransition(async () => {
+      changeOptimistic({ star: asset.id, on });
+      const res = await setSignature(projectId, asset.id, on);
+      if (res.error) {
+        toast.error(res.error);
+        return;
+      }
+      const scope = asset.channel_id ? `${channels.find((c) => c.id === asset.channel_id)?.name ?? "this channel"} posts` : "every new post";
+      toast.success(on ? `“${asset.name}” is added to ${scope}` : `“${asset.name}” is no longer added automatically`);
     });
   }
 
@@ -94,6 +122,7 @@ export function LibraryView({
               onAdd={() => setDialog({ kind, asset: null })}
               onEdit={(asset) => setDialog({ kind, asset })}
               onDelete={remove}
+              onStar={star}
             />
           </TabsContent>
         ))}
@@ -123,6 +152,7 @@ function KindSection({
   onAdd,
   onEdit,
   onDelete,
+  onStar,
 }: {
   kind: TextAssetKind;
   assets: Asset[];
@@ -131,6 +161,7 @@ function KindSection({
   onAdd: () => void;
   onEdit: (asset: Asset) => void;
   onDelete: (asset: Asset) => void;
+  onStar: (asset: Asset, on: boolean) => void;
 }) {
   const copy = KIND_COPY[kind];
   const Row = kind === "snippet" ? SnippetRow : kind === "glossary" ? GlossaryRow : ReferenceRow;
@@ -152,7 +183,15 @@ function KindSection({
       ) : (
         <ul className={cn("grid gap-3", kind !== "glossary" && "lg:grid-cols-2")}>
           {assets.map((asset) => (
-            <Row key={asset.id} asset={asset} channels={channels} canEdit={canEdit} onEdit={() => onEdit(asset)} onDelete={() => onDelete(asset)} />
+            <Row
+              key={asset.id}
+              asset={asset}
+              channels={channels}
+              canEdit={canEdit}
+              onEdit={() => onEdit(asset)}
+              onDelete={() => onDelete(asset)}
+              onStar={(on) => onStar(asset, on)}
+            />
           ))}
         </ul>
       )}
@@ -160,10 +199,11 @@ function KindSection({
   );
 }
 
-function SnippetRow({ asset, channels, canEdit, onEdit, onDelete }: RowProps) {
+function SnippetRow({ asset, channels, canEdit, onEdit, onDelete, onStar }: RowProps) {
   const channel = channels.find((c) => c.id === asset.channel_id);
+  const scope = channel ? `every new ${channel.name} post` : "every new post";
   return (
-    <li className="flex min-w-0 flex-col gap-3 rounded-xl border p-3 sm:p-4">
+    <li className={cn("flex min-w-0 flex-col gap-3 rounded-xl border p-3 sm:p-4", asset.auto_append && "border-foreground/30")}>
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <h3 className="font-medium break-words">{asset.name}</h3>
@@ -181,8 +221,25 @@ function SnippetRow({ asset, channels, canEdit, onEdit, onDelete }: RowProps) {
         <RowMenu name={asset.name} canEdit={canEdit} onEdit={onEdit} onDelete={onDelete} />
       </div>
       <pre className="rounded-lg bg-muted/50 p-3 font-sans text-sm leading-relaxed break-words whitespace-pre-wrap">{asset.text_value}</pre>
-      <div>
+      <div className="flex flex-wrap items-center gap-2">
         <CopyButton text={asset.text_value} label={asset.name} />
+        {canEdit ? (
+          <Button
+            type="button"
+            variant={asset.auto_append ? "secondary" : "outline"}
+            size="sm"
+            aria-pressed={asset.auto_append}
+            title={asset.auto_append ? `Added to ${scope} and to AI drafts. Click to stop.` : `Signature: add it to ${scope} and to AI drafts`}
+            onClick={() => onStar(!asset.auto_append)}
+          >
+            <StarIcon className={cn(asset.auto_append && "fill-current text-[#d98a00]")} />
+            {asset.auto_append ? "Added to every new post" : "Add to every new post"}
+          </Button>
+        ) : asset.auto_append ? (
+          <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+            <StarIcon className="size-3.5 fill-current text-[#d98a00]" aria-hidden="true" /> Added to {scope}
+          </span>
+        ) : null}
       </div>
     </li>
   );

@@ -4,22 +4,11 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
+import { adaptPrompt, clampYoutube, cleanAdaptedBody } from "@/lib/ai/adapt";
 import { ADAPT_SYSTEM, adaptSchema } from "@/lib/ai/prompts/adapt";
 import { writeDraftOptions } from "@/lib/ai/draft-options";
 import { RULE_FROM_EDIT_SYSTEM, ruleFromEditSchema } from "@/lib/ai/prompts/draft";
-import { GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
-import {
-  PLATFORM_FIELDS_SCHEMAS,
-  PLATFORM_WRITING_SPECS,
-  publishedChanges,
-  publishedUrlProblem,
-  telegramFieldsSchema,
-  YOUTUBE_TAGS_TOTAL_MAX,
-  YOUTUBE_THUMBNAIL_WORDS_MAX,
-  YOUTUBE_TITLE_MAX,
-  youtubeTagsLength,
-  type YoutubeFields,
-} from "@/lib/platform-specs";
+import { PLATFORM_FIELDS_SCHEMAS, publishedChanges, publishedUrlProblem, telegramFieldsSchema } from "@/lib/platform-specs";
 import { Constants, type Database } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -401,24 +390,6 @@ async function requireEditor(projectId: string) {
   return { supabase, userId };
 }
 
-/** Clamp the AI's YouTube extras to the platform spec, so what's stored always validates. */
-function clampYoutube(raw: { title: string; tags: string[]; thumbnail_brief: { subject: string; text: string; emotion: string } }): YoutubeFields {
-  const tags: string[] = [];
-  for (const tag of raw.tags.map((t) => t.replace(/^#/, "").trim().slice(0, 100)).filter(Boolean)) {
-    if (youtubeTagsLength([...tags, tag]) > YOUTUBE_TAGS_TOTAL_MAX) break;
-    if (!tags.includes(tag)) tags.push(tag);
-  }
-  return {
-    title: raw.title.replace(/[<>]/g, "").trim().slice(0, YOUTUBE_TITLE_MAX),
-    tags,
-    thumbnail_brief: {
-      subject: raw.thumbnail_brief.subject.trim().slice(0, 200),
-      text: raw.thumbnail_brief.text.trim().split(/\s+/).slice(0, YOUTUBE_THUMBNAIL_WORDS_MAX).join(" ").slice(0, 60),
-      emotion: raw.thumbnail_brief.emotion.trim().slice(0, 60),
-    },
-  };
-}
-
 const adaptInput = z.object({
   channelIds: z.array(uuid).min(1, "Pick at least one channel.").max(10),
 });
@@ -456,8 +427,6 @@ export async function adaptItem(projectId: string, itemId: string, channelIds: s
 
     const context = await loadBrandContext(projectId);
     if (!context.onboarded) return { error: "Set up the brand brain first." };
-    const originalChannel = context.channels.find((c) => c.id === parent.channel_id);
-    const rubric = context.rubrics.find((r) => r.id === parent.rubric_id);
     const ids = targets.map((c) => c.id) as [string, ...string[]];
 
     const result = await generate({
@@ -466,37 +435,15 @@ export async function adaptItem(projectId: string, itemId: string, channelIds: s
       projectId,
       system: ADAPT_SYSTEM,
       effort: "medium",
-      prompt: `${context.text}
-
-<original>
-Title: ${parent.title}
-Channel: ${originalChannel ? `${originalChannel.name} (${PLATFORMS[originalChannel.platform].label}, ${LANGUAGE_LABELS[originalChannel.language]})` : "none"}
-Rubric: ${rubric ? `${rubric.name} (${GOAL_LABELS[rubric.goal]}). ${rubric.description ?? ""}` : "none"}
----
-${original}
-</original>
-
-<raw_notes>
-${parent.raw_input?.trim() || "(none)"}
-</raw_notes>
-
-<channels_to_write>
-${targets
-  .map(
-    (c) => `<channel id="${c.id}">
-Name: ${c.name}${c.handle ? ` (${c.handle})` : ""}
-Platform: ${PLATFORMS[c.platform].label}
-Language: ${LANGUAGE_LABELS[c.language]}
-Role: ${c.role ?? "(not set)"}
-Platform spec:
-${PLATFORM_WRITING_SPECS[c.platform].map((l) => `- ${l}`).join("\n")}
-How to write here: ${c.instructions?.trim() || "(no extra instructions)"}
-</channel>`,
-  )
-  .join("\n")}
-</channels_to_write>
-
-Write one version per channel.`,
+      prompt: adaptPrompt({
+        context,
+        title: parent.title,
+        notes: parent.raw_input,
+        body: original,
+        channelId: parent.channel_id,
+        rubricId: parent.rubric_id,
+        targets,
+      }),
       schema: adaptSchema(ids),
     });
 
@@ -516,7 +463,7 @@ Write one version per channel.`,
           source: parent.source,
           title: parent.title,
           raw_input: parent.raw_input,
-          body: channel.platform === "youtube" ? body.replace(/[<>]/g, "") : body,
+          body: cleanAdaptedBody(channel.platform, body),
           language: channel.language,
           status: "drafting" as const,
           platform_fields: youtube ?? {},

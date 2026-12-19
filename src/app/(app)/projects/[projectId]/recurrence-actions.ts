@@ -25,7 +25,7 @@ function revalidate(projectId: string, itemId?: string) {
   if (itemId) revalidatePath(`/projects/${projectId}/items/${itemId}`);
 }
 
-/** Makes this post repeat: it joins a new weekly rule and idea copies are planned on the other days. */
+/** Makes this post repeat: it joins a new rule (day / week / 2 weeks / 30 days) and idea copies are planned on the other days. */
 export async function repeatPost(projectId: string, itemId: string, input: RepeatInput): Promise<Result & { count?: number }> {
   const pid = idSchema.safeParse(projectId);
   const iid = idSchema.safeParse(itemId);
@@ -48,12 +48,22 @@ export async function repeatPost(projectId: string, itemId: string, input: Repea
     return { error: "Only posts that aren't scheduled or published can repeat." };
   }
 
+  // A write-once post keeps its channels: every copy gets an idea version per channel, like the original.
+  const { data: versions, error: versionsError } = await supabase
+    .from("content_items")
+    .select("channel_id, language")
+    .eq("project_id", pid.data)
+    .eq("parent_id", item.id)
+    .not("channel_id", "is", null);
+  if (versionsError) return { error: "Couldn't read this post's channel versions. Try again." };
+  const extraChannels = versions.flatMap((v) => (v.channel_id && v.channel_id !== item.channel_id ? [{ id: v.channel_id, language: v.language }] : []));
+
   const today = brandToday();
   const startsOn = item.planned_for && item.planned_for > today ? item.planned_for : today;
   const result = await createRecurringPosts(supabase, {
     projectId: pid.data,
     userId,
-    seed: { title: item.title, raw_input: item.raw_input, rubric_id: item.rubric_id, channel_id: item.channel_id, language: item.language },
+    seed: { title: item.title, raw_input: item.raw_input, rubric_id: item.rubric_id, channel_id: item.channel_id, language: item.language, extraChannels },
     rule: rule.data,
     startsOn,
     existing: { id: item.id, planned_for: item.planned_for },

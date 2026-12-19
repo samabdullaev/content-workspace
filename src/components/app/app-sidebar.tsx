@@ -239,6 +239,7 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
           <DropdownMenuContent align="start" side="top" className="w-56">
             <DropdownMenuItem render={<Link href="/projects" />}>All brands</DropdownMenuItem>
             <DropdownMenuItem render={<Link href="/account" />}>Account &amp; Telegram</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href="/account/agents" />}>AI agents &amp; API</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void signOut()}>Sign out</DropdownMenuItem>
           </DropdownMenuContent>

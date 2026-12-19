@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import type { createClient } from "@/lib/supabase/server";
 import type { Database } from "@/lib/supabase/database.types";
-import { occurrenceDates, REPEAT_WEEKS } from "@/lib/recurrence";
+import { occurrenceDates, REPEAT_EVERY, REPEAT_KINDS } from "@/lib/recurrence";
 
 // Server-side half of recurring posts (supabase/migrations/*_recurrences.sql). Runs with the
 // signed-in user's client, so RLS decides who may create or stop a rule (owners and editors).
@@ -11,17 +11,27 @@ import { occurrenceDates, REPEAT_WEEKS } from "@/lib/recurrence";
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 type Language = Database["public"]["Enums"]["content_language"];
 
-export const repeatSchema = z.object({
-  weekdays: z
-    .array(z.number().int().min(0).max(6))
-    .min(1, "Pick at least one day of the week.")
-    .max(7)
-    .transform((days) => [...new Set(days)].sort()),
-  weeks: z
-    .number()
-    .int()
-    .refine((w) => (REPEAT_WEEKS as readonly number[]).includes(w), "Pick 4, 8 or 12 weeks."),
-});
+export const repeatSchema = z
+  .object({
+    /** Omitted: weekly, as before repeat kinds existed. */
+    every: z.enum(REPEAT_EVERY).default("week"),
+    weekdays: z
+      .array(z.number().int().min(0).max(6))
+      .max(7)
+      .transform((days) => [...new Set(days)].sort()),
+    weeks: z.number().int(),
+  })
+  .superRefine((v, ctx) => {
+    const kind = REPEAT_KINDS[v.every];
+    if (kind.usesWeekdays && v.weekdays.length === 0) {
+      ctx.addIssue({ code: "custom", path: ["weekdays"], message: "Pick at least one day of the week." });
+    }
+    if (!kind.horizons.some((h) => h.weeks === v.weeks)) {
+      ctx.addIssue({ code: "custom", path: ["weeks"], message: `Pick ${kind.horizons.map((h) => h.label).join(", ")}.` });
+    }
+  })
+  // Daily and 30-day rules have no weekdays (stored as null, DB check recurrences_weekdays_by_every).
+  .transform((v) => ({ ...v, weekdays: REPEAT_KINDS[v.every].usesWeekdays ? v.weekdays : [] }));
 export type RepeatInput = z.input<typeof repeatSchema>;
 
 export type RepeatSeed = {
@@ -30,6 +40,8 @@ export type RepeatSeed = {
   rubric_id: string | null;
   channel_id: string | null;
   language?: Language;
+  /** Extra channels of a write-once post: each copy gets an idea version (child) per channel. */
+  extraChannels?: { id: string; language: Language }[];
 };
 
 /**
@@ -53,7 +65,14 @@ export async function createRecurringPosts(
 
   const { data: recurrence, error } = await supabase
     .from("recurrences")
-    .insert({ project_id: projectId, weekdays: rule.weekdays, weeks: rule.weeks, starts_on: startsOn, created_by: userId })
+    .insert({
+      project_id: projectId,
+      every: rule.every,
+      weekdays: REPEAT_KINDS[rule.every].usesWeekdays ? rule.weekdays : null,
+      weeks: rule.weeks,
+      starts_on: startsOn,
+      created_by: userId,
+    })
     .select("id")
     .single();
   if (error) return { error: error.code === "42501" ? "Only owners and editors can repeat posts." : "Couldn't save the repeat rule. Try again." };
@@ -69,6 +88,17 @@ export async function createRecurringPosts(
     if (linkError) {
       await supabase.from("recurrences").delete().eq("id", recurrence.id);
       return { error: "Couldn't link this post to the repeat rule. Try again." };
+    }
+    // Its channel versions (children) join the rule and the day too.
+    const { error: childrenError } = await supabase
+      .from("content_items")
+      .update({ recurrence_id: recurrence.id, planned_for: planned })
+      .eq("project_id", projectId)
+      .eq("parent_id", existing.id)
+      .is("recurrence_id", null);
+    if (childrenError) {
+      await supabase.from("recurrences").delete().eq("id", recurrence.id);
+      return { error: "Couldn't link this post's channel versions to the repeat rule. Try again." };
     }
     copyDates = dates.filter((d) => d !== planned);
   }
@@ -97,6 +127,31 @@ export async function createRecurringPosts(
     // Undo the rule; the FK clears recurrence_id on the existing post.
     await supabase.from("recurrences").delete().eq("id", recurrence.id);
     return { error: "Couldn't create the repeating posts. Try again." };
+  }
+
+  const children = (seed.extraChannels ?? []).flatMap((channel) =>
+    inserted.map((copy) => ({
+      project_id: projectId,
+      parent_id: copy.id,
+      title: seed.title,
+      raw_input: seed.raw_input,
+      rubric_id: seed.rubric_id,
+      channel_id: channel.id,
+      language: channel.language,
+      planned_for: copy.planned_for,
+      status: "idea" as const,
+      source: "team" as const,
+      recurrence_id: recurrence.id,
+      created_by: userId,
+    })),
+  );
+  if (children.length > 0) {
+    const { error: childError } = await supabase.from("content_items").insert(children);
+    if (childError) {
+      await supabase.from("content_items").delete().eq("project_id", projectId).in("id", inserted.map((c) => c.id));
+      await supabase.from("recurrences").delete().eq("id", recurrence.id);
+      return { error: "Couldn't create the repeating channel versions. Try again." };
+    }
   }
   return { id: existing?.id ?? inserted[0]?.id, count: inserted.length + (existing ? 1 : 0) };
 }

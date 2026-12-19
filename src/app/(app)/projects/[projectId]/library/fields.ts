@@ -10,6 +10,8 @@ export type Asset = {
   name: string;
   text_value: string;
   channel_id: string | null;
+  /** Starred signature: added to every new post on its channel (or all channels) and to AI drafts. Snippets only. */
+  auto_append: boolean;
   created_at: string;
 };
 
@@ -19,7 +21,7 @@ export type LibraryChannel = {
   platform: Database["public"]["Enums"]["platform"];
 };
 
-export const ASSET_COLUMNS = "id, kind, name, text_value, channel_id, created_at";
+export const ASSET_COLUMNS = "id, kind, name, text_value, channel_id, auto_append, created_at";
 
 // Limits mirror the assets table checks (name 1–120, text_value ≤ 4000).
 export const NAME_MAX = 120;
@@ -36,7 +38,7 @@ export const KIND_COPY: Record<
     namePlaceholder: "Header, Footer, Event block…",
     textLabel: "Text (inserted exactly as written)",
     textPlaceholder: "🇺🇿 UzTech - IT Hamjamiyati 🇬🇧",
-    empty: "Fixed headers, footers and event blocks are part of a channel's identity. Save them once; Postbrain inserts them verbatim, and the AI won't improvise its own.",
+    empty: "Fixed headers, footers and event blocks are part of a channel's identity. Save them once; Postbrain inserts them verbatim, and the AI won't improvise its own. Star one with “Add to every new post” to make it a signature.",
   },
   glossary: {
     label: "Glossary",

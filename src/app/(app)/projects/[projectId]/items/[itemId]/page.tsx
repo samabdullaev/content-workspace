@@ -46,7 +46,7 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
     supabase.from("channels").select("id, platform, name, language").eq("project_id", projectId).order("created_at"),
     supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", claims?.claims.sub ?? "").maybeSingle(),
     item.recurrence_id
-      ? supabase.from("recurrences").select("id, weekdays, weeks, starts_on").eq("id", item.recurrence_id).eq("project_id", projectId).maybeSingle()
+      ? supabase.from("recurrences").select("id, every, weekdays, weeks, starts_on").eq("id", item.recurrence_id).eq("project_id", projectId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
   ]);
   for (const res of [options, rules, rubric, channel, family, parent, brandChannels, membership, recurrence]) if (res.error) throw new Error(res.error.message);

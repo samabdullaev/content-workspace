@@ -3,6 +3,7 @@ import { AiError, generate, type Payer } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { DRAFT_SYSTEM, draftSchema } from "@/lib/ai/prompts/draft";
 import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
+import { appendSignature, signatureFor } from "@/lib/signatures";
 import type { Db } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 
@@ -75,10 +76,20 @@ Write the three options.`,
     schema: draftSchema,
   });
 
+  // Starred signature (Library): appended by code after generation, word for word; the AI never writes it.
+  const { data: signatures, error: signatureError } = await db
+    .from("assets")
+    .select("channel_id, text_value")
+    .eq("project_id", projectId)
+    .eq("kind", "snippet")
+    .eq("auto_append", true);
+  if (signatureError) throw new AiError(signatureError.message);
+  const signature = signatureFor(signatures, item.channel_id)?.text_value;
+
   const order = ["typical", "bold", "rare"] as const;
   const options = order.flatMap((label) => {
     const found = result.options.find((o) => o.label === label);
-    return found ? [{ item_id: item.id, label, body: found.body }] : [];
+    return found ? [{ item_id: item.id, label, body: appendSignature(found.body, signature) }] : [];
   });
   if (options.length === 0) throw new AiError("The AI returned no drafts. Try again.");
 

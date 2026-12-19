@@ -101,7 +101,7 @@ const EMOJI: { group: string; items: string[] }[] = [
   { group: "Feel", items: ["🇺🇿", "❤️", "🙌", "👏", "🙏", "😊", "😍", "🤩", "😎", "🤔", "😅", "😂", "💪", "👍", "🥳", "☕️"] },
 ];
 
-function EmojiPicker({ fieldId, onChange }: { fieldId: string; onChange: (value: string) => void }) {
+export function EmojiPicker({ fieldId, onChange }: { fieldId: string; onChange: (value: string) => void }) {
   const [open, setOpen] = useState(false);
   return (
     <Popover open={open} onOpenChange={setOpen}>

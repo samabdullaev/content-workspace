@@ -1,7 +1,7 @@
 // Pure rules behind recurring posts and the notifications bell. Run: npm run test:recurrence
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { addDays, occurrenceDates, repeatEnd, repeatLabel, weekdayOf } from "../src/lib/recurrence.ts";
+import { addDays, fitWeeks, occurrenceDates, REPEAT_KINDS, repeatEnd, repeatLabel, ruleLabel, weekdayOf } from "../src/lib/recurrence.ts";
 import { notificationHref, notificationText } from "../src/lib/notification-text.ts";
 
 test("weekdays follow JS: 2027-01-01 is a Friday (5)", () => {
@@ -43,4 +43,59 @@ test("notification sentences per kind", () => {
   assert.equal(notificationText({ kind: "autopilot_ready", title: null, actor: null, payload: { ready: 1 } }), "Autopilot: 1 post ready for your OK this week");
   assert.equal(notificationHref("p", "i"), "/projects/p/items/i");
   assert.equal(notificationHref("p", null), "/projects/p/home");
+});
+
+// ---------- repeat kinds (every day / 2 weeks / 30 days) ----------
+
+test("every day covers every date in the window, whatever weekdays say", () => {
+  const dates = occurrenceDates("2027-01-01", { every: "day", weekdays: [], weeks: 1 });
+  assert.equal(dates.length, 7);
+  assert.equal(dates[0], "2027-01-01");
+  assert.equal(dates[6], "2027-01-07");
+});
+
+test("every 2 weeks takes the chosen weekdays in weeks 1, 3, 5…", () => {
+  // Fri 1 Jan 2027, Fridays, 4 weeks: 1 Jan and 15 Jan.
+  assert.deepEqual(occurrenceDates("2027-01-01", { every: "two_weeks", weekdays: [5], weeks: 4 }), ["2027-01-01", "2027-01-15"]);
+  // Wed 23 Dec 2026, Mon + Fri, 4 weeks: week 1 (25, 28 Dec), week 3 (8, 11 Jan).
+  assert.deepEqual(occurrenceDates("2026-12-23", { every: "two_weeks", weekdays: [1, 5], weeks: 4 }), [
+    "2026-12-25",
+    "2026-12-28",
+    "2027-01-08",
+    "2027-01-11",
+  ]);
+});
+
+test("every 30 days counts 30 days from the first day", () => {
+  assert.deepEqual(occurrenceDates("2027-01-01", { every: "thirty_days", weekdays: [], weeks: 13 }), [
+    "2027-01-01",
+    "2027-01-31",
+    "2027-03-02",
+    "2027-04-01",
+  ]);
+  assert.equal(occurrenceDates("2027-01-01", { every: "thirty_days", weekdays: [], weeks: 52 }).length, 13);
+});
+
+test("a rule without `every` stays weekly (rows made before repeat kinds)", () => {
+  assert.deepEqual(
+    occurrenceDates("2027-01-01", { weekdays: [5], weeks: 4 }),
+    occurrenceDates("2027-01-01", { every: "week", weekdays: [5], weeks: 4 }),
+  );
+});
+
+test("rule labels per kind", () => {
+  assert.equal(ruleLabel({ every: "day", weekdays: null }), "every day");
+  assert.equal(ruleLabel({ every: "week", weekdays: [5] }), "every Fri");
+  assert.equal(ruleLabel({ every: "two_weeks", weekdays: [1, 5] }), "every 2 weeks on Mon and Fri");
+  assert.equal(ruleLabel({ every: "thirty_days", weekdays: null }), "every 30 days");
+  assert.equal(ruleLabel({ weekdays: [1] }), "every Mon");
+});
+
+test("horizons stay inside the DB check and switch sensibly between kinds", () => {
+  for (const [every, kind] of Object.entries(REPEAT_KINDS)) {
+    for (const h of kind.horizons) assert.ok(h.weeks >= 1 && h.weeks <= (every === "thirty_days" ? 52 : 12), `${every} ${h.weeks}`);
+  }
+  assert.equal(fitWeeks("two_weeks", 8), 8);
+  assert.equal(fitWeeks("thirty_days", 8), 13);
+  assert.equal(fitWeeks("day", 12), 1);
 });

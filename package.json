@@ -13,6 +13,8 @@
     "test:history": "npx -y tsx --test tests/history-stats.test.mjs",
     "test:format": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/telegram-format.test.mjs",
     "test:recurrence": "npx -y tsx --test tests/recurrence.test.mjs",
+    "test:signatures": "npx -y tsx --test tests/signatures.test.mjs",
+    "test:webhooks": "npx -y tsx --test tests/webhooks.test.mjs",
     "test:autopilot": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/autopilot.test.mjs",
     "db:apply": "bash -c 'export SUPABASE_DB_PASSWORD=$(grep ^SUPABASE_DB_PASSWORD= .env.local | cut -d= -f2-) && npx -y supabase db push --remote --yes </dev/null && npm run db:types </dev/null'"
   },
@@ -20,6 +22,7 @@
     "@anthropic-ai/sdk": "^1.22.0",
     "@base-ui/react": "^1.10.0",
     "@dnd-kit/core": "^6.3.1",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "class-variance-authority": "^0.7.1",

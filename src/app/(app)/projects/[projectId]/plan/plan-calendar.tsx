@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { PlatformMark } from "@/components/app/platform-mark";
 import { PLATFORMS, STATUS_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { CalendarChip, DropReason, GhostCard, LateTag, RepeatMark, RubricBar, StatusTag, channelLabel, dropClasses, useDropTarget, usePlan } from "./plan-cards";
+import { CalendarChip, DropReason, GhostCard, LateTag, RepeatMark, RubricBar, repeatsLabel, StatusTag, channelLabel, dropClasses, useDropTarget, usePlan } from "./plan-cards";
 import { brandTimeOf, dayOf, formatDay, gapDays, isLate, monthBounds, type Channel, type Item, type Rubric, type Suggestion } from "./plan-rules";
 import { QuickAdd } from "./quick-add";
 
@@ -271,7 +271,7 @@ function AgendaRow({ item }: { item: Item }) {
   return (
     <Link
       href={`/projects/${plan.projectId}/items/${item.id}`}
-      aria-label={`${item.title}, ${channelLabel(channel)}, ${rubric?.name ?? "No pillar"}, ${STATUS_STYLES[item.status].label}${late ? ", late" : ""}${item.recurrence_id ? ", repeats weekly" : ""}`}
+      aria-label={`${item.title}, ${channelLabel(channel)}, ${rubric?.name ?? "No pillar"}, ${STATUS_STYLES[item.status].label}${late ? ", late" : ""}${item.recurrence_id ? `, ${repeatsLabel(item)}` : ""}`}
       className="relative flex items-start gap-2.5 overflow-hidden rounded-xl border bg-card py-3 pr-3 pl-4"
     >
       <RubricBar rubric={rubric} />
@@ -282,7 +282,7 @@ function AgendaRow({ item }: { item: Item }) {
           <StatusTag item={item} compact />
           {item.recurrence_id ? (
             <span className="inline-flex items-center gap-1">
-              <RepeatMark item={item} /> Repeats
+              <RepeatMark item={item} /> {repeatsLabel(item).replace(/^r/, "R")}
             </span>
           ) : null}
           {item.status === "scheduled" && item.scheduled_at ? <span className="tabular-nums">{brandTimeOf(item.scheduled_at)}</span> : null}

@@ -65,11 +65,47 @@ export async function saveAsset(projectId: string, assetId: string | null, input
     ? auth.supabase.from("assets").update(values).eq("id", assetId).eq("project_id", projectId).eq("kind", kind)
     : auth.supabase.from("assets").insert({ ...values, project_id: projectId, kind });
   const { data, error } = await query.select(ASSET_COLUMNS).maybeSingle();
-  if (error) return { error: error.message };
+  if (error) {
+    // assets_one_signature_per_scope: a starred snippet moved to a scope that already has a signature.
+    if (error.code === "23505") return { error: "That channel already has a signature. Unstar one of them first." };
+    return { error: error.message };
+  }
   if (!data) return { error: "That item was not found." };
 
   revalidatePath(libraryPath(projectId));
   return { ok: true, asset: data as Asset };
+}
+
+/**
+ * Stars a snippet as the signature for its scope (its channel, or all channels), or unstars it.
+ * Starring replaces the scope's previous signature: at most one per scope (unique index in the DB).
+ */
+export async function setSignature(projectId: string, assetId: string, on: boolean): Promise<ActionState> {
+  if (!z.uuid().safeParse(projectId).success || !z.uuid().safeParse(assetId).success) return { error: "That snippet was not found." };
+  const auth = await requireEditor(projectId);
+  if ("error" in auth) return { error: auth.error };
+  const { supabase } = auth;
+
+  const { data: asset, error } = await supabase
+    .from("assets")
+    .select("id, channel_id")
+    .eq("id", assetId)
+    .eq("project_id", projectId)
+    .eq("kind", "snippet")
+    .maybeSingle();
+  if (error) return { error: error.message };
+  if (!asset) return { error: "That snippet was not found." };
+
+  if (on) {
+    const others = supabase.from("assets").update({ auto_append: false }).eq("project_id", projectId).eq("auto_append", true).neq("id", assetId);
+    const { error: clearError } = await (asset.channel_id ? others.eq("channel_id", asset.channel_id) : others.is("channel_id", null));
+    if (clearError) return { error: clearError.message };
+  }
+  const { error: starError } = await supabase.from("assets").update({ auto_append: on }).eq("id", assetId).eq("project_id", projectId);
+  if (starError) return { error: starError.code === "23505" ? "Another signature was just starred here. Refresh and try again." : starError.message };
+
+  revalidatePath(libraryPath(projectId));
+  return { ok: true };
 }
 
 export async function deleteAsset(projectId: string, assetId: string): Promise<ActionState & { asset?: Asset }> {

@@ -9,6 +9,7 @@ import { AiMark } from "@/components/brand/logo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { PLATFORMS, RUBRIC_COLOR_STYLES, STATUS_STYLES } from "@/lib/constants";
 import { itemReason } from "@/lib/item-reason";
+import { ruleLabel } from "@/lib/recurrence";
 import { cn } from "@/lib/utils";
 import {
   brandTimeOf,
@@ -73,15 +74,23 @@ function describe(item: Item, rubric: Rubric | undefined, channel: Channel | und
   const parts = [channelLabel(channel), rubric?.name ?? "No pillar", STATUS_STYLES[item.status].label];
   if (item.status === "scheduled" && item.scheduled_at) parts.push(brandTimeOf(item.scheduled_at));
   if (late) parts.push("late");
-  if (item.recurrence_id) parts.push("repeats weekly");
+  if (item.recurrence_id) parts.push(repeatsLabel(item));
   return parts.join(", ");
 }
 
-/** ↻ on posts that belong to a weekly repeat (content_items.recurrence_id). Decorative: describe() says it. */
-export function RepeatMark({ item, size = 12, className }: { item: Pick<Item, "recurrence_id">; size?: number; className?: string }) {
+/** "repeats every Fri", "repeats every 30 days" (just "repeats" if the rule is gone). */
+export function repeatsLabel(item: Pick<Item, "recurrence">) {
+  return item.recurrence ? `repeats ${ruleLabel(item.recurrence)}` : "repeats";
+}
+
+/** ↻ on posts that belong to a repeat (content_items.recurrence_id). Hidden from screen readers: describe() says it; the tooltip shows the rule. */
+export function RepeatMark({ item, size = 12, className }: { item: Pick<Item, "recurrence_id" | "recurrence">; size?: number; className?: string }) {
   if (!item.recurrence_id) return null;
+  const label = repeatsLabel(item);
   return (
-    <Repeat2Icon aria-hidden="true" className={cn("shrink-0 text-foreground/60", className)} style={{ width: size, height: size }} />
+    <span title={label.charAt(0).toUpperCase() + label.slice(1)} className="inline-flex shrink-0">
+      <Repeat2Icon aria-hidden="true" className={cn("shrink-0 text-foreground/60", className)} style={{ width: size, height: size }} />
+    </span>
   );
 }
 

@@ -2,6 +2,7 @@
 
 import {
   BookMarkedIcon,
+  BotIcon,
   CalendarDaysIcon,
   ChartLineIcon,
   CheckIcon,
@@ -342,6 +343,9 @@ export function CommandPalette({
                   ))}
                   <CommandItem onSelect={() => go("/projects")}>
                     <HouseIcon /> All brands
+                  </CommandItem>
+                  <CommandItem keywords={["mcp", "api keys", "webhooks", "claude", "cursor"]} onSelect={() => go("/account/agents")}>
+                    <BotIcon /> AI agents &amp; API
                   </CommandItem>
                 </CommandGroup>
                 {brands.length > 1 ? (
