@@ -335,13 +335,18 @@ export function GhostCard({ idea, variant }: { idea: Suggestion; variant: "board
         aria-label={label}
         onKeyDown={onKeyDown}
         className={cn(
-          "flex touch-manipulation items-start gap-1 rounded-md border-[1.5px] border-dashed border-[#ffb497] bg-[#fffbf8] px-1.5 py-1 text-[11.5px] leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "flex touch-manipulation flex-col gap-0.5 rounded-md border-[1.5px] border-dashed border-[#ffb497] bg-[#fffbf8] px-1.5 py-1 text-[11.5px] leading-tight outline-none focus-visible:ring-2 focus-visible:ring-ring",
           drag.isDragging && "opacity-40",
         )}
       >
-        <PlatformMark platform={channel?.platform} channelName={channel?.name} size={12} className="mt-px" />
-        <span className="line-clamp-2 flex-1 font-medium">{idea.title}</span>
-        <IdeaButtons idea={idea} size="xs" />
+        {/* Meta and buttons on top, title below: a day cell is too narrow for both on one line (same layout as CalendarChip). */}
+        <span className="flex min-w-0 items-center gap-1">
+          <PlatformMark platform={channel?.platform} channelName={channel?.name} size={12} />
+          <span className="ml-auto">
+            <IdeaButtons idea={idea} size="xs" />
+          </span>
+        </span>
+        <span className="line-clamp-2 font-medium break-words">{idea.title}</span>
       </div>
     );
   }
