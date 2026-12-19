@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { cache } from "react";
 import { BRAND_UTC_OFFSET_HOURS, brandNow } from "@/lib/dates";
 import { itemReason } from "@/lib/item-reason";
+import { setupChecks } from "@/lib/setup-checks";
 import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -143,7 +144,7 @@ export const loadBrandPulse = cache(async () => {
   const today = brandNow().toISOString().slice(0, 10);
   const monthPrefix = today.slice(0, 7);
 
-  const [open, history, channels, profiles] = await Promise.all([
+  const [open, history, profiles, waitingRules, autopilot, planned] = await Promise.all([
     supabase
       .from("content_items")
       .select("id, project_id, title, status, planned_for, rubric_id, raw_input, scheduled_at, draft_options(chosen)")
@@ -158,10 +159,13 @@ export const loadBrandPulse = cache(async () => {
       .eq("is_suggestion", false)
       .is("parent_id", null)
       .in("status", ["published", "archived"]),
-    supabase.from("channels").select("project_id, platform, external_id"),
     supabase.from("brand_profiles").select("project_id, onboarding_path"),
+    // The rest of the setup facts (src/lib/setup-checks.ts), batched for every brand at once.
+    supabase.from("brand_rules").select("project_id").eq("source", "onboarding").eq("status", "proposed"),
+    supabase.from("brand_autopilot").select("project_id, last_run_at"),
+    supabase.from("projects").select("id, month_planned_at"),
   ]);
-  for (const res of [open, history, channels, profiles]) if (res.error) throw new Error(res.error.message);
+  for (const res of [open, history, profiles, waitingRules, autopilot, planned]) if (res.error) throw new Error(res.error.message);
 
   const rubricMap = new Map(workspace.rubrics.map((r) => [r.id, r]));
   const rubricOf = (id: string | null): PulseRubric | null => {
@@ -177,7 +181,6 @@ export const loadBrandPulse = cache(async () => {
     const openItems = open.data!.filter((i) => i.project_id === brand.id);
     const closed = history.data!.filter((i) => i.project_id === brand.id);
     const brandRubrics = workspace.rubrics.filter((r) => r.project_id === brand.id);
-    const brandChannels = channels.data!.filter((c) => c.project_id === brand.id);
     const profile = profiles.data!.find((p) => p.project_id === brand.id);
 
     // Needs you: dated work that is due, plus anything waiting on a decision.
@@ -223,15 +226,17 @@ export const loadBrandPulse = cache(async () => {
     });
     const lastPublished = publishedDates.sort().at(-1) ?? null;
 
-    const telegramConnected = brandChannels.some((c) => c.platform === "telegram" && c.external_id);
-    const steps = [
-      { done: Boolean(profile?.onboarding_path), label: "Teach Postbrain your brand", href: `${base}/brain` },
-      { done: brandChannels.length > 0, label: "Add your channels", href: `${base}/channels` },
-      { done: brandRubrics.length > 0, label: "Set up your rubrics", href: `${base}/rubrics` },
-      { done: openItems.length + closed.length > 0, label: "Plan your month", href: `${base}/plan` },
-      { done: telegramConnected, label: "Connect Telegram", href: `${base}/channels` },
-      { done: closed.some((i) => i.status === "published"), label: "Publish your first post", href: `${base}/plan` },
-    ];
+    // Same definition as the sidebar, the Calendar card and /start, so the counts never disagree.
+    const posts = [...openItems, ...closed];
+    const steps = setupChecks({
+      brainBuilt: Boolean(profile?.onboarding_path),
+      onboardingRulesWaiting: waitingRules.data!.filter((r) => r.project_id === brand.id).length,
+      pillars: brandRubrics.filter((r) => r.active).length,
+      reviewed: posts.filter((i) => ["in_review", "approved", "scheduled", "published"].includes(i.status)).length,
+      approved: posts.filter((i) => ["approved", "scheduled", "published"].includes(i.status)).length,
+      monthPlanned: Boolean(planned.data!.find((p) => p.id === brand.id)?.month_planned_at),
+      autopilotHasRun: Boolean(autopilot.data!.find((a) => a.project_id === brand.id)?.last_run_at),
+    }).map((c) => ({ ...c, href: `${base}/start` }));
     const nextStep = steps.find((s) => !s.done);
 
     return {
