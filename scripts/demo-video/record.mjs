@@ -127,7 +127,8 @@ try {
   if (LANG === "uz") {
     // Posts in Uzbek too: pick the content language in step 1.
     await page.getByRole("combobox").first().click();
-    await page.getByRole("option", { name: UI.uzbekLatin }).click();
+    // The Latin-script Uzbek option (its label is "Oʻzbek…" in both UI languages).
+    await page.getByRole("option", { name: /^Oʻzbek[^(]*\((Latin|lotin)\)/i }).click();
     await pause(400);
   }
   await page.getByRole("button", { name: UI.build }).click();
