@@ -83,17 +83,16 @@ Don't publish to their channel. Stop at the draft and rule. That's the proof.
 
 | # | Do this | Say this |
 |---|---|---|
-| 1 | **New brand** → name `Kulgilektual`, type: startup (or personal). | "Let's start a brand from zero. This is my own product, Kulgilektual." |
-| 2 | Setup, step **about your brand / accounts**: in **Website** enter `kulgilektual.com`. (Also add the real Kulgilektual Telegram channel if it has one: that reads up to 12 months of posts and learns the voice much better.) | "It reads the home and About pages. Our server never fetches the site itself; Claude does, limited to that one domain." |
-| 3 | Wait for the summary. Show **what it does, offers, audience, tone**. | "Is that right? That's what it understood from the website alone." |
-| 4 | **Pick a voice**: choose the closest of the three and say what you dislike in another. | "What I dislike becomes the first never-rules." |
-| 5 | **Channels**: connect the test channel (the bot is already an admin). | |
-| 6 | **Pillars**: accept the suggestions, or add `Product updates`. | |
-| 7 | **First post**: title `What's new on the site`. Paste the notes below. **Write 3 drafts.** | "Raw material from the code changes. Facts only." |
-| 8 | **Use this** → make one edit (cut the wrap-up, or the emojis) → show **Rules from this edit** → accept. **Pause.** | "It learned from my edit." |
-| 9 | **Approve → Publish now.** Show the post on your phone. | "Website to published post in about four minutes." |
+| 1 | **New brand** → name `Kulgilektual`, type: other (or startup). | "Let's start a brand from zero. This is my own product, Kulgilektual." |
+| 2 | **About your brand** → **It already posts** → **From a website** → `kulgilektual.com` → **Read website** (about 10 s). Language: **Oʻzbek (Latin)**. | "It reads the home and About pages. Our server never fetches the site itself; Claude does, limited to that one domain." |
+| 3 | Show what it found (what it does, offers, audience, tone), then **Build brand brain** → **Looks right**. | "That's what it understood from the website alone." |
+| 4 | **Pillars**: ready and ticked. Click **Use N pillars**. | "It suggested the series we should post, from the brand." |
+| 5 | **First post**: choose **My own idea**, title `What's new on the site`. Paste the notes below. **Write 3 drafts.** | "Raw material from the code changes. Facts only." |
+| 6 | Pick **Typical** → **Edit this one** → make one edit (cut the wrap-up, or the emojis) → **Done, send for approval**. | "I edit it the way I always would." |
+| 7 | On the approve screen, the **proposed rule** appears. Accept it. **Pause.** | "It learned from my edit." |
+| 8 | **Approve** → **Connect Telegram to publish** (the bot is already an admin of the test channel) → **Publish now**. Show your phone. | "Website to published post in a few minutes." |
 
-**Notes to paste (step 7)**, written from the real commits in `kulgilektual-astro` (last 30 days, user-facing only):
+**Notes to paste (step 5)**, written from the real commits in `kulgilektual-astro` (last 30 days, user-facing only):
 
 ```
 Product updates on kulgilektual.com:

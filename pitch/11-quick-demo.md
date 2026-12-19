@@ -19,12 +19,12 @@ Open the **UzTech** brand and click through. One sentence each:
 
 ---
 
-## Option 2: a new brand live, in about 3 minutes
+## Option 2: a new brand live, in about 2 minutes (setup has 5 steps since Sat 17:30)
 
 Use **Postbrain itself** as the brand. Every fact below is true.
 
 1. **All brands → New brand.** Name: `Postbrain`. Type: startup.
-2. **About your brand**: choose **answer questions** (we have no posts yet). You need **at least 3 of 6**. Answer the first 4 or all 6; each takes a few seconds to paste:
+2. **About your brand**: choose **Launching something new**, keep the language on **English**, then answer **at least 3 of 6** questions. Answer the first 4 or all 6; each takes a few seconds to paste:
 
    **What does your brand do, in one or two sentences?**
    ```
@@ -51,16 +51,16 @@ Use **Postbrain itself** as the brand. Every fact below is true.
    Get the first 100 founders using Postbrain every week.
    ```
    Say: "No posts yet, so it builds the brand brain from a few answers: what we do, audience, voice and rules."
-3. **Your accounts** and **Market research**: click **Skip** on both (they take minutes).
-4. **Pick a voice**: choose one of the three. Say: "Same post, three voices. I pick, and what I dislike becomes a rule."
-5. **Channels** and **Pillars**: accept what it suggests, or skip.
-6. **First post**: notes:
+   **Build brand brain** (about 20 s), then **Looks right**. Postbrain makes the Telegram channel for you.
+3. **Pillars**: they're usually ready when the step opens, all ticked. Click **Use N pillars**.
+4. **First post**: "Introducing Postbrain" is already picked. Notes:
    ```
    We're live. Postbrain went from idea to working product in 48 hours at Zero to One. Founders can try it free at postbrain-app.vercel.app.
    ```
-   **Write 3 drafts → Use this →** delete the last paragraph **→** show the proposed rule.
+   **Write 3 drafts** (about 20 s) → pick **Typical** → **Edit this one** → change the first line or delete the last paragraph → **Done, send for approval**.
+5. **Approve screen**: the proposed rule from your edit appears here within seconds. Point at it.
    > "My edit just became a rule. Every next draft follows it."
-7. **Stop there.** Don't publish. Say "Next it publishes to Telegram, now or on a schedule."
+6. **Stop there.** Don't publish. Say "Next it publishes to Telegram, now or on a schedule."
 
 **If anything is slow (more than 30 s):** say "While it thinks, here's one that's ready," and switch to Option 1.
 
