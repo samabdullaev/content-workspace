@@ -36,5 +36,5 @@ Done: the organizers' 8-part order, plus Market, Team, Demo, Progress and "Three
 - [ ] Results slide: refresh the 3 numbers from `/admin` before Checkpoint 2 and again before the final.
 - [ ] Team slide: [CHECK] your title.
 - [ ] Hide "Three questions" before the final.
-- [ ] Final: 13 visible slides is a lot for 4 minutes. Consider hiding "It learns from every edit" (the demo shows it) and "Progress" (fold it into Results).
+- [ ] Final: 11 visible slides (once "Three questions" is hidden) is a lot for 4 minutes. Consider hiding "It learns from every edit" (the demo shows it) and "Progress" (fold it into Results).
 - [ ] Export to PDF. Submit it by 14:00 Sunday and keep a copy on your phone or a USB stick.
