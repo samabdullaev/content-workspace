@@ -101,7 +101,7 @@ Product updates on kulgilektual.com:
 - The home page now shows a ticket for the next live show
 - The 18 December live show is now on the site
 - Episode 59 is up
-- The site now runs on our own server, so updates go live in about 2 seconds instead of 30
+- The site now runs on our own server: during an update it is down for about 2 seconds instead of 30
 ```
 
 The site is in Uzbek, so set the channel language to **Uzbek**: notes in English, post in Uzbek. Point that out.
