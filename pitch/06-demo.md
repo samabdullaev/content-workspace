@@ -68,6 +68,71 @@ Don't publish to their channel. Stop at the draft and rule. That's the proof.
 
 ---
 
+## Scenario C: Kulgilektual, from website and code to a Telegram post (recommended for the checkpoint)
+
+**Why it's strong:** it's your real product, every fact is true, and it shows the full path: website → brand brain → a post about real feature updates → test channel. Mentors see onboarding from zero, not a prepared demo brand.
+
+### Prepare once (10 min)
+
+1. **Create a test Telegram channel**, e.g. "Kulgilektual test". Make it public, so autopilot can read views later.
+2. **Add @postbrain_bot to the channel as an admin** with the right to post messages.
+3. **Time yourself on the full run below.** Website reading takes up to 2 minutes. If the whole setup takes longer than 3–4 minutes, start it at the **beginning** of the checkpoint and talk over it.
+4. **After the test, delete the brand:** brand **Settings → General**, at the bottom. Then re-run it live at the checkpoint. Keep the test channel. You can delete its test posts in Telegram.
+
+### Path 1: in the app (≈ 4 min, safe)
+
+| # | Do this | Say this |
+|---|---|---|
+| 1 | **New brand** → name `Kulgilektual`, type: startup (or personal). | "Let's start a brand from zero. This is my own product, Kulgilektual." |
+| 2 | Setup, step **about your brand / accounts**: in **Website** enter `kulgilektual.com`. (Also add the real Kulgilektual Telegram channel if it has one: that reads up to 12 months of posts and learns the voice much better.) | "It reads the home and About pages. Our server never fetches the site itself; Claude does, limited to that one domain." |
+| 3 | Wait for the summary. Show **what it does, offers, audience, tone**. | "Is that right? That's what it understood from the website alone." |
+| 4 | **Pick a voice**: choose the closest of the three and say what you dislike in another. | "What I dislike becomes the first never-rules." |
+| 5 | **Channels**: connect the test channel (the bot is already an admin). | |
+| 6 | **Pillars**: accept the suggestions, or add `Product updates`. | |
+| 7 | **First post**: title `What's new on the site`. Paste the notes below. **Write 3 drafts.** | "Raw material from the code changes. Facts only." |
+| 8 | **Use this** → make one edit (cut the wrap-up, or the emojis) → show **Rules from this edit** → accept. **Pause.** | "It learned from my edit." |
+| 9 | **Approve → Publish now.** Show the post on your phone. | "Website to published post in about four minutes." |
+
+**Notes to paste (step 7)**, written from the real commits in `kulgilektual-astro` (last 30 days, user-facing only):
+
+```
+Product updates on kulgilektual.com:
+- New live stats page at kulgilektual.com/jonli/
+- The home page now shows a ticket for the next live show
+- The 18 December live show is now on the site
+- Episode 59 is up
+- The site now runs on our own server, so updates go live in about 2 seconds instead of 30
+```
+
+The site is in Uzbek, so set the channel language to **Uzbek**: notes in English, post in Uzbek. Point that out.
+
+### Path 2: from the codebase with Claude Code + the Postbrain MCP server (≈ 3 min, for "why not just AI?")
+
+This answers question 3 live: **your own AI agent reads the code, and Postbrain keeps the brand, the rules and the publishing.**
+
+**Set up once:**
+1. In Postbrain: **Settings → Integrations → API keys → Create key**. Choose **write**, limited to the Kulgilektual brand. Copy the key (it's shown once).
+2. In a terminal:
+   ```
+   claude mcp add --transport http postbrain https://postbrain-app.vercel.app/api/mcp --header "Authorization: Bearer <key>"
+   ```
+3. Open Claude Code in `~/projects/kulgilektual-astro`.
+
+**At the demo, paste this prompt into Claude Code:**
+
+```
+Read the git log of this repo for the last 30 days. Pick the changes a Kulgilektual viewer would care about (skip CI, deploy and refactor commits unless they change something users notice).
+Then use the Postbrain tools: get the brand brain for "Kulgilektual", create a post titled "What's new on the site" with those changes as notes, and submit a draft in the brand's voice and language. Don't schedule it.
+```
+
+Then switch to Postbrain: the post is there, with the agent's draft marked "Your AI" and Postbrain's checks. **Edit it → the rule appears → approve → publish.**
+
+> "My own AI read the code. Postbrain gave it the brand brain, checked its draft and learned from my edit. A Claude Project can't publish, plan or learn on its own. Together they can."
+
+**Test Path 2 yourself first.** If any step fails, use Path 1 at the checkpoint and only mention that Path 2 exists.
+
+---
+
 ## For the final on stage (90 s version)
 
 Same as Scenario A, but prepare it beforehand: the post is already created with notes, so start at step 5 (**Write 3 drafts**). Skip Brand brain detail: one sentence, then the Calendar.
