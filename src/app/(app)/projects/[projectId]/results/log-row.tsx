@@ -109,7 +109,7 @@ export function LogRow({
                 {rubric.name}
               </span>
             ) : (
-              <span>No rubric</span>
+              <span>No pillar</span>
             )}
             {channel ? <span>{`${channel.name} · ${PLATFORMS[channel.platform].label}`}</span> : null}
           </p>

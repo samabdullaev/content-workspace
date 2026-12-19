@@ -195,7 +195,7 @@ export function PreviewPanel({
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">Preview</h3>
         {adapt ? (
-          <Button type="button" variant="outline" size="xs" disabled={adapt.disabled} onClick={adapt.onClick} title="Writes a custom text for each other channel from your text (1 AI action)">
+          <Button type="button" variant="outline" size="xs" disabled={adapt.disabled} onClick={adapt.onClick} title="Writes a custom text for each other channel from your text (1 credit)">
             <AiMark className="size-3.5" />
             {adapt.busy ? "Adapting…" : "Adapt with AI"}
           </Button>

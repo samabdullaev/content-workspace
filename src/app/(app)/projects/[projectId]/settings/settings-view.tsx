@@ -200,7 +200,7 @@ function TypeRow({ project, canEdit }: { project: Project; canEdit: boolean }) {
   return (
     <Row
       label="Brand type"
-      hint="Shapes suggestions for rubrics and campaigns."
+      hint="Shapes suggestions for pillars and campaigns."
     >
       <RadioGroup
         value={value}
@@ -259,7 +259,7 @@ function IndustryRow({ project, canEdit }: { project: Project; canEdit: boolean 
   const [pending, startTransition] = useTransition();
   const changed = value !== saved;
   return (
-    <Row label="Industry" hint="Optional. Used in market research and rubric ideas." htmlFor="s-industry">
+    <Row label="Industry" hint="Optional. Used in market research and pillar ideas." htmlFor="s-industry">
       <div className="flex flex-wrap gap-2">
         <SelectField
           id="s-industry"

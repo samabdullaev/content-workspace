@@ -27,16 +27,16 @@ export type AutopilotSettingsData = {
 const STEPS = [
   "Logs views and reactions of your published Telegram posts (public channels, approximate).",
   "Refreshes your market research every 7 days and scans this week's news, events, holidays and niche trends.",
-  "Keeps the next 14 days planned from your rubrics and posting times, as ideas you accept or skip.",
+  "Keeps the next 14 days planned from your pillars and posting times, as ideas you accept or skip.",
   "Drafts posts due in the next 7 days, so you only pick one, tweak it and approve.",
   "Once 3 or more posts have new results, reviews what worked and proposes rules for the brand brain.",
   "Sends one Telegram message a week when posts are ready for your OK. It never publishes anything.",
 ];
 
 const BUDGETS = [
-  { value: "6", label: "Light: 6 AI actions a week", description: "About $0.5–1.5 a week" },
-  { value: "12", label: "Standard: 12 a week", description: "About $1–3 a week" },
-  { value: "20", label: "Busy: 20 a week", description: "About $2–5 a week; more drafts" },
+  { value: "6", label: "Light: 6 AI calls a week", description: "Fewer drafts ahead" },
+  { value: "12", label: "Standard: 12 a week", description: "Plans and drafts the week" },
+  { value: "20", label: "Busy: 20 a week", description: "More drafts ahead" },
 ];
 
 function Line({ label, children }: { label: string; children: React.ReactNode }) {
@@ -74,7 +74,7 @@ function SummaryFacts({ s }: { s: AutopilotSummary }) {
       ) : null}
       <p className="text-xs text-muted-foreground">
         {s.research_refreshed ? "Market research refreshed. " : ""}
-        {s.actions_used} AI {s.actions_used === 1 ? "action" : "actions"}, about ${s.cost_usd.toFixed(2)}. Not counted toward your daily limit.
+        {s.actions_used} AI {s.actions_used === 1 ? "call" : "calls"} from this week&apos;s budget. Credits are charged once per run, not per call.
         {s.complete ? "" : " Part of the run continues within the hour."}
       </p>
       {s.notes.length > 0 ? (
@@ -145,7 +145,7 @@ export function AutopilotSettings({ projectId, data, canEdit }: { projectId: str
             options={BUDGETS.some((b) => Number(b.value) === data.weeklyBudget) ? BUDGETS : [...BUDGETS, { value: String(data.weeklyBudget), label: `${data.weeklyBudget} a week` }]}
             className="w-full max-w-72"
           />
-          <p className="text-xs text-muted-foreground">A safety cap on AI calls per run. When it runs out, Autopilot waits for its next run.</p>
+          <p className="text-xs text-muted-foreground">A safety cap on Autopilot&apos;s AI calls over 7 days. When it runs out, Autopilot waits for its next run.</p>
         </div>
       </Line>
       <Line label="Last run">

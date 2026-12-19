@@ -78,7 +78,7 @@ function Summary({ summary, rubricOf }: { summary: ResultsSummary; rubricOf: Map
 
       {s.rubrics.length > 0 ? (
         <div className="rounded-2xl border bg-card p-4">
-          <h2 className="text-xs font-medium text-muted-foreground">Median views by rubric</h2>
+          <h2 className="text-xs font-medium text-muted-foreground">Median views by pillar</h2>
           <ul className="mt-2 flex flex-col divide-y">
             {s.rubrics.map((r) => {
               const rubric = r.rubricId ? rubricOf.get(r.rubricId) : undefined;

@@ -85,8 +85,8 @@ export function HookLab({
         {!result ? (
           <div className="flex flex-col gap-2">
             <p className="text-sm text-muted-foreground">
-              Five different first lines and three endings for this post, in your voice. Nothing changes until you pick one. Uses 1 AI
-              action.
+              Five different first lines and three endings for this post, in your voice. Nothing changes until you pick one. Uses 1
+              credit.
             </p>
             <Button type="button" size="sm" className="self-start" disabled={loading} onClick={write}>
               <AiMark className="size-4" />
