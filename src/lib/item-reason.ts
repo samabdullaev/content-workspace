@@ -20,7 +20,7 @@ export function itemReason(item: Item): string {
   const options = item.draft_options ?? [];
   switch (item.status) {
     case "idea":
-      return item.raw_input?.trim() ? "Notes ready" : "Add raw notes";
+      return item.raw_input?.trim() ? "Notes ready" : "Add your notes";
     case "drafting":
       if (options.length > 0 && !options.some((o) => o.chosen)) return `${options.length} drafts · pick one`;
       return options.some((o) => o.chosen) ? "Editing the final post" : "No drafts yet";
