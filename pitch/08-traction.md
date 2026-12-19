@@ -30,15 +30,11 @@ Take a screenshot of `/admin` at Sun 08:00 and 13:00 for the deck.
 - [ ] Ask the UzTech / Saydly / StarsOl leads for a 2–3 line letter of intent ("We use Postbrain for our Telegram content and plan to continue"). One letter from a company counts.
 - [ ] One real quote from a user for the traction slide.
 
-## Deck fixes (deck reordered Sat 13:30: done items removed)
+## Deck fixes still open (deck reordered Sat 13:30)
 
-The organizers suggest 8 parts: problem, solution, demo, market and customers, business model, hackathon results, team, what's next. The Claude deck "Postbrain pitch deck" has 11 slides in a different order, so:
-- [ ] **Reorder to the 8 parts**, one slide each (map in `02-talk-tracks.md`, 4-minute section).
-- [ ] **Add a Market slide.** Use the 3-line slide version in `research/market.md` §(a), with the sources in small print.
-- [ ] **Add a Team slide.** None exists yet. Sam: role, UzTech, Edfix course studied and applied, built solo; looking for a marketing co-founder.
-- [ ] Merge "Why not just a chat?" and "It learns from every edit" into the Solution slide or drop them. The demo shows both.
-- [ ] Turn "Campaigns" and "Built in 48 hours" into lines on other slides. Add Saturday's features (autopilot, market research, insights, the Telegram bot hub, review links) as **one** line.
-- [ ] Results slide: fill the three [__] placeholders from `/admin` on Sun 08:00, then again at 13:00.
-- [ ] Remove "[one line on Saydly]" or fill it in. **[FILL]**: what Saydly does, in one line.
-- [ ] Final slide: URL + demo login (judges try it after the pitch).
-- [ ] Export to PDF. Submit it by 14:00 and keep a copy on a USB stick or phone for the organizers' laptop.
+Done: the organizers' 8-part order, plus Market, Team, Demo, Progress and "Three questions" slides; credits pricing; old slides (Who, Campaigns, Why) hidden, not deleted.
+- [ ] Results slide: refresh the 3 numbers from `/admin` before Checkpoint 2 and again before the final.
+- [ ] Team slide: [CHECK] your title.
+- [ ] Hide "Three questions" before the final.
+- [ ] Final: 13 visible slides is a lot for 4 minutes. Consider hiding "It learns from every edit" (the demo shows it) and "Progress" (fold it into Results).
+- [ ] Export to PDF. Submit it by 14:00 Sunday and keep a copy on your phone or a USB stick.
