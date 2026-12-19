@@ -148,9 +148,8 @@ export async function planChain(projectId: string, campaignId: string): Promise<
       userId,
       projectId,
       system: CAMPAIGN_SYSTEM,
-      prompt: `${context.text}
-
-<campaign>
+      context: context.text,
+      prompt: `<campaign>
 Name: ${campaign.name}
 Type: ${campaign.type}
 Date: ${eventDay}${campaign.starts_at.slice(11, 16) !== "00:00" ? `, ${campaign.starts_at.slice(11, 16)}` : ""}

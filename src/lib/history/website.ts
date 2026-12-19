@@ -2,8 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { AI_MODEL, AiError, anthropic, reserveUsage } from "@/lib/ai/client";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { AI_MODEL, AiError, anthropic, logUsage, reserveUsage } from "@/lib/ai/client";
 
 // Website summary. Our server never fetches the site (SSRF): Claude's server-side web fetch tool does,
 // limited to the site's own domain, in one call. Code checks which pages were really fetched and
@@ -81,15 +80,7 @@ export async function summariseWebsite(url: URL, userId: string, projectId: stri
     if (error instanceof Anthropic.APIError) throw new AiError("The AI service had a problem reading the website.");
     throw error;
   } finally {
-    if (responses.length > 0) {
-      const input = responses.reduce((s, r) => s + r.usage.input_tokens + (r.usage.cache_read_input_tokens ?? 0) + (r.usage.cache_creation_input_tokens ?? 0), 0);
-      const output = responses.reduce((s, r) => s + r.usage.output_tokens, 0);
-      const { error: logError } = await createAdminClient()
-        .from("ai_usage")
-        .update({ model: responses[responses.length - 1].model, input_tokens: input, output_tokens: output })
-        .eq("id", usageId);
-      if (logError) console.error("ai_usage update failed:", logError.message);
-    }
+    if (responses.length > 0) await logUsage(usageId, responses[responses.length - 1].model, responses.map((r) => r.usage));
   }
 
   if (!response || response.stop_reason === "pause_turn") throw new AiError("Reading the website took too long.");

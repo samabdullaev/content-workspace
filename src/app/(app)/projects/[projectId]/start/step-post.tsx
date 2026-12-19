@@ -20,7 +20,7 @@ import type { SetupState, StepId } from "./steps";
 
 type Post = NonNullable<SetupState["post"]>;
 
-const OPTION_LABELS = { typical: "Safe", bold: "Bold", rare: "Unexpected" } as const;
+const OPTION_LABELS = { typical: "Safe", bold: "Bold", rare: "Unexpected", agent: "Your AI" } as const;
 
 export function StepPost({ state, done }: { state: SetupState; done: Record<StepId, boolean> }) {
   const [fresh, setFresh] = useState(false);

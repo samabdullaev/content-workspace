@@ -6,7 +6,8 @@ import { brandToday } from "@/lib/dates";
 import { loadLatestBrief } from "@/lib/research/brief";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database, Json } from "@/lib/supabase/database.types";
-import { AutopilotBudgetError, autopilotPayer, estimateCost } from "./budget";
+import { AutopilotBudgetError, autopilotPayer, chargeRun, estimateCost } from "./budget";
+import { isContinuation, nextMonthStart, nextRunAt, skippedSummary } from "./cadence";
 import { draftAhead, MAX_DRAFTS } from "./draft";
 import { learnFromResults } from "./learn";
 import { planAhead } from "./plan";
@@ -22,11 +23,11 @@ import { parseSignals, parseSummary, weekStart, type AutopilotSummary, type Sign
 type Settings = Database["public"]["Tables"]["brand_autopilot"]["Row"];
 type Admin = ReturnType<typeof createAdminClient>;
 
-const RUN_EVERY_MS = 7 * 86_400_000;
 const RETRY_PARTIAL_MS = 3_600_000;
 const RETRY_NOT_ONBOARDED_MS = 6 * 3_600_000;
 const CLAIM_STALE_MS = 10 * 60_000;
-const BRIEF_MAX_AGE_MS = 7 * 86_400_000;
+// Market research refreshes monthly (founder decision, docs/research/ai-costs.md); the weekly scan stays weekly.
+const BRIEF_MAX_AGE_MS = 30 * 86_400_000;
 
 /** Time each step needs before it's worth starting; otherwise it waits for the next call. */
 const NEEDS_MS = { research: 120_000, plan: 75_000, draft: 60_000, learn: 45_000 };
@@ -76,10 +77,23 @@ export async function runBrand(projectId: string, deadlineAt: number): Promise<R
       await release(admin, projectId, { next_run_at: new Date(Date.now() + RETRY_NOT_ONBOARDED_MS).toISOString() });
       return { projectId, status: "skipped", reason: "no brand brain yet" };
     }
+    // Paid from the owner's monthly credits; cadence by the owner's plan (Creator 14 days, Team 7).
+    const charge = await chargeRun(projectId, !isContinuation(parseSummary(settings.last_summary)));
+    if (!charge.ok) {
+      const now = new Date();
+      const summary = skippedSummary(now, weekStart(brandToday()), charge.message, await countReadyForReview(admin, projectId));
+      await release(admin, projectId, {
+        last_run_at: summary.ran_at,
+        last_summary: summary as unknown as Json,
+        // Out of credits: wait for the monthly reset. Not in the plan (Free): switch off.
+        ...(charge.reason === "out_of_credits" ? { next_run_at: nextMonthStart(now).toISOString() } : { enabled: false }),
+      });
+      return { projectId, status: "skipped", reason: charge.message };
+    }
     const { summary, reviewedAt } = await runSteps(admin, settings, context, deadlineAt);
     await release(admin, projectId, {
       last_run_at: summary.ran_at,
-      next_run_at: new Date(Date.now() + (summary.complete ? RUN_EVERY_MS : RETRY_PARTIAL_MS)).toISOString(),
+      next_run_at: nextRunAt(Date.now(), summary.complete, charge.everyDays, RETRY_PARTIAL_MS).toISOString(),
       last_summary: summary as unknown as Json,
       ...(reviewedAt ? { last_review_at: reviewedAt } : {}),
     });
@@ -165,6 +179,11 @@ async function runSteps(admin: Admin, settings: Settings, context: Awaited<Retur
     draftsWritten = drafts.value.written;
     if (drafts.value.budgetHit) notes.push("Weekly budget used up before every post was drafted.");
     if (drafts.value.failed) notes.push(`${drafts.value.failed} draft(s) failed; they'll be tried next run.`);
+    // Drafts sent as a batch (half price) are collected by the next call, within the hour.
+    if (drafts.value.pending) {
+      complete = false;
+      notes.push(`${drafts.value.pending} draft(s) are being written; they'll appear within the hour.`);
+    }
   } else if (drafts.status === "rejected") notes.push(`Drafting: ${why(drafts.reason)}`);
   else complete = false;
 

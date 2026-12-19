@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { AI_MODEL, AiError, anthropic, reserveFor, type Payer } from "@/lib/ai/client";
+import { AI_MODEL, AiError, anthropic, logUsage, reserveFor, type Payer } from "@/lib/ai/client";
 import type { BrandContext } from "@/lib/ai/draft-options";
 import { normaliseUrl, searchedUrls } from "@/lib/ai/research";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -13,7 +13,8 @@ import { addDays, type SignalItem, type SignalSource, type SignalsRow } from "./
 // citations checked in code against what the search actually returned, stored in market_signals.
 // Two actions from the Autopilot budget (it costs about as much as research per search).
 
-const MAX_SEARCHES = 4;
+// Capped at 3 (docs/research/ai-costs.md): web results are most of this call's input tokens.
+const MAX_SEARCHES = 3;
 const MAX_CONTINUATIONS = 2;
 const MAX_ITEMS = 6;
 
@@ -41,9 +42,15 @@ export async function scanWeek({
   const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
     {
       role: "user",
-      content: `${context.text}
-
-Today is ${today}. Find timely hooks for ${today} to ${addDays(today, 13)} (inclusive). If the brand brain doesn't say which country or language market it serves, assume Uzbekistan.`,
+      // Slim brand block (brain, channels, rubrics): finding hooks needs no voice samples, library or brief.
+      // Cached, so pause_turn continuations read it from the cache.
+      content: [
+        { type: "text", text: context.slimText, cache_control: { type: "ephemeral" } },
+        {
+          type: "text",
+          text: `Today is ${today}. Find timely hooks for ${today} to ${addDays(today, 13)} (inclusive). If the brand brain doesn't say which country or language market it serves, assume Uzbekistan.`,
+        },
+      ],
     },
   ];
   const responses: Anthropic.Beta.Messages.BetaMessage[] = [];
@@ -74,15 +81,7 @@ Today is ${today}. Find timely hooks for ${today} to ${addDays(today, 13)} (incl
     if (error instanceof Anthropic.APIError) throw new AiError(`The AI service had a problem (${error.status ?? "network"}).`);
     throw error;
   } finally {
-    if (responses.length > 0) {
-      const input = responses.reduce((s, r) => s + r.usage.input_tokens + (r.usage.cache_read_input_tokens ?? 0) + (r.usage.cache_creation_input_tokens ?? 0), 0);
-      const output = responses.reduce((s, r) => s + r.usage.output_tokens, 0);
-      const { error: logError } = await createAdminClient()
-        .from("ai_usage")
-        .update({ model: responses[responses.length - 1].model, input_tokens: input, output_tokens: output })
-        .eq("id", usageId);
-      if (logError) console.error("ai_usage update failed:", logError.message);
-    }
+    if (responses.length > 0) await logUsage(usageId, responses[responses.length - 1].model, responses.map((r) => r.usage));
   }
 
   const searches = responses.reduce((s, r) => s + (r.usage.server_tool_use?.web_search_requests ?? 0), 0);

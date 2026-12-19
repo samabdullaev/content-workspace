@@ -63,6 +63,7 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
       autopilot={{
         enabled: autopilot.enabled,
         weeklyBudget: autopilot.weeklyBudget,
+        everyDays: autopilot.everyDays,
         lastRunAt: autopilot.lastRunAt,
         lastRunLabel: autopilot.lastRunAt ? `Ran ${formatBrandTime(autopilot.lastRunAt)}.` : null,
         nextRunLabel: autopilot.nextRunAt ? formatBrandTime(autopilot.nextRunAt) : null,

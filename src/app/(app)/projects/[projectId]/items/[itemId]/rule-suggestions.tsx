@@ -11,7 +11,9 @@ import { splitEvidence, type Rule } from "./editor-utils";
 type Answered = { rule: Rule; accepted: boolean; until: number };
 const UNDO_MS = 10_000;
 
-function Evidence({ evidence }: { evidence: string }) {
+function Evidence({ evidence, source }: { evidence: string; source?: Rule["source"] }) {
+  // Proposed by the user's own assistant (MCP propose_rule): the evidence is what the user told it.
+  if (source === "agent") return <p className="text-xs text-muted-foreground">You told your AI assistant: {evidence}</p>;
   const parts = splitEvidence(evidence);
   if (!parts) return <p className="text-xs text-muted-foreground">From your edit: {evidence}</p>;
   return (
@@ -78,7 +80,7 @@ export function RuleSuggestions({ projectId, itemId, rules }: { projectId: strin
             </span>
             <b className="font-semibold">{rule.text}</b>
           </p>
-          {rule.evidence ? <Evidence evidence={rule.evidence} /> : null}
+          {rule.evidence ? <Evidence evidence={rule.evidence} source={rule.source} /> : null}
           <div className="flex gap-2">
             <Button size="sm" disabled={pending === rule.id} onClick={() => answer(rule, true)}>
               Add to brain

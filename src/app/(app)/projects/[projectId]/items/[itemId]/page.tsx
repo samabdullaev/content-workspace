@@ -27,7 +27,7 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
     // Only the rules learned from this post's edit, waiting for an answer.
     supabase
       .from("brand_rules")
-      .select("id, kind, text, evidence")
+      .select("id, kind, text, evidence, source")
       .eq("project_id", projectId)
       .eq("item_id", itemId)
       .eq("status", "proposed")
@@ -51,7 +51,7 @@ async function Item({ params }: Pick<PageProps<"/projects/[projectId]/items/[ite
   ]);
   for (const res of [options, rules, rubric, channel, family, parent, brandChannels, membership, recurrence]) if (res.error) throw new Error(res.error.message);
 
-  const order = { typical: 0, bold: 1, rare: 2 };
+  const order = { agent: -1, typical: 0, bold: 1, rare: 2 };
   return (
     <ItemEditor
       key={item.id}

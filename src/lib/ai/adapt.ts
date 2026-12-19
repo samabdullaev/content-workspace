@@ -13,6 +13,7 @@ import type { BrandContext } from "@/lib/ai/draft-options";
 
 // The one "adapt" prompt: the editor's Adapt (items/[itemId]/actions.ts adaptItem, saves child posts) and the
 // composer's "Adapt with AI" (new-post-actions.ts, fills custom texts before anything is saved) both use it.
+// The brand context itself goes to generate() as the cached `context` (context.text), not into this prompt.
 
 type Tables = Database["public"]["Tables"];
 export type AdaptTarget = Pick<Tables["channels"]["Row"], "id" | "platform" | "name" | "handle" | "language" | "role" | "instructions">;
@@ -37,9 +38,7 @@ export function adaptPrompt({
 }) {
   const originalChannel = context.channels.find((c) => c.id === channelId);
   const rubric = context.rubrics.find((r) => r.id === rubricId);
-  return `${context.text}
-
-<original>
+  return `<original>
 Title: ${title}
 Channel: ${originalChannel ? `${originalChannel.name} (${PLATFORMS[originalChannel.platform].label}, ${LANGUAGE_LABELS[originalChannel.language]})` : "none"}
 Rubric: ${rubric ? `${rubric.name} (${GOAL_LABELS[rubric.goal]}). ${rubric.description ?? ""}` : "none"}

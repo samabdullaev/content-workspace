@@ -7,6 +7,8 @@ import { parseSignals, parseSummary, weekStart, type AutopilotSummary, type Sign
 export type AutopilotStatus = {
   enabled: boolean;
   weeklyBudget: number;
+  /** Days between runs on the brand owner's plan; null when the plan has no Autopilot (Free). */
+  everyDays: number | null;
   lastRunAt: string | null;
   nextRunAt: string | null;
   running: boolean;
@@ -22,7 +24,7 @@ export type AutopilotStatus = {
 export async function loadAutopilotStatus(projectId: string): Promise<AutopilotStatus> {
   const supabase = await createClient();
   const week = weekStart(brandToday());
-  const [settings, signals, profile, ready] = await Promise.all([
+  const [settings, signals, profile, ready, cadence] = await Promise.all([
     supabase.from("brand_autopilot").select("*").eq("project_id", projectId).maybeSingle(),
     supabase
       .from("market_signals")
@@ -33,13 +35,15 @@ export async function loadAutopilotStatus(projectId: string): Promise<AutopilotS
       .maybeSingle(),
     supabase.from("brand_profiles").select("onboarding_path").eq("project_id", projectId).maybeSingle(),
     countReadyForReview(supabase, projectId),
+    supabase.rpc("project_autopilot_every_days", { p_project_id: projectId }),
   ]);
-  for (const r of [settings, signals, profile]) if (r.error) throw new Error(r.error.message);
+  for (const r of [settings, signals, profile, cadence]) if (r.error) throw new Error(r.error.message);
   const s = settings.data;
   const parsedSignals = parseSignals(signals.data);
   return {
     enabled: s?.enabled ?? false,
     weeklyBudget: s?.weekly_budget_actions ?? 0,
+    everyDays: cadence.data,
     lastRunAt: s?.last_run_at ?? null,
     nextRunAt: s?.next_run_at ?? null,
     running: Boolean(s?.running_since && Date.parse(s.running_since) > Date.now() - 10 * 60_000),

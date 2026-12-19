@@ -44,6 +44,7 @@ export function Snippet({ label, text }: { label: string; text: string }) {
 
 const PROMPTS: { lang: string; text: string }[] = [
   { lang: "English", text: "Plan next week's posts for UzTech and draft them in our voice." },
+  { lang: "English", text: "Write Friday's UzTech post yourself from the brand brain and submit it to Postbrain." },
   { lang: "English", text: "Read the Saydly brand brain and market brief, then suggest 5 post ideas we haven't covered." },
   { lang: "English", text: "Which posts are waiting for review this week? Summarise them for me." },
   { lang: "Oʻzbekcha", text: "UzTech uchun keyingi haftaga postlar rejasini tuz va ularni bizning uslubimizda yoz." },
@@ -77,7 +78,7 @@ function ConnectPanel({ mcpUrl, freshKey }: { mcpUrl: string; freshKey: string |
           <CardDescription>
             {freshKey
               ? "Your new key is filled in below. Copy the snippet for your tool now: the key won't be shown again."
-              : "Create a key in the API keys tab first, then paste it where it says <your key>. Your assistant gets your brands, brand brain, market research and posts, and can add ideas, write drafts and schedule approved posts."}
+              : "Create a key in the API keys tab first, then paste it where it says <your key>. Your assistant writes with your tokens; Postbrain keeps the brain and learns from your corrections — we never read your chats."}
           </CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
@@ -95,7 +96,10 @@ function ConnectPanel({ mcpUrl, freshKey }: { mcpUrl: string; freshKey: string |
       <Card>
         <CardHeader>
           <CardTitle>Try asking</CardTitle>
-          <CardDescription>Your assistant reads the brand brain first, so drafts follow your voice and rules. Drafts count toward your daily AI actions.</CardDescription>
+          <CardDescription>
+            Your assistant reads the brand brain first, writes the draft itself and sends it to Postbrain for checks, so it doesn&apos;t use your
+            Postbrain AI actions. When you correct it (&ldquo;no hype words&rdquo;), it proposes a rule you approve in Brain.
+          </CardDescription>
         </CardHeader>
         <CardContent>
           <ul className="flex flex-col gap-2">

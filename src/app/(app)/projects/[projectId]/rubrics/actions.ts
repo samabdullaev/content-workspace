@@ -262,7 +262,8 @@ export async function suggestRubrics(projectId: string): Promise<{ error?: strin
       userId,
       projectId,
       system: RUBRICS_SYSTEM,
-      prompt: `${context.text}\n\nSuggest rubrics for this brand.`,
+      context: context.text,
+      prompt: "Suggest rubrics for this brand.",
       schema: rubricSuggestionsSchema,
     });
 

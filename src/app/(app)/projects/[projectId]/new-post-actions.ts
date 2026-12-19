@@ -226,6 +226,7 @@ export async function adaptComposerText(projectId: string, input: ComposerAdaptI
       projectId,
       system: ADAPT_SYSTEM,
       effort: "medium",
+      context: context.text,
       prompt: adaptPrompt({
         context,
         title: parsed.data.title,

@@ -43,6 +43,20 @@ claude mcp add --transport http postbrain https://postbrain-app.vercel.app/api/m
 }
 ```
 
+### How agents should work with Postbrain
+
+Your assistant writes with **your own tokens**; Postbrain keeps the brand brain and learns from your corrections. **We never read your chats**: the assistant only sends a proposed rule (with your words as evidence) or a finished draft.
+
+The server's `instructions` (sent at `initialize`) and the tool descriptions tell every agent to:
+
+1. Call `get_brand_brain` before writing, and follow its rules exactly.
+2. Write in the brand's / channel's language.
+3. Never invent facts: leave visible `[slots]` for anything missing.
+4. Prefer writing itself + `submit_draft` over `write_drafts` (saves your Postbrain credits), and fix what the returned checks flag.
+5. When you correct it or state a lasting preference ("don't use hype words"), call `propose_rule` with your words as evidence. You accept or dismiss it in Postbrain (Brain → Rules or Home, labelled **From your AI assistant**).
+
+Prompt: `brand_brief` (`brand`) loads those rules plus the brand brain into the conversation (clients that support MCP prompts, e.g. as a slash command).
+
 ### Tools
 
 `brand` is a brand id or its exact name (from `list_brands`). `post` is a post id. Write tools need a read-and-write key and an owner/editor role on the brand.
@@ -56,7 +70,9 @@ claude mcp add --transport http postbrain https://postbrain-app.vercel.app/api/m
 | `list_posts` | `brand`, `status?`, `from?`, `to?` (YYYY-MM-DD, planned date), `limit?` (≤100) | Posts, newest planned date first. |
 | `get_post` | `post` | Title, notes, text, status, dates, channel, publish result, draft options, app link. |
 | `create_post` (write) | `brand`, `title`, `notes?`, `date?`, `channel?` | Adds an idea (source `mcp`). |
-| `write_drafts` (write) | `post`, `notes?` | Three options (typical, bold, rare) in the brand's voice. Ideas and drafts only. Uses 1 daily AI action. |
+| `write_drafts` (write) | `post`, `notes?` | Postbrain's AI writes three options (typical, bold, rare) in the brand's voice. Ideas and drafts only. Uses 1 daily AI action; agents are told to prefer `submit_draft`. |
+| `submit_draft` (write) | `post`, `text`, `agent_name?` (≤40) | Saves a draft the agent wrote as the post's chosen draft option (label `agent`, shown as "Your AI"; a new submission replaces the last one, Postbrain's own options stay unpicked), sets the post text and moves idea / in review → drafting. Appends the starred signature if missing. Returns Postbrain's deterministic checks: `blocks_approval` (empty slots, Telegram limits/buttons, same rule as approve/schedule), `empty_slots`, `ai_sounding_phrases`, `platform` warnings, `language_notes` (Uzbek script vs channel), `all_clear`. No AI credits. When you edit and the post leaves editing in Postbrain, learn-from-edit compares your text with this draft and proposes rules. |
+| `propose_rule` (write) | `brand`, `kind` (never/always/style), `text` (3–500), `evidence` (≤600, the user's words), `post?` | Adds a **proposed** rule, source `agent`. Duplicates of any existing rule on the brand (active, proposed or dismissed; compared ignoring case, spacing and punctuation) are not added: the result says `duplicate` and the existing status. Limits per brand: 10 assistant proposals an hour, 20 waiting for an answer. |
 | `update_post_text` (write) | `post`, `body` | Saves the post text. Before approval only (idea, drafting, in review). |
 | `send_for_review` (write) | `post` | Idea/drafting → in review (needs text). |
 | `schedule_post` (write) | `post`, `at` (ISO 8601 with offset) | Approved posts only, with a connected Telegram channel, same checks as the editor. Approval itself is always done by a person in Postbrain. |
@@ -142,4 +158,5 @@ Use the raw request body exactly as received (before JSON parsing).
 - Migration: `supabase/migrations/20261220003000_agents_api.sql` (tables `api_keys`, `webhooks`, `webhook_deliveries`; key/secret creation, key resolution and delivery claiming are database functions).
 - MCP: `src/app/api/mcp/route.ts`, `src/lib/agents/{auth,tools}.ts` (official SDK `@modelcontextprotocol/server`).
 - Webhooks: triggers fill the `webhook_deliveries` outbox; pg_cron calls `src/app/api/cron/webhooks/route.ts` every minute when something is due (Vault secrets `webhooks_cron_url` and `publish_cron_secret`). Sender: `src/lib/webhooks/{ssrf,deliver}.ts`.
-- Tests: `npm run test:rls` (`tests/rls-agents.mjs`), `npm run test:webhooks` (SSRF guard and signature).
+- Learning from agents: `supabase/migrations/20261220020000_agent_learning_enums.sql` (`rule_source` / `option_label` value `agent`) and `20261220020100_agent_learning.sql` (`draft_options.agent_name`, `rule_text_key()`, server-only `agent_propose_rule()` / `agent_submit_draft()`, which re-check the key's brand access in the same transaction). Tools: `src/lib/agents/learning.ts`.
+- Tests: `npm run test:rls` (`tests/rls-agents.mjs`, `tests/rls-agent-learning.mjs`), `npm run test:webhooks` (SSRF guard and signature). Live MCP check against a running app (temporary demo key, cleaned up): `node --env-file=.env.local tests/mcp-learning.smoke.mjs http://localhost:3100`.

@@ -53,3 +53,33 @@ test("stored JSON that doesn't match degrades to null", () => {
   });
   assert.equal(ok?.items[0].kind, "holiday");
 });
+
+// ---------- cadence and charging (src/lib/autopilot/cadence.ts) ----------
+import { isContinuation, nextMonthStart, nextRunAt, skippedSummary } from "../src/lib/autopilot/cadence.ts";
+
+test("a partial run continues without a new charge; anything else is a new run", () => {
+  const base = skippedSummary(new Date("2026-12-19T10:00:00Z"), "2026-12-14", "x", 0);
+  assert.equal(isContinuation(null), false);
+  assert.equal(isContinuation(base), false);
+  assert.equal(isContinuation({ ...base, complete: false }), true);
+});
+
+test("next run follows the plan's cadence after a complete run, an hour after a partial one", () => {
+  const now = Date.parse("2026-12-19T10:00:00Z");
+  assert.equal(nextRunAt(now, true, 14, 3_600_000).toISOString(), "2027-01-02T10:00:00.000Z"); // Creator
+  assert.equal(nextRunAt(now, true, 7, 3_600_000).toISOString(), "2026-12-26T10:00:00.000Z"); // Team
+  assert.equal(nextRunAt(now, false, 14, 3_600_000).toISOString(), "2026-12-19T11:00:00.000Z");
+});
+
+test("out of credits waits for the 1st of next month (UTC)", () => {
+  assert.equal(nextMonthStart(new Date("2026-12-19T10:00:00Z")).toISOString(), "2027-01-01T00:00:00.000Z");
+  assert.equal(nextMonthStart(new Date("2027-01-31T23:59:00Z")).toISOString(), "2027-02-01T00:00:00.000Z");
+});
+
+test("the out-of-credits summary is a valid stored summary carrying the reason", () => {
+  const s = skippedSummary(new Date("2026-12-19T10:00:00Z"), weekStart("2026-12-19"), "Out of credits: a run needs 6, 2 left this month.", 3);
+  assert.deepEqual(parseSummary(s), s);
+  assert.equal(s.week, "2026-12-14");
+  assert.equal(s.ready_for_you, 3);
+  assert.deepEqual(s.notes, ["Out of credits: a run needs 6, 2 left this month."]);
+});

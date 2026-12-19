@@ -27,16 +27,30 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "ai_usage": {
+            "ai_credit_weights": {
                   Row: {
-                    "action": string,"created_at": string,"id": number,"input_tokens": number,"model": string,"output_tokens": number,"project_id": string | null,"user_id": string | null
+                    "action": string,"credits": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "action": string,"created_at"?: string,"id"?: never,"input_tokens"?: number,"model": string,"output_tokens"?: number,"project_id"?: string | null,"user_id"?: string | null
+                    "action": string,"credits": number
                   }
                   Update: {
-                    "action"?: string,"created_at"?: string,"id"?: never,"input_tokens"?: number,"model"?: string,"output_tokens"?: number,"project_id"?: string | null,"user_id"?: string | null
+                    "action"?: string,"credits"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"ai_usage": {
+                  Row: {
+                    "action": string,"batch": boolean,"cache_read_tokens": number | null,"cache_write_tokens": number | null,"created_at": string,"credits": number,"id": number,"input_tokens": number,"model": string,"output_tokens": number,"project_id": string | null,"user_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "action": string,"batch"?: boolean,"cache_read_tokens"?: number | null,"cache_write_tokens"?: number | null,"created_at"?: string,"credits"?: number,"id"?: never,"input_tokens"?: number,"model": string,"output_tokens"?: number,"project_id"?: string | null,"user_id"?: string | null
+                  }
+                  Update: {
+                    "action"?: string,"batch"?: boolean,"cache_read_tokens"?: number | null,"cache_write_tokens"?: number | null,"created_at"?: string,"credits"?: number,"id"?: never,"input_tokens"?: number,"model"?: string,"output_tokens"?: number,"project_id"?: string | null,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -99,6 +113,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "assets_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"autopilot_batches": {
+                  Row: {
+                    "batch_id": string,"collected_at": string | null,"id": string,"kind": string,"outcome": Json | null,"project_id": string,"requests": NonNullable<Json>,"status": string,"submitted_at": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "batch_id": string,"collected_at"?: string | null,"id"?: string,"kind"?: string,"outcome"?: Json | null,"project_id": string,"requests": NonNullable<Json>,"status"?: string,"submitted_at"?: string
+                  }
+                  Update: {
+                    "batch_id"?: string,"collected_at"?: string | null,"id"?: string,"kind"?: string,"outcome"?: Json | null,"project_id"?: string,"requests"?: NonNullable<Json>,"status"?: string,"submitted_at"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "autopilot_batches_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
       referencedRelation: "projects"
@@ -327,14 +361,14 @@ isOneToOne: false
                   ]
                 },"draft_options": {
                   Row: {
-                    "body": string,"chosen": boolean,"created_at": string,"id": string,"item_id": string,"label": Database["public"]['Enums']["option_label"]
+                    "agent_name": string | null,"body": string,"chosen": boolean,"created_at": string,"id": string,"item_id": string,"label": Database["public"]['Enums']["option_label"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "body": string,"chosen"?: boolean,"created_at"?: string,"id"?: string,"item_id": string,"label": Database["public"]['Enums']["option_label"]
+                    "agent_name"?: string | null,"body": string,"chosen"?: boolean,"created_at"?: string,"id"?: string,"item_id": string,"label": Database["public"]['Enums']["option_label"]
                   }
                   Update: {
-                    "body"?: string,"chosen"?: boolean,"created_at"?: string,"id"?: string,"item_id"?: string,"label"?: Database["public"]['Enums']["option_label"]
+                    "agent_name"?: string | null,"body"?: string,"chosen"?: boolean,"created_at"?: string,"id"?: string,"item_id"?: string,"label"?: Database["public"]['Enums']["option_label"]
                   }
                   Relationships: [
                     {
@@ -589,6 +623,20 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"plans": {
+                  Row: {
+                    "autopilot_every_days": number | null,"id": string,"max_brands": number,"monthly_credits": number,"sort": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "autopilot_every_days"?: number | null,"id": string,"max_brands": number,"monthly_credits": number,"sort": number
+                  }
+                  Update: {
+                    "autopilot_every_days"?: number | null,"id"?: string,"max_brands"?: number,"monthly_credits"?: number,"sort"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"post_metrics": {
                   Row: {
                     "captured_at": string,"clicks": number | null,"comments": number | null,"created_by": string | null,"felt_right": boolean | null,"id": string,"item_id": string,"leads": number | null,"note": string | null,"project_id": string,"reactions": number | null,"shares": number | null,"source": Database["public"]['Enums']["metric_source"],"views": number | null
@@ -623,17 +671,23 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"full_name": string | null,"goal": string | null,"id": string,"onboarded_at": string | null,"referral_source": string | null,"role": string | null
+                    "beta_until": string | null,"created_at": string,"full_name": string | null,"goal": string | null,"id": string,"onboarded_at": string | null,"plan": string,"referral_source": string | null,"role": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"full_name"?: string | null,"goal"?: string | null,"id": string,"onboarded_at"?: string | null,"referral_source"?: string | null,"role"?: string | null
+                    "beta_until"?: string | null,"created_at"?: string,"full_name"?: string | null,"goal"?: string | null,"id": string,"onboarded_at"?: string | null,"plan"?: string,"referral_source"?: string | null,"role"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"full_name"?: string | null,"goal"?: string | null,"id"?: string,"onboarded_at"?: string | null,"referral_source"?: string | null,"role"?: string | null
+                    "beta_until"?: string | null,"created_at"?: string,"full_name"?: string | null,"goal"?: string | null,"id"?: string,"onboarded_at"?: string | null,"plan"?: string,"referral_source"?: string | null,"role"?: string | null
                   }
                   Relationships: [
-                    
+                    {
+      foreignKeyName: "profiles_plan_fkey"
+      columns: ["plan"]
+isOneToOne: false
+      referencedRelation: "plans"
+      referencedColumns: ["id"]
+    }
                   ]
                 },"project_invites": {
                   Row: {
@@ -901,6 +955,12 @@ isOneToOne: false
 "admin_traction":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"agent_propose_rule":
+{ Args: { "p_evidence": string,"p_item_id"?: string,"p_key_id": string,"p_kind": Database["public"]['Enums']["rule_kind"],"p_project_id": string,"p_text": string }; Returns: Json
+                           },
+"agent_submit_draft":
+{ Args: { "p_agent_name"?: string,"p_body": string,"p_item_id": string,"p_key_id": string }; Returns: Json
+                           },
 "api_key_authenticate":
 { Args: { "p_key": string,"p_per_minute": number }; Returns: {
               "key_id": string,"project_ids": (string)[],"rate_limited": boolean,"scope": Database["public"]['Enums']["api_key_scope"],"user_id": string
@@ -913,6 +973,9 @@ isOneToOne: false
                            },
 "can_edit_project":
 { Args: { "p_project_id": string }; Returns: boolean
+                           },
+"charge_autopilot_run":
+{ Args: { "p_charge": boolean,"p_project_id": string }; Returns: number
                            },
 "claim_webhook_deliveries":
 { Args: { "p_limit": number }; Returns: {
@@ -936,6 +999,12 @@ isOneToOne: false
                            },
 "create_webhook":
 { Args: { "p_events": (Database["public"]['Enums']["webhook_event"])[],"p_project_id": string,"p_url": string }; Returns: Json
+                           },
+"credit_weight":
+{ Args: { "p_action": string }; Returns: number
+                           },
+"credits_used":
+{ Args: { "p_user_id": string }; Returns: number
                            },
 "enqueue_autopilot_notifications":
 { Args: { "p_project_id": string,"p_ready": number,"p_week": string }; Returns: number
@@ -963,8 +1032,17 @@ isOneToOne: false
 "mark_notifications_read":
 { Args: { "p_ids"?: (number)[] }; Returns: number
                            },
+"month_start":
+{ Args: { "p_at"?: string }; Returns: string
+                           },
+"my_plan":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "notification_actor":
 { Args: Record<PropertyKey, never>; Returns: string
+                           },
+"project_autopilot_every_days":
+{ Args: { "p_project_id": string }; Returns: number
                            },
 "request_autopilot_run":
 { Args: { "p_project_id": string }; Returns: string
@@ -1009,6 +1087,9 @@ isOneToOne: false
 "revoke_api_key":
 { Args: { "p_id": string }; Returns: boolean
                            },
+"rule_text_key":
+{ Args: { "p_text": string }; Returns: string
+                           },
 "set_channel_slots":
 { Args: { "p_channel_id": string,"p_project_id": string,"p_slots": Json }; Returns: undefined
                            },
@@ -1038,7 +1119,7 @@ isOneToOne: false
                            }
           }
           Enums: {
-            "api_key_scope": "read"|"write","asset_kind": "snippet"|"glossary"|"reference_post"|"logo"|"colour"|"font"|"photo"|"template"|"document","campaign_status": "planned"|"done"|"cancelled","campaign_type": "event"|"launch"|"other","comment_kind": "comment"|"changes_requested","content_format": "post"|"carousel"|"reels"|"stories"|"video"|"shorts"|"article"|"poll"|"poster"|"photo_dump"|"live"|"forward","content_goal": "awareness"|"reach"|"engagement"|"trust"|"value"|"traffic"|"sales"|"community_growth","content_language": "en"|"uz"|"uz_cyrl"|"ru","idea_source": "team"|"audience_request"|"event_feedback"|"comments"|"trend"|"other_brand"|"analytics"|"ai_plan"|"campaign"|"capture_bot"|"mcp","item_event_kind": "status_changed"|"commented"|"changes_requested","item_status": "idea"|"drafting"|"in_review"|"approved"|"scheduled"|"published"|"archived","member_role": "owner"|"editor"|"reviewer","metric_source": "manual"|"telegram_preview","notification_kind": "review_requested"|"approved"|"published"|"publish_failed"|"review_digest"|"autopilot_ready","onboarding_path": "import"|"scratch","option_label": "typical"|"bold"|"rare","platform": "telegram"|"linkedin"|"instagram"|"youtube"|"x","project_type": "personal"|"startup"|"community"|"other","repeat_every": "day"|"week"|"two_weeks"|"thirty_days","rubric_color": "butter"|"rose"|"sky"|"lilac"|"peach"|"mint","rule_kind": "never"|"always"|"style","rule_source": "onboarding"|"edit"|"manual"|"results"|"history","rule_status": "proposed"|"active"|"dismissed","webhook_delivery_status": "pending"|"delivered"|"failed","webhook_event": "post.published"|"post.failed"|"review.approved"|"review.changes_requested"|"autopilot.ready"|"ping"
+            "api_key_scope": "read"|"write","asset_kind": "snippet"|"glossary"|"reference_post"|"logo"|"colour"|"font"|"photo"|"template"|"document","campaign_status": "planned"|"done"|"cancelled","campaign_type": "event"|"launch"|"other","comment_kind": "comment"|"changes_requested","content_format": "post"|"carousel"|"reels"|"stories"|"video"|"shorts"|"article"|"poll"|"poster"|"photo_dump"|"live"|"forward","content_goal": "awareness"|"reach"|"engagement"|"trust"|"value"|"traffic"|"sales"|"community_growth","content_language": "en"|"uz"|"uz_cyrl"|"ru","idea_source": "team"|"audience_request"|"event_feedback"|"comments"|"trend"|"other_brand"|"analytics"|"ai_plan"|"campaign"|"capture_bot"|"mcp","item_event_kind": "status_changed"|"commented"|"changes_requested","item_status": "idea"|"drafting"|"in_review"|"approved"|"scheduled"|"published"|"archived","member_role": "owner"|"editor"|"reviewer","metric_source": "manual"|"telegram_preview","notification_kind": "review_requested"|"approved"|"published"|"publish_failed"|"review_digest"|"autopilot_ready","onboarding_path": "import"|"scratch","option_label": "typical"|"bold"|"rare"|"agent","platform": "telegram"|"linkedin"|"instagram"|"youtube"|"x","project_type": "personal"|"startup"|"community"|"other","repeat_every": "day"|"week"|"two_weeks"|"thirty_days","rubric_color": "butter"|"rose"|"sky"|"lilac"|"peach"|"mint","rule_kind": "never"|"always"|"style","rule_source": "onboarding"|"edit"|"manual"|"results"|"history"|"agent","rule_status": "proposed"|"active"|"dismissed","webhook_delivery_status": "pending"|"delivered"|"failed","webhook_event": "post.published"|"post.failed"|"review.approved"|"review.changes_requested"|"autopilot.ready"|"ping"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -1158,7 +1239,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "api_key_scope": ["read", "write"],"asset_kind": ["snippet", "glossary", "reference_post", "logo", "colour", "font", "photo", "template", "document"],"campaign_status": ["planned", "done", "cancelled"],"campaign_type": ["event", "launch", "other"],"comment_kind": ["comment", "changes_requested"],"content_format": ["post", "carousel", "reels", "stories", "video", "shorts", "article", "poll", "poster", "photo_dump", "live", "forward"],"content_goal": ["awareness", "reach", "engagement", "trust", "value", "traffic", "sales", "community_growth"],"content_language": ["en", "uz", "uz_cyrl", "ru"],"idea_source": ["team", "audience_request", "event_feedback", "comments", "trend", "other_brand", "analytics", "ai_plan", "campaign", "capture_bot", "mcp"],"item_event_kind": ["status_changed", "commented", "changes_requested"],"item_status": ["idea", "drafting", "in_review", "approved", "scheduled", "published", "archived"],"member_role": ["owner", "editor", "reviewer"],"metric_source": ["manual", "telegram_preview"],"notification_kind": ["review_requested", "approved", "published", "publish_failed", "review_digest", "autopilot_ready"],"onboarding_path": ["import", "scratch"],"option_label": ["typical", "bold", "rare"],"platform": ["telegram", "linkedin", "instagram", "youtube", "x"],"project_type": ["personal", "startup", "community", "other"],"repeat_every": ["day", "week", "two_weeks", "thirty_days"],"rubric_color": ["butter", "rose", "sky", "lilac", "peach", "mint"],"rule_kind": ["never", "always", "style"],"rule_source": ["onboarding", "edit", "manual", "results", "history"],"rule_status": ["proposed", "active", "dismissed"],"webhook_delivery_status": ["pending", "delivered", "failed"],"webhook_event": ["post.published", "post.failed", "review.approved", "review.changes_requested", "autopilot.ready", "ping"]
+            "api_key_scope": ["read", "write"],"asset_kind": ["snippet", "glossary", "reference_post", "logo", "colour", "font", "photo", "template", "document"],"campaign_status": ["planned", "done", "cancelled"],"campaign_type": ["event", "launch", "other"],"comment_kind": ["comment", "changes_requested"],"content_format": ["post", "carousel", "reels", "stories", "video", "shorts", "article", "poll", "poster", "photo_dump", "live", "forward"],"content_goal": ["awareness", "reach", "engagement", "trust", "value", "traffic", "sales", "community_growth"],"content_language": ["en", "uz", "uz_cyrl", "ru"],"idea_source": ["team", "audience_request", "event_feedback", "comments", "trend", "other_brand", "analytics", "ai_plan", "campaign", "capture_bot", "mcp"],"item_event_kind": ["status_changed", "commented", "changes_requested"],"item_status": ["idea", "drafting", "in_review", "approved", "scheduled", "published", "archived"],"member_role": ["owner", "editor", "reviewer"],"metric_source": ["manual", "telegram_preview"],"notification_kind": ["review_requested", "approved", "published", "publish_failed", "review_digest", "autopilot_ready"],"onboarding_path": ["import", "scratch"],"option_label": ["typical", "bold", "rare", "agent"],"platform": ["telegram", "linkedin", "instagram", "youtube", "x"],"project_type": ["personal", "startup", "community", "other"],"repeat_every": ["day", "week", "two_weeks", "thirty_days"],"rubric_color": ["butter", "rose", "sky", "lilac", "peach", "mint"],"rule_kind": ["never", "always", "style"],"rule_source": ["onboarding", "edit", "manual", "results", "history", "agent"],"rule_status": ["proposed", "active", "dismissed"],"webhook_delivery_status": ["pending", "delivered", "failed"],"webhook_event": ["post.published", "post.failed", "review.approved", "review.changes_requested", "autopilot.ready", "ping"]
           }
         }
 } as const

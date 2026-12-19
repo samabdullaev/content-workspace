@@ -72,9 +72,8 @@ export async function proposeMonth(projectId: string, month: string): Promise<{ 
       userId,
       projectId,
       system: PLAN_SYSTEM,
-      prompt: `${context.text}
-
-<existing_items>
+      context: context.text,
+      prompt: `<existing_items>
 ${existing.map((e) => `- ${e.planned_for}: ${e.title}`).join("\n") || "(none)"}
 </existing_items>
 

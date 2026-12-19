@@ -1,7 +1,7 @@
 import "server-only";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { AiError, DAILY_AI_LIMIT } from "@/lib/ai/client";
+import { DAILY_AI_LIMIT } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { writeDraftOptions } from "@/lib/ai/draft-options";
 import { postProblem } from "@/lib/publish";
@@ -9,36 +9,14 @@ import { loadLatestBrief } from "@/lib/research/brief";
 import { Constants } from "@/lib/supabase/database.types";
 import { itemUrl } from "@/lib/telegram-bot";
 import { AgentError, listKeyBrands, requireBrand, requirePost, type Principal } from "./auth";
+import { registerLearning, SERVER_INSTRUCTIONS } from "./learning";
+import { brandArg, isoDate, MAX_BODY, ok, postArg, run } from "./mcp-helpers";
 
 // The Postbrain MCP server: one fresh instance per HTTP request, bound to the caller's API key.
 // Every tool resolves the brand or post through requireBrand / requirePost first (membership, key scope,
 // key brand list), then reads or writes with the admin client. The admin client skips the database's
 // signed-in guards, so the same rules the app relies on are checked here explicitly: status moves, the
 // "approved before scheduled" rule and postProblem() (src/lib/publish.ts).
-
-const MAX_BODY = 20_000;
-const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD.");
-const brandArg = z.string().trim().min(1).max(200).describe("Brand id (UUID) or exact brand name, from list_brands.");
-const postArg = z.string().trim().min(1).max(64).describe("Post id (UUID), from list_posts or create_post.");
-
-type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
-
-function ok(value: unknown): ToolResult {
-  return { content: [{ type: "text", text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] };
-}
-
-/** Expected problems (bad input, no access, AI cap) go back to the agent as tool errors it can act on. */
-async function run(fn: () => Promise<ToolResult>): Promise<ToolResult> {
-  try {
-    return await fn();
-  } catch (err) {
-    if (err instanceof AgentError || err instanceof AiError) {
-      return { content: [{ type: "text", text: err.message }], isError: true };
-    }
-    console.error("mcp tool failed", err);
-    return { content: [{ type: "text", text: "Something went wrong on Postbrain's side. Try again in a moment." }], isError: true };
-  }
-}
 
 async function findChannel(p: Principal, projectId: string, ref: string) {
   const { data, error } = await p.admin.from("channels").select("id, name, platform").eq("project_id", projectId);
@@ -60,11 +38,7 @@ export function buildMcpServer(p: Principal) {
   const server = new McpServer(
     { name: "postbrain", version: "1.0.0" },
     {
-      instructions:
-        "Postbrain is a content workspace for founders with several brands. Each brand has a brand brain (voice, audience, rules learned from edits, market research). " +
-        "Before writing any post, call get_brand_brain for that brand and follow its rules and voice exactly. " +
-        "Workflow: create_post (idea) → write_drafts (3 options in the brand's voice) or update_post_text → send_for_review → a human approves in Postbrain → schedule_post. " +
-        "Posts are written in the channel's language (English, Uzbek Latin/Cyrillic or Russian).",
+      instructions: SERVER_INSTRUCTIONS,
     },
   );
 
@@ -90,7 +64,7 @@ export function buildMcpServer(p: Principal) {
     {
       title: "Get brand brain",
       description:
-        "Returns everything Postbrain knows about a brand's voice: positioning, audience, tone, active rules (never/always/style), voice samples, channels, content pillars, glossary, reference posts and the latest market research. Read this before writing for the brand.",
+        "Returns everything Postbrain knows about a brand's voice: positioning, audience, tone, active rules (never/always/style), voice samples, channels, content pillars, glossary, reference posts and the latest market research. ALWAYS call this before writing anything for the brand, and follow every rule in it exactly. Write in the language of the post's channel.",
       inputSchema: z.object({ brand: brandArg }),
       annotations: { readOnlyHint: true },
     },
@@ -193,7 +167,7 @@ export function buildMcpServer(p: Principal) {
         const { post: item, brand } = await requirePost(p, post);
         const { data: options, error } = await p.admin
           .from("draft_options")
-          .select("label, body, chosen")
+          .select("label, agent_name, body, chosen")
           .eq("item_id", item.id)
           .order("created_at");
         if (error) throw new Error(error.message);
@@ -242,7 +216,7 @@ export function buildMcpServer(p: Principal) {
     "write_drafts",
     {
       title: "Write drafts",
-      description: `Writes three draft options (typical, bold, rare) for a post in the brand's voice, using its brand brain, rules and notes. Uses one of your ${DAILY_AI_LIMIT} daily Postbrain AI actions. Takes up to a minute.`,
+      description: `Asks Postbrain's own AI to write three draft options (typical, bold, rare) for a post. Uses one of the user's ${DAILY_AI_LIMIT} daily Postbrain AI actions and takes up to a minute. If you can write yourself, prefer get_brand_brain + submit_draft instead: it saves the user's Postbrain credits. Use this only when the user asks for Postbrain's options.`,
       inputSchema: z.object({
         post: postArg,
         notes: z.string().trim().max(MAX_BODY).optional().describe("Replace the post's notes before drafting."),
@@ -275,7 +249,7 @@ export function buildMcpServer(p: Principal) {
     "update_post_text",
     {
       title: "Update post text",
-      description: "Saves the post's text (the version that will be reviewed and published). Only before approval.",
+      description: "Saves the post's text as-is (the version that will be reviewed and published). Only before approval. For a new draft you wrote, use submit_draft instead: it also runs Postbrain's checks and lets Postbrain learn from the user's edits.",
       inputSchema: z.object({ post: postArg, body: z.string().trim().min(1).max(MAX_BODY).describe("The full post text.") }),
     },
     ({ post, body }) =>
@@ -355,5 +329,6 @@ export function buildMcpServer(p: Principal) {
       }),
   );
 
+  registerLearning(server, p);
   return server;
 }

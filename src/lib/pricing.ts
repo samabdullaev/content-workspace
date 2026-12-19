@@ -1,11 +1,15 @@
-// Pricing hypothesis (docs/decisions.md, 19 Dec): anchored to SMMplanner/SmmBox (~$6–7/mo) in the CIS market.
+import { autopilotLabel, type PlanId } from "@/lib/credits";
+
+// Founder-approved pricing (docs/decisions.md, 20 Dec). Prices and marketing copy live here; limits
+// (credits, brands, Autopilot cadence) live in the database (public.plans) and are passed in.
 export type Plan = {
-  id: "free" | "creator" | "team";
+  id: PlanId;
   name: string;
   priceUsd: number;
   priceUzs: string | null;
   description: string;
-  features: string[];
+  /** Features beyond the limits, shown after them. */
+  extras: string[];
   cta: string;
   highlighted: boolean;
 };
@@ -17,7 +21,7 @@ export const PLANS: Plan[] = [
     priceUsd: 0,
     priceUzs: null,
     description: "Try Postbrain with one brand.",
-    features: ["1 brand", "AI drafts with a daily limit", "Telegram publishing"],
+    extras: ["Telegram publishing"],
     cta: "Start free",
     highlighted: false,
   },
@@ -27,8 +31,8 @@ export const PLANS: Plan[] = [
     priceUsd: 9,
     priceUzs: "≈ 115 000 soʻm",
     description: "For founders running a personal brand, a startup and a community.",
-    features: ["3 brands", "Unlimited drafts", "Campaigns for events and launches", "Use your brand brain from Claude"],
-    cta: "Reserve founding price",
+    extras: ["Campaigns for events and launches", "Telegram publishing"],
+    cta: "Start free during beta",
     highlighted: true,
   },
   {
@@ -37,8 +41,24 @@ export const PLANS: Plan[] = [
     priceUsd: 29,
     priceUzs: "≈ 370 000 soʻm",
     description: "For small teams and agencies.",
-    features: ["10 brands", "Teammates and approvals", "Priority support"],
+    extras: ["Team & client review", "Priority support"],
     cta: "Join the waitlist",
     highlighted: false,
   },
 ];
+
+export type PlanLimitsView = { monthlyCredits: number; maxBrands: number; autopilotEveryDays: number | null };
+
+/** The plan's feature list: limits from the database first, then the copy above. */
+export function planFeatures(plan: Plan, limits: PlanLimitsView): string[] {
+  return [
+    `${limits.maxBrands} brand${limits.maxBrands === 1 ? "" : "s"}`,
+    `${limits.monthlyCredits.toLocaleString("en-US")} built-in AI credits / month`,
+    "Your own agent (MCP): unlimited",
+    limits.autopilotEveryDays === null ? "No Autopilot" : `Autopilot: ${autopilotLabel(limits.autopilotEveryDays).toLowerCase()}`,
+    ...plan.extras,
+  ];
+}
+
+/** Top-up credit packs: not on sale yet (no payments). */
+export const TOP_UPS_NOTE = "Top-up credit packs are coming soon.";

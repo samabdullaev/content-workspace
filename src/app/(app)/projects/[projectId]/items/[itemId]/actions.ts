@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { AiError, generate } from "@/lib/ai/client";
+import { AiError, generate, HAIKU } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { adaptPrompt, clampYoutube, cleanAdaptedBody } from "@/lib/ai/adapt";
 import { ADAPT_SYSTEM, adaptSchema } from "@/lib/ai/prompts/adapt";
@@ -198,6 +198,8 @@ export async function learnFromEdit(projectId: string, itemId: string): Promise<
       userId,
       projectId,
       system: RULE_FROM_EDIT_SYSTEM,
+      // Small comparison job: Haiku 5.5 (docs/research/ai-costs.md).
+      model: HAIKU,
       effort: "low",
       prompt: `<rules>
 ${kept.map((r) => `- [${r.kind}] ${r.text}`).join("\n") || "(none)"}
@@ -435,6 +437,7 @@ export async function adaptItem(projectId: string, itemId: string, channelIds: s
       projectId,
       system: ADAPT_SYSTEM,
       effort: "medium",
+      context: context.text,
       prompt: adaptPrompt({
         context,
         title: parent.title,

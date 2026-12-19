@@ -101,6 +101,7 @@ export const RULE_SOURCE_LABELS: Record<Rule["source"], string> = {
   manual: "Added by you",
   results: "Learned from results",
   history: "From your past posts",
+  agent: "From your AI assistant",
 };
 
 export const RULE_PLACEHOLDERS: Record<Rule["kind"], string> = {

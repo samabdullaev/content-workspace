@@ -8,6 +8,7 @@ import {
   ChartLineIcon,
   CheckIcon,
   ChevronsUpDownIcon,
+  CoinsIcon,
   LayoutGridIcon,
   ListChecksIcon,
   PlusIcon,
@@ -42,6 +43,7 @@ import {
 } from "@/components/ui/sidebar";
 import { SECTIONS, placeOf, type NavPlace } from "@/components/app/section-tabs";
 import { PROJECT_TYPE_LABELS } from "@/lib/constants";
+import { meterLabel, type CreditsMeter } from "@/lib/credits";
 import type { ProjectShell } from "@/lib/data/projects";
 
 // The brand sidebar: four places plus Settings. Each place may hold several pages (see SECTIONS),
@@ -63,6 +65,35 @@ type AppSidebarProps = Omit<ProjectShell, "project" | "setup" | "role"> & {
   setup?: ProjectShell["setup"];
   role?: ProjectShell["role"];
 };
+
+/** Footer: credits left this month, linking to Plan & credits. */
+function CreditsMeterLink({ meter, active }: { meter: CreditsMeter; active: boolean }) {
+  const label = meterLabel(meter);
+  const share = meter.total > 0 ? meter.left / meter.total : 0;
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <SidebarMenuButton
+          tooltip={label}
+          isActive={active}
+          className="h-auto py-2 data-active:bg-white data-active:shadow-[0_1px_2px_rgba(17,17,17,0.06)]"
+          render={<Link href="/account/plan" />}
+        >
+          <CoinsIcon />
+          <span className="grid flex-1 gap-1.5">
+            <span className="truncate text-xs text-muted-foreground">{label}</span>
+            <span className="h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
+              <span
+                className={share <= 0.1 ? "block h-full rounded-full bg-destructive" : "block h-full rounded-full bg-brand"}
+                style={{ width: `${Math.round(share * 100)}%` }}
+              />
+            </span>
+          </span>
+        </SidebarMenuButton>
+      </SidebarMenuItem>
+    </SidebarMenu>
+  );
+}
 
 function BrandSquare({ name, size = "md" }: { name: string; size?: "sm" | "md" }) {
   return (
@@ -222,6 +253,7 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
             </SidebarMenuItem>
           </SidebarMenu>
         ) : null}
+        <CreditsMeterLink meter={user.credits} active={pathname === "/account/plan"} />
         <DropdownMenu>
           <DropdownMenuTrigger
             render={
@@ -240,6 +272,7 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
             <DropdownMenuItem render={<Link href="/projects" />}>All brands</DropdownMenuItem>
             <DropdownMenuItem render={<Link href="/account" />}>Account &amp; Telegram</DropdownMenuItem>
             <DropdownMenuItem render={<Link href="/account/agents" />}>AI agents &amp; API</DropdownMenuItem>
+            <DropdownMenuItem render={<Link href="/account/plan" />}>Plan &amp; credits</DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void signOut()}>Sign out</DropdownMenuItem>
           </DropdownMenuContent>

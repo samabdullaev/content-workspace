@@ -31,7 +31,8 @@ export type EditorItem = Pick<
   | "recurrence_id"
 >;
 export type Option = Pick<Tables["draft_options"]["Row"], "id" | "label" | "body" | "chosen">;
-export type Rule = Pick<Tables["brand_rules"]["Row"], "id" | "kind" | "text" | "evidence">;
+export type Rule = Pick<Tables["brand_rules"]["Row"], "id" | "kind" | "text" | "evidence"> &
+  Partial<Pick<Tables["brand_rules"]["Row"], "source">>;
 export type Rubric = Pick<Tables["rubrics"]["Row"], "name" | "color"> | null;
 export type Channel = Pick<Tables["channels"]["Row"], "name" | "handle" | "platform" | "external_id"> | null;
 export type Status = Enums["item_status"];
@@ -48,6 +49,8 @@ export const OPTION_STYLES: Record<Enums["option_label"], { label: string; class
   typical: { label: "Typical", className: "bg-[#f1f0ed] text-[#4a4945]" },
   bold: { label: "Bold", className: "bg-[#ffede5] text-[#b23d0c]" },
   rare: { label: "Rare", className: "bg-[#efeafe] text-[#5b3fc4]" },
+  // Written by the user's own assistant and sent through MCP submit_draft (src/lib/agents/tools.ts).
+  agent: { label: "Your AI", className: "bg-[#e8f3ec] text-[#2f6b45]" },
 };
 
 export const STEPS = ["Notes", "Drafts", "Edit", "Review", "Publish"] as const;

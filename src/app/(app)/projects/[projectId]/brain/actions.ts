@@ -311,8 +311,8 @@ export async function testVoice(
       userId,
       projectId,
       system: VOICE_TEST_SYSTEM,
+      context: context.text,
       prompt: voiceTestPrompt({
-        brandContext: context.text,
         topic: parsed.data.topic,
         instruction: parsed.data.instruction,
         language: LANGUAGE_LABELS[parsed.data.language],

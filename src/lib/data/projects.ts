@@ -1,4 +1,6 @@
 import "server-only";
+import { toMeter } from "@/lib/credits";
+import { loadMyPlan } from "./credits";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { loadSetupProgress } from "./setup-progress";
@@ -11,12 +13,13 @@ export async function getProjectShell(projectId: string) {
   const userId = claims?.claims.sub;
   if (!userId) redirect(`/login?next=/projects/${projectId}`);
 
-  const [projectRes, projectsRes, profileRes, setup, memberRes] = await Promise.all([
+  const [projectRes, projectsRes, profileRes, setup, memberRes, plan] = await Promise.all([
     supabase.from("projects").select("id, name, type").eq("id", projectId).maybeSingle(),
     supabase.from("projects").select("id, name, type").order("created_at", { ascending: true }),
     supabase.from("profiles").select("full_name").eq("id", userId).single(),
     loadSetupProgress(projectId, userId),
     supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", userId).maybeSingle(),
+    loadMyPlan(supabase),
   ]);
 
   if (projectRes.error) throw new Error(projectRes.error.message);
@@ -32,7 +35,8 @@ export async function getProjectShell(projectId: string) {
     setup,
     /** Your role on this brand; reviewers don't get the New post button. */
     role: memberRes.data?.role ?? null,
-    user: { name: profileRes.data.full_name ?? "You", email: (claims?.claims.email as string | undefined) ?? "" },
+    // credits: the sidebar meter (my_plan()).
+    user: { name: profileRes.data.full_name ?? "You", email: (claims?.claims.email as string | undefined) ?? "", credits: toMeter(plan) },
   };
 }
 

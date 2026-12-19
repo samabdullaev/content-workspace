@@ -2,12 +2,14 @@
 // Creates two throwaway users, checks isolation and role limits, then deletes everything it made.
 // Run: npm run test:rls  (needs .env.local with the Supabase URL, publishable and secret keys)
 import { createClient } from "@supabase/supabase-js";
+import { agentLearningChecks } from "./rls-agent-learning.mjs";
 import { agentsChecks } from "./rls-agents.mjs";
 import { autopilotChecks } from "./rls-autopilot.mjs";
 import { collabChecks } from "./rls-collab.mjs";
 import { composerChecks } from "./rls-composer.mjs";
 import { historyChecks } from "./rls-history.mjs";
 import { inboxChecks } from "./rls-inbox.mjs";
+import { plansChecks } from "./rls-plans.mjs";
 import { profileChecks } from "./rls-profile.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -338,6 +340,8 @@ try {
   await profileChecks({ anon, check, a, b, projectA, projectB });
   await composerChecks({ check, a, b, projectA, projectB });
   await agentsChecks({ admin, anon, signedInUser, check, a, b, projectB });
+  await plansChecks({ admin, anon, signedInUser, check, a, b, projectB });
+  await agentLearningChecks({ admin, signedInUser, check, a, b, projectA, projectB });
   const traction = await admin.rpc("admin_traction");
   check("server code reads aggregate traction", !traction.error && typeof traction.data?.signups === "number" && traction.data.signups >= 2);
 } catch (error) {

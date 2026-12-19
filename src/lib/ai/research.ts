@@ -1,7 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { AI_MODEL, AiError, anthropic, reserveFor, type Payer } from "@/lib/ai/client";
+import { AI_MODEL, AiError, anthropic, logUsage, reserveFor, type Payer } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { BRAND_UTC_OFFSET_HOURS } from "@/lib/dates";
 import { RESEARCH_SYSTEM, marketBriefSchema, type MarketBriefOutput } from "@/lib/ai/prompts/research";
@@ -101,15 +101,13 @@ function verify(output: MarketBriefOutput, web: Map<string, string>, channels: C
   return { brief, sources: [...used.values()] };
 }
 
-function userPrompt(contextText: string, stats: ChannelStats[], failed: ChannelFailure[], notes: string) {
+function userPrompt(stats: ChannelStats[], failed: ChannelFailure[], notes: string) {
   const channelData =
     stats.length > 0
       ? stats.map(statsForPrompt).join("\n\n")
       : "(No competitor channels were given or readable. Find comparable brands through web search.)";
   const failures = failed.length > 0 ? `\nCould not read: ${failed.map((f) => `@${f.handle}`).join(", ")}. Don't guess their numbers.` : "";
-  return `${contextText}
-
-<channel_data>
+  return `<channel_data>
 ${channelData}${failures}
 </channel_data>
 
@@ -158,8 +156,10 @@ export async function runMarketResearch(
   const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
     {
       role: "user",
+      // Brand context first, cached: pause_turn continuations re-send it and read it from the cache.
       content: [
-        { type: "text", text: userPrompt(context.text, stats, failed, inputs.notes) },
+        { type: "text", text: context.text, cache_control: { type: "ephemeral" } },
+        { type: "text", text: userPrompt(stats, failed, inputs.notes) },
       ],
     },
   ];
@@ -197,15 +197,7 @@ export async function runMarketResearch(
     throw error;
   } finally {
     // Log what the call actually used, even when it failed halfway.
-    const input = responses.reduce((sum, r) => sum + r.usage.input_tokens + (r.usage.cache_read_input_tokens ?? 0) + (r.usage.cache_creation_input_tokens ?? 0), 0);
-    const output = responses.reduce((sum, r) => sum + r.usage.output_tokens, 0);
-    if (responses.length > 0) {
-      const { error: logError } = await createAdminClient()
-        .from("ai_usage")
-        .update({ model: responses[responses.length - 1].model, input_tokens: input, output_tokens: output })
-        .eq("id", usageId);
-      if (logError) console.error("ai_usage update failed:", logError.message);
-    }
+    if (responses.length > 0) await logUsage(usageId, responses[responses.length - 1].model, responses.map((r) => r.usage));
   }
 
   if (!response || response.stop_reason === "pause_turn") throw new AiError("Research took too long and was stopped. Try again with fewer channels.");

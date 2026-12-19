@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
-import { AiError, generate } from "@/lib/ai/client";
+import { AiError, generate, HAIKU } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { CHECK_SYSTEM, checkSchema } from "@/lib/ai/prompts/check";
 import { HOOKS_SYSTEM, hooksSchema } from "@/lib/ai/prompts/hooks";
@@ -326,6 +326,8 @@ export async function checkWithBrain(projectId: string, itemId: string, body: st
       userId,
       projectId,
       system: CHECK_SYSTEM,
+      // Rule-by-rule check, not writing: Haiku 5.5 (docs/research/ai-costs.md).
+      model: HAIKU,
       effort: "medium",
       maxTokens: 8000,
       context: context.text,

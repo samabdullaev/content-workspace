@@ -14,6 +14,8 @@ import { runAutopilotNow, updateAutopilot } from "./autopilot-actions";
 export type AutopilotSettingsData = {
   enabled: boolean;
   weeklyBudget: number;
+  /** Days between runs on the owner's plan; null = not in the plan (Free). */
+  everyDays: number | null;
   lastRunAt: string | null;
   lastRunLabel: string | null;
   nextRunLabel: string | null;
@@ -113,12 +115,16 @@ export function AutopilotSettings({ projectId, data, canEdit }: { projectId: str
         <div className="flex flex-wrap items-center gap-3">
           <Switch
             checked={data.enabled}
-            disabled={!canEdit || pending}
+            disabled={!canEdit || pending || (data.everyDays === null && !data.enabled)}
             onCheckedChange={(on) => save({ enabled: on }, on ? "Autopilot is on." : "Autopilot is off.")}
             aria-label="Autopilot on or off"
           />
           <span className="text-muted-foreground">
-            {data.enabled ? "On. Runs once a week by itself." : "Off. Nothing runs until you turn it back on."}
+            {data.everyDays === null
+              ? "Not included in the Free plan."
+              : data.enabled
+                ? `On. Runs ${data.everyDays === 7 ? "once a week" : `every ${data.everyDays} days`} by itself; each run uses AI credits from the owner's plan.`
+                : "Off. Nothing runs until you turn it back on."}
           </span>
         </div>
       </Line>
@@ -139,7 +145,7 @@ export function AutopilotSettings({ projectId, data, canEdit }: { projectId: str
             options={BUDGETS.some((b) => Number(b.value) === data.weeklyBudget) ? BUDGETS : [...BUDGETS, { value: String(data.weeklyBudget), label: `${data.weeklyBudget} a week` }]}
             className="w-full max-w-72"
           />
-          <p className="text-xs text-muted-foreground">Paid by Postbrain, separate from your 60 daily AI actions. When it runs out, Autopilot waits for next week.</p>
+          <p className="text-xs text-muted-foreground">A safety cap on AI calls per run. When it runs out, Autopilot waits for its next run.</p>
         </div>
       </Line>
       <Line label="Last run">

@@ -20,6 +20,7 @@ const RULE_ORIGIN: Record<ProposedRule["source"], string> = {
   history: "From your past posts",
   onboarding: "From your answers",
   manual: "Added by you",
+  agent: "From your AI assistant",
 };
 
 function isTyping(target: EventTarget | null) {

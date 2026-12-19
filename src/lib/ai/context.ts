@@ -89,9 +89,17 @@ ${snippetNames.join("\n")}
     brief && briefForPrompt(brief),
   ].filter(Boolean);
 
-  const text = `<brand_brain>
+  const brain = `<brand_brain>
 ${lines.join("\n")}
-</brand_brain>
+</brand_brain>`;
+  const channelsBlock = `<channels>
+${channelLines.join("\n") || "(none yet)"}
+</channels>`;
+  const rubricsBlock = `<rubrics>
+${rubricLines.join("\n") || "(none yet)"}
+</rubrics>`;
+
+  const text = `${brain}
 
 <rules>
 ${ruleLines.join("\n") || "(none yet)"}
@@ -101,16 +109,14 @@ ${ruleLines.join("\n") || "(none yet)"}
 ${p.voice_samples.map((s, i) => `--- sample ${i + 1}\n${s}`).join("\n") || "(none yet)"}
 </voice_samples>
 
-<channels>
-${channelLines.join("\n") || "(none yet)"}
-</channels>
+${channelsBlock}
 
-<rubrics>
-${rubricLines.join("\n") || "(none yet)"}
-</rubrics>${librarySections.length > 0 ? `\n\n${librarySections.join("\n\n")}` : ""}`;
+${rubricsBlock}${librarySections.length > 0 ? `\n\n${librarySections.join("\n\n")}` : ""}`;
 
   return {
     text,
+    /** Who the brand is, where it posts and its series only: for calls that don't write in its voice (the weekly scan). */
+    slimText: `${brain}\n\n${channelsBlock}\n\n${rubricsBlock}`,
     project: project.data!,
     profile: p,
     channels: channels.data!,

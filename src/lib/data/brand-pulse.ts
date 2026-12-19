@@ -1,4 +1,6 @@
 import "server-only";
+import { toMeter } from "@/lib/credits";
+import { loadMyPlan } from "@/lib/data/credits";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { BRAND_UTC_OFFSET_HOURS, brandNow } from "@/lib/dates";
@@ -66,11 +68,12 @@ export const loadWorkspace = cache(async () => {
   const userId = claims?.claims.sub;
   if (!userId) redirect("/login?next=/projects");
 
-  const [projects, members, profile, rubrics] = await Promise.all([
+  const [projects, members, profile, rubrics, plan] = await Promise.all([
     supabase.from("projects").select("id, name, type").order("created_at", { ascending: true }),
     supabase.from("project_members").select("project_id, role").eq("user_id", userId),
     supabase.from("profiles").select("full_name").eq("id", userId).single(),
     supabase.from("rubrics").select("id, project_id, name, color, per_month, active").order("created_at", { ascending: true }),
+    loadMyPlan(supabase),
   ]);
   for (const res of [projects, members, profile, rubrics]) if (res.error) throw new Error(res.error.message);
 
@@ -84,7 +87,8 @@ export const loadWorkspace = cache(async () => {
 
   return {
     userId,
-    user: { name: profile.data!.full_name ?? "You", email: (claims?.claims.email as string | undefined) ?? "" },
+    // credits: the sidebar meter (my_plan()).
+    user: { name: profile.data!.full_name ?? "You", email: (claims?.claims.email as string | undefined) ?? "", credits: toMeter(plan) },
     brands,
     rubrics: rubrics.data!,
   };

@@ -1,8 +1,10 @@
 import "server-only";
 import { AI_MODEL, type Payer } from "@/lib/ai/client";
+import { PER_WEB_SEARCH_USD, usageCostUsd } from "@/lib/ai/models";
 import { createAdminClient } from "@/lib/supabase/admin";
 
-// Autopilot pays from a system budget, never from a user's daily 60: each call reserves one action in
+// Each run is charged to the brand owner's monthly credits (chargeRun, below). Its calls also pass a system budget
+// (safety cap), never the user's daily 60: each call reserves one action in
 // ai_usage with no user, named autopilot_<action> (reserve_autopilot_usage in the autopilot migration).
 
 /** Default weekly budget per brand (brand_autopilot.weekly_budget_actions default). ≈ $1–3 a week. */
@@ -45,22 +47,38 @@ export async function actionsUsedThisWeek(projectId: string): Promise<number> {
   return count ?? 0;
 }
 
-// Claude Opus 5.5 list prices (USD per million tokens) and web search (per search), for the run report only.
-const INPUT_PER_MTOK = 4;
-const OUTPUT_PER_MTOK = 20;
-const PER_WEB_SEARCH = 0.01;
-
-/** Estimated cost of the autopilot calls logged since `since`, plus the web searches the run counted. */
+/**
+ * Estimated cost of the autopilot calls logged since `since`, plus the web searches the run counted.
+ * Priced per row by model, cache reads/writes and batch (src/lib/ai/models.ts). A batch's tokens are filled in
+ * when a later run collects it, so they show up in that week's totals only if collected within the same run.
+ */
 export async function estimateCost(projectId: string, since: string, webSearches: number): Promise<{ actions: number; usd: number }> {
   const { data, error } = await createAdminClient()
     .from("ai_usage")
-    .select("input_tokens, output_tokens")
+    .select("model, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, batch")
     .eq("project_id", projectId)
     .like("action", "autopilot_%")
     .gte("created_at", since);
   if (error) throw new Error(error.message);
-  const input = data.reduce((sum, r) => sum + r.input_tokens, 0);
-  const output = data.reduce((sum, r) => sum + r.output_tokens, 0);
-  const usd = (input * INPUT_PER_MTOK + output * OUTPUT_PER_MTOK) / 1_000_000 + webSearches * PER_WEB_SEARCH;
+  const usd = data.reduce((sum, r) => sum + usageCostUsd(r), 0) + webSearches * PER_WEB_SEARCH_USD;
   return { actions: data.length, usd: Math.round(usd * 1000) / 1000 };
+}
+
+export type RunCharge =
+  | { ok: true; everyDays: number }
+  | { ok: false; reason: "out_of_credits" | "not_in_plan"; message: string };
+
+/**
+ * A run is paid from the brand owner's monthly credits (6, ai_credit_weights 'autopilot'), and its cadence
+ * follows the owner's plan. charge = false (a partial run continuing) only reads the cadence.
+ * The per-call system caps above still apply on top.
+ */
+export async function chargeRun(projectId: string, charge: boolean): Promise<RunCharge> {
+  const { data, error } = await createAdminClient().rpc("charge_autopilot_run", { p_project_id: projectId, p_charge: charge });
+  if (error) {
+    if (error.hint === "out_of_credits") return { ok: false, reason: "out_of_credits", message: error.message };
+    if (error.hint === "autopilot_not_in_plan") return { ok: false, reason: "not_in_plan", message: error.message };
+    throw new Error(`charge_autopilot_run failed: ${error.message}`);
+  }
+  return { ok: true, everyDays: data };
 }

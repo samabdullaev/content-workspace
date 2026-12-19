@@ -1,11 +1,12 @@
 import "server-only";
-import { AiError, generate, type Payer } from "@/lib/ai/client";
+import { AiError, generate, type CallSpec, type Payer } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { DRAFT_SYSTEM, draftSchema } from "@/lib/ai/prompts/draft";
 import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
 import { appendSignature, signatureFor } from "@/lib/signatures";
 import type { Db } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
+import type { z } from "zod";
 
 type Row = Database["public"]["Tables"]["content_items"]["Row"];
 
@@ -19,24 +20,8 @@ export type DraftItem = Pick<Row, "id" | "title" | "raw_input" | "language" | "r
 /** Brand context loaded once per caller; Autopilot drafts several posts from one load. */
 export type BrandContext = Awaited<ReturnType<typeof loadBrandContext>>;
 
-export async function writeDraftOptions({
-  db,
-  projectId,
-  item,
-  notes,
-  payer,
-  context,
-}: {
-  db: Db;
-  projectId: string;
-  item: DraftItem;
-  notes: string;
-  payer: Payer;
-  context?: BrandContext;
-}): Promise<{ options: number }> {
-  const brand = context ?? (await loadBrandContext(projectId, db));
-  if (!brand.onboarded) throw new AiError("Set up the brand brain first.");
-
+/** The draft request for one item: brand context as the cached block, the item-specific parts in the prompt. */
+export async function draftCall({ db, projectId, brand, item, notes }: { db: Db; projectId: string; brand: BrandContext; item: DraftItem; notes: string }): Promise<CallSpec & { language: DraftItem["language"] }> {
   const rubric = brand.rubrics.find((r) => r.id === item.rubric_id);
   const channel = brand.channels.find((c) => c.id === item.channel_id);
   const language = channel?.language ?? item.language;
@@ -49,15 +34,12 @@ export async function writeDraftOptions({
     .order("updated_at", { ascending: false })
     .limit(10);
 
-  const result = await generate({
-    ...payer,
-    action: "draft_options",
-    projectId,
+  return {
+    language,
     system: DRAFT_SYSTEM,
     effort: "medium",
-    prompt: `${brand.text}
-
-<recent_posts_do_not_repeat>
+    context: brand.text,
+    prompt: `<recent_posts_do_not_repeat>
 ${(recent ?? []).map((r) => `---\n${r.body}`).join("\n") || "(none)"}
 </recent_posts_do_not_repeat>
 
@@ -73,9 +55,23 @@ ${notes || "(no notes: write from the title and brand brain, with slots for any 
 </raw_notes>
 
 Write the three options.`,
-    schema: draftSchema,
-  });
+  };
+}
 
+/** Stores the three options (signature appended by code) and moves idea → drafting. */
+export async function saveDraftOptions({
+  db,
+  projectId,
+  item,
+  language,
+  result,
+}: {
+  db: Db;
+  projectId: string;
+  item: DraftItem;
+  language: DraftItem["language"];
+  result: z.infer<typeof draftSchema>;
+}): Promise<{ options: number }> {
   // Starred signature (Library): appended by code after generation, word for word; the AI never writes it.
   const { data: signatures, error: signatureError } = await db
     .from("assets")
@@ -103,4 +99,29 @@ Write the three options.`,
     .eq("id", item.id);
   if (itemError) throw new AiError(itemError.message);
   return { options: options.length };
+}
+
+export async function writeDraftOptions({
+  db,
+  projectId,
+  item,
+  notes,
+  payer,
+  context,
+  usageId,
+}: {
+  db: Db;
+  projectId: string;
+  item: DraftItem;
+  notes: string;
+  payer: Payer;
+  context?: BrandContext;
+  /** Already-reserved ai_usage row (Autopilot's batch fallback), so a retry doesn't spend the budget twice. */
+  usageId?: number;
+}): Promise<{ options: number }> {
+  const brand = context ?? (await loadBrandContext(projectId, db));
+  if (!brand.onboarded) throw new AiError("Set up the brand brain first.");
+  const { language, ...spec } = await draftCall({ db, projectId, brand, item, notes });
+  const result = await generate({ ...payer, ...spec, action: "draft_options", projectId, usageId, schema: draftSchema });
+  return saveDraftOptions({ db, projectId, item, language, result });
 }

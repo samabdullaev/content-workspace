@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { loadMyPlan } from "@/lib/data/credits";
 import { INDUSTRY_LABELS, keysOf } from "@/lib/profile-options";
 import { Constants } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
@@ -42,12 +43,19 @@ export async function createProject(_: CreateProjectState, formData: FormData): 
   const { supabase, userId } = await session();
   if (!userId) return { error: SESSION_EXPIRED };
 
+  // Brand limit by plan (counts brands you own). The projects_brand_limit trigger is the backstop.
+  const plan = await loadMyPlan(supabase);
+  if (plan.brands_owned >= plan.max_brands) {
+    return { error: `Your plan includes ${plan.max_brands} brand${plan.max_brands === 1 ? "" : "s"}. Delete one or see Plan & credits.` };
+  }
+
   const { data: project, error } = await supabase
     .from("projects")
     .insert({ name: parsed.data.name, type: parsed.data.type, industry: parsed.data.industry, owner_id: userId })
     .select("id")
     .single();
   if (error) {
+    if (error.hint === "brand_limit_reached") return { error: error.message };
     console.error("createProject failed", error);
     return { error: "Couldn't create the brand. Try again." };
   }
