@@ -40,9 +40,9 @@ End with a question, not a pitch: *"Do you post for more than one brand yourself
 >
 > **What we built.** Postbrain is one place for the whole loop. You set up a brand brain: your voice, your audience and the things you never say. It plans your month by post types. You drop raw notes, and it writes three options: typical, bold and rare. You pick one and edit it. **Your edit becomes a rule**, like "never end with a motivational paragraph". You approve, and it publishes to your Telegram channel, now or on a schedule.
 >
-> **Why us.** Western tools ignore Telegram and Uzbek. Chat tools have no memory and no publishing. I run UzTech's content myself. I studied the SMM course from Edfix and put it into practice for UzTech, so I know where the work breaks.
+> **Why us.** Western tools ignore Telegram and Uzbek. Chat tools have no memory and no publishing. I've run communities for years: Kompas, a Telegram community for school students in Tajik, and now UzTech's content. I know where this work breaks.
 >
-> **Now.** It's live. [FILL: X] people have signed up and [FILL: Y] brands are set up. Free to start, $9 a month for creators.
+> **Now.** It's live, end to end. No outside users yet: I launch to UzTech tonight. Free to start, $9 a month for creators.
 
 ---
 
@@ -70,7 +70,7 @@ Each part is one slide. The demo is live; the slide behind it is just the URL.
 
 **4. Market and customers [2:00–2:25]** *(who pays, how many; sources in `research/market.md`)*
 > Uzbekistan has about 25 million Telegram users and 160,000 Telegram channels.
-> Our customers are founders, creators and community leaders who run their own channel without an SMM team. If one channel in five is one of them, that's 32,000 customers.
+> Our customers are people who run their own channel without an SMM team, and emerging founders, who often build several startups at once, each one a brand. Counting channels alone: if one in five is run by its owner, that's 32,000 customers.
 > An SMM agency in Tashkent starts at about $205 a month. We charge $9.
 
 **5. Business model [2:25–2:40]** *(how we make money)*
@@ -80,15 +80,15 @@ Each part is one slide. The demo is live; the slide behind it is just the URL.
 
 **6. Hackathon results [2:40–3:10]** *(users, feedback, first sales)*
 > I built it in 48 hours, and it's live.
-> [FILL: X] people signed up. [FILL: Y] brands set up. [FILL: Z] posts published to real Telegram channels.
+> [FILL before the final: real sign-ups, brands and posts from `/admin`. Every account so far is Sam's own testing, so don't count those.]
 > [FILL: one real quote, e.g. "UzTech's lead: '...'" or "First founding-member payment."]
 
 **7. Team [3:10–3:25]** *(who you are, who does what)*
-> I'm Sam. I'm a software engineer [CHECK: your exact title], and I run content for UzTech, a tech community. I studied the SMM course by Edfix and applied it to UzTech, so I know where this work breaks.
-> I built everything solo. Next, I'm looking for a co-founder who lives in marketing.
+> I'm Sam. I'm a software engineer, and I've run communities for years. Before UzTech, we ran Kompas, a Telegram community that guided school students, in Tajik. Now I run content for UzTech.
+> I built everything solo, and I'll keep running it myself, with AI doing the heavy work.
 
 **8. What's next [3:25–3:45]** *(plan after the hackathon)*
-> Next month: onboard [FILL: N] UzTech members, turn on Click and Payme checkout before the beta ends on 31 January, and post natively to LinkedIn.
+> Next month: onboard [FILL: N] UzTech members and founders, take payments through taps. before the beta ends on 31 January, and post natively to LinkedIn.
 
 **Close [3:45–3:50]**
 > Postbrain: a content brain that gets more like you every week. Thank you.
@@ -123,6 +123,6 @@ Use these as blocks. Answer what they asked, then stop.
 
 **Autopilot.** It runs every 2 weeks on Creator and every week on Team (it's off on Free). It logs views of published public Telegram posts (approximate, read from the public page). It refreshes market research and scans for news, events and holidays. It keeps the next 14 days planned as suggestions. It learns from what worked.
 
-**Moat (be honest).** The code can be copied. What's hard to copy: distribution through UzTech and my audience, a local fit (Uzbek, Telegram, local pricing and later Payme/Click), and over time each brand's learned rules and history. Switching means losing your brain.
+**Moat (be honest).** The code can be copied. What's hard to copy: distribution through UzTech and my audience, a local fit (Uzbek, Telegram, local pricing and payments through taps. and later Payme/Click), and over time each brand's learned rules and history. Switching means losing your brain.
 
 **Competitors.** Global tools like Taplio and Supergrow sell AI writing for LinkedIn creators (Taplio says 12k+ creators and teams, Supergrow says 800+ paid users; these are their own claims). Typa and Imagine (YC) do voice-matched writing. None of them do Uzbek, Telegram or several brands. (Don't say "Typa and Imagine proved founders pay": they publish no numbers.) PostAxis and SMMplanner move posts but don't decide what to say. Short version: **"They move posts. We decide what to say."**

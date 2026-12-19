@@ -13,7 +13,7 @@ Your notes: mentors "want the project to succeed, not the founder to feel good."
 |---|---|---|---|---|
 | 3 (all today) | 4 | 2 | **0** | 38 |
 
-[CHECK: who the 3 sign-ups are. If they're you and the demo account, say "no outside users yet". Never present test accounts as users.]
+**Confirmed by Sam: all 3 sign-ups are his own testing. Say "no outside users yet".**
 
 ### Do before 14:00 (about 30 min)
 1. **Publish one real post from production to a real Telegram channel** (UzTech, or your own test channel). Zero posts have gone out from the live app yet, so publishing is the demo's last step and it's untested on production. It also turns "posts published" from 0 to 1.
@@ -33,9 +33,9 @@ That turns your weakest point into a question for them.
 - **LinkedIn:** copy and open plus "mark as posted". Native posting was skipped for now.
 
 ### Your 3 questions (in this order)
-1. "Which part should I show for all 4 minutes, and what should I cut?"
-2. "I have 0 outside users right now. What's the fastest way to get 30 real ones by tomorrow noon?"
-3. "Creator is free until 31 January. Is that smart for a hackathon, or should I ask for a small founding-member payment now?"
+1. "Is this a good project? Would you use it, or tell a founder to? What's the weakest part?"
+2. "Would people pay for this? Who first, and how much: $9 a month, or a founding-member payment now?"
+3. "How do we stay different from Claude Projects and Skills, ChatGPT Projects or Gemini Gems as they get better?"
 
 ---
 

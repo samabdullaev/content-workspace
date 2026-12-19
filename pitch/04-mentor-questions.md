@@ -13,6 +13,11 @@ Roles are from si-hackathon.uz. Check their LinkedIn for 2 minutes before you go
 
 ---
 
+### taps. (partner, ask @umidgafurov via the organizers)
+**Goal:** confirm Postbrain can take payments through taps., and whether that counts for the taps. "creator income" challenge.
+- "Can a SaaS subscription like $9 a month for brands go through taps.?"
+- "Does using taps. for our payments count for your partner prize?"
+
 ### Fakhriddin Yusupov: Founder & CEO, Delever
 **Goal:** find out if Postbrain fits a Delever challenge and what they'd want to see.
 Delever's challenges include **"AI content for products"** and **"Business inside AI agents (MCP…)"**. Postbrain writes product content, and its MCP server (API keys + brand brain tools) shipped on Saturday.
@@ -63,7 +68,7 @@ Delever's challenges include **"AI content for products"** and **"Business insid
 
 | Jury | Company | What they'll likely care about |
 |---|---|---|
-| Rustam Fayziev, Ulugbek Rustamov | Click (co-founders) | Payments, local fit, will people pay. Mention Click/Payme checkout as the plan, and **don't claim it's built**. |
+| Rustam Fayziev, Ulugbek Rustamov | Click (co-founders) | Payments, local fit, will people pay. Payments go through taps. (a hackathon partner). Don't claim in-app payments are built. |
 | Otabek Hakberdiev | Alpy (founder) | Business model, scale |
 | Semyon Morgunov | Yandex Uzbekistan, FinTech | Tech quality, unit economics (cost per draft) |
 | Asil Akbarov | Higgsfield AI, GTM & strategy | Go-to-market, AI content quality, distribution |

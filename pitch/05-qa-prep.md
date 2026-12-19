@@ -5,7 +5,16 @@ Pattern: **answer in one sentence → one fact or number → stop.** If you don'
 
 ---
 
-**"Why not just use ChatGPT or Claude?"**
+**"Why not just use ChatGPT or Claude?" / "Why not a Claude Project, a Skill, a Gemini Gem?"**
+Long answer, if they push (be honest, it builds trust):
+> You can get close on writing with a Claude Project or a Gem and a good instruction file. What you don't get:
+> 1. **It doesn't learn by itself.** You have to notice each mistake and update the instructions. Postbrain turns every edit into a proposed rule, with the edit as evidence.
+> 2. **No plan, no publishing, no results.** A chat doesn't keep a calendar, schedule to Telegram, or check which posts worked.
+> 3. **Several brands and a team.** One project per brand, copied by hand. Postbrain holds all your brands, with approvals and client review links.
+> 4. **Local details.** Uzbek apostrophes (ʻ ʼ), Latin and Cyrillic, Telegram formatting.
+> And if you love Claude, connect it: our MCP server lets Claude read the brand brain and send rules back. We're not competing with the chat. We're the system around it.
+
+Short answer:
 > A chat writes a post. Postbrain runs the channel. It remembers the brand, turns your edits into rules, plans the month and publishes to Telegram. In a chat, all of that is gone next week.
 
 **"Anyone can build this in a weekend. What's your moat?"**
@@ -25,7 +34,7 @@ Pattern: **answer in one sentence → one fact or number → stop.** If you don'
 (If they push: the judge was an AI and the sample was 5 posts. Say so. Honesty beats a big claim.)
 
 **"Do you have users?"**
-> Yes: [FILL: X] sign-ups, [FILL: Y] brands and [FILL: Z] posts published, all checkable in the database. [FILL: one named user and what they did.]
+> Not yet. The product went live Friday night, and every account so far is my own testing. I launch to UzTech tonight, with a goal of 30 real users by Sunday noon. [Before the final: replace with real numbers from `/admin`.]
 
 **"What did you build in 48 hours vs before?"**
 > Everything. The repo started on Friday at 18:00, and the commit history shows it: [FILL: number] commits.
@@ -35,7 +44,7 @@ Pattern: **answer in one sentence → one fact or number → stop.** If you don'
 > It can't post without a human. The database blocks scheduling until a post is approved, and only the server can publish.
 
 **"Why will you keep building this?"**
-> I need it myself for UzTech and my own brand. [FILL: next 30 days, e.g. "Onboard 20 UzTech members and turn on payments."]
+> I need it myself for UzTech and my own brand. Next 30 days: onboard UzTech members and founders, and take the first payments through taps.
 
 **"How big is the market?"**
 > About 160,000 Telegram channels in Uzbekistan. At $9 a month that's about $17M a year if every channel paid. We count 20% as our real market, about $3.5M, and aim for 1,000 paying brands first, about $108K a year.
@@ -49,7 +58,7 @@ Pattern: **answer in one sentence → one fact or number → stop.** If you don'
 (Note: 115,000 soʻm is about $9.49 at today's rate. Say "about".)
 
 **"Why are you solo?"**
-> AI let me build the whole loop alone in 48 hours. For growth, I'm looking for a co-founder who knows marketing deeply.
+> AI let me build the whole loop alone in 48 hours. I'll keep running it the same way: one person, with AI doing the heavy work.
 
 **"What's the hardest technical part?"**
 > Making the AI not sound like AI: input-first drafts, three options, rules learned from edits, and code checks instead of the AI grading itself.
@@ -62,7 +71,7 @@ You can answer in Uzbek. Keep the same pattern: one sentence, one fact, stop.
 
 ## Things never to say
 
-- That you created the SMM course. **It's Edfix's course. You studied it and applied it to UzTech.**
-- Features that aren't live as if they were (native LinkedIn posting, which was skipped Sat 13:00, and Payme/Click checkout). LinkedIn today is "copy and open" plus "mark as posted". Say "next". The MCP server shipped Sat (commit 22b6d52). **Try it once from Claude yourself before you claim it on stage.**
+- Courses as your credentials. Your credential is running communities: Kompas (school students, in Tajik) and UzTech.
+- Features that aren't live as if they were (native LinkedIn posting, which was skipped Sat 13:00, and payments: you take them through taps., no checkout built in the app). LinkedIn today is "copy and open" plus "mark as posted". Say "next". The MCP server shipped Sat (commit 22b6d52). **Try it once from Claude yourself before you claim it on stage.**
 - Numbers you can't show.
 - "We have no competitors."

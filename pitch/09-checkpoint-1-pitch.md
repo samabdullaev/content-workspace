@@ -11,19 +11,18 @@ Deck: "Postbrain pitch deck" (Claude artifact). It's in the organizers' order, p
 | 0:20–0:50 | **Problem** | "Every week, founders explain their brand to AI from scratch. The draft sounds like everyone. The corrections are gone next week. And the work is scattered: notes, chats, spreadsheets, posting by hand in Telegram. I see this every week running content for UzTech." |
 | 0:50–1:20 | **Solution (the loop)** | "Postbrain is one place for the whole loop. A brand brain, post types, a month plan, raw notes, three drafts. Steps six and seven are the heart: **your edit becomes a rule.** Then you approve and it publishes to Telegram." |
 | 1:20–1:30 | **It learns from every edit** | Read the rule out loud. "This is a real rule it learned from my UzTech edit." |
-| 1:30–3:30 | **Demo → switch to the live site** | Brand brain → Calendar ("Ready for you") → open a post → 3 drafts → cut the ending → **rule appears, accept, pause** → approve → publish → show your phone. At a table you can go slower than on stage and let them click. |
-| 3:30–3:50 | **Market** | "About 25 million Telegram users in Uzbekistan and 160,000 channels. If one in five is run by its owner without an SMM team, that's 32,000 customers. An agency starts at about $205 a month. We charge $9." |
-| 3:50–4:10 | **Business model** | "Free for one brand, Creator $9, Team $29. Plans come with monthly AI credits, so cost stays under the price. Three drafts cost us about 4 cents. Creator is free in beta until 31 January." |
-| 4:10–4:30 | **Results so far** | Honest: "It's live. [3] sign-ups and [4] brands so far, mostly testing. I launch to UzTech tonight. My goal is 30 real users and posts from four brands by tomorrow noon." |
+| 1:30–3:30 | **Demo → switch to the live site** | Run **Scenario A** in `06-demo.md` (exact clicks and text). At a table you can go slower than on stage and let them click. |
+| 3:30–3:50 | **Market** | "About 25 million Telegram users in Uzbekistan and 160,000 channels. Our customers are people who run their own channel without an SMM team, and emerging founders, who often build several startups at once, each one a brand. Counting channels alone, that's about 32,000 customers. An agency starts at about $205 a month. We charge $9." |
+| 3:50–4:10 | **Business model** | "Free for one brand, Creator $9, Team $29. Plans come with monthly AI credits, so cost stays under the price. Three drafts cost us about 4 cents. Creator is free in beta until 31 January. Payments go through taps., so there's no checkout to build." |
+| 4:10–4:30 | **Results so far** | "It's live, end to end. No outside users yet: every account so far is my own testing. I launch to UzTech tonight. My goal is 30 real users by tomorrow noon." |
 | 4:30–4:50 | **Progress** | "Since Friday 18:00: 89 commits. Brand brain, planning, drafts, rule learning, Telegram publishing, autopilot, market research, review links, and an MCP server so Claude can use the brand brain." |
-| 4:50–5:05 | **Team** | "It's just me. I'm a software engineer, and I run content for UzTech. I studied the Edfix SMM course and applied it there. I'm looking for a co-founder who lives in marketing." |
-| 5:05–5:20 | **What's next** | "Next: real users from UzTech and the founders here, Click and Payme checkout before the beta ends, then native LinkedIn posting." |
-| 5:20–10:00 | **Three questions** | Ask them, **write the answers down**, and don't defend. If they ask something first, answer it in one sentence plus one fact. |
+| 4:50–5:05 | **Team** | "It's just me. I'm a software engineer, and I've run communities for years. Before UzTech, we ran Kompas, a Telegram community that guided school students, in Tajik. I'll keep running Postbrain myself, with AI doing the heavy work." |
+| 5:05–5:20 | **What's next** | "Next: real users from UzTech and the founders here, payments through taps. before the beta ends, then native LinkedIn posting." |
+| 5:20–10:00 | **Three questions** | 1. "Is this a good project? Would you use it, or tell a founder to? What's weakest?" 2. "Would people pay? Who first, and how much?" 3. "How do we stay different from Claude Projects and Skills, ChatGPT Projects, Gemini Gems or Grok as they get better?" **Write the answers down.** If they turn question 3 back on you, use the long answer in `05-qa-prep.md`. |
 
 ## Before you sit down (5 min)
 
-- [ ] **Update the Results slide numbers** if anything changed. Ideally publish one real post first, so "posts published" isn't 0.
-- [ ] [CHECK] Team slide says "Software engineer". Change it in the deck if that's not your title.
+- [ ] Run Scenario A once yourself, up to the Approve step (`06-demo.md`).
 - [ ] Live site open in a second tab, logged in to the demo account, on the UzTech brand.
 - [ ] Telegram open on your phone.
 - [ ] Pen and paper for their answers.
@@ -32,7 +31,7 @@ Deck: "Postbrain pitch deck" (Claude artifact). It's in the organizers' order, p
 
 - **"Just show me the product."** Skip to the demo, then go to Results and the questions.
 - **"What's different from ChatGPT?"** "A chat writes a post. Postbrain runs the channel: memory, rules from your edits, a month plan and publishing."
-- **"Do you have users?"** "Not real ones yet. That's my main question for you: how do I get 30 by tomorrow?"
+- **"Do you have users?"** "Not yet. Every account so far is my own testing. I launch to UzTech tonight, with a goal of 30 by tomorrow noon. How would you get there?"
 
 ## Scoring: what they likely look for
 
