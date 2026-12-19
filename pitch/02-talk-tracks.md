@@ -68,10 +68,10 @@ Each part is one slide. The demo is live; the slide behind it is just the URL.
 > And Postbrain proposes a rule: "Never end with a motivational wrap-up." I accept it. *(pause)* Every next draft follows it.
 > Approve, publish. It's live on Telegram.
 
-**4. Market and customers [2:00–2:25]** *(who pays, how many)*
-> Telegram is where business happens in Uzbekistan. [MARKET: Telegram users in Uzbekistan, with source]
-> Our first customers are founders, creators and community leaders who post for their own brands. [MARKET: number of target customers, from `research/market.md`]
-> We start in Uzbekistan, then Central Asia, where Telegram is just as big.
+**4. Market and customers [2:00–2:25]** *(who pays, how many; sources in `research/market.md`)*
+> Uzbekistan has about 25 million Telegram users and 160,000 Telegram channels.
+> Our customers are founders, creators and community leaders who run their own channel without an SMM team. If one channel in five is one of them, that's 32,000 customers.
+> An SMM agency in Tashkent starts at about $205 a month. We charge $9.
 
 **5. Business model [2:25–2:40]** *(how we make money)*
 > Free for one brand. $9 a month for three brands. $29 for teams.
@@ -92,7 +92,7 @@ Each part is one slide. The demo is live; the slide behind it is just the URL.
 **Close [3:45–3:50]**
 > Postbrain: a content brain that gets more like you every week. Thank you.
 
-**If you're running long, cut in this order:** the Central Asia sentence → the "Next month" list down to one item → the margin sentence. **Never cut the demo's rule moment or the results.**
+**If you're running long, cut in this order:** the agency-price sentence → the "Next month" list down to one item → the margin sentence. **Never cut the demo's rule moment or the results.**
 
 **Slide order for the deck (one slide per part):**
 1. Problem → 2. Solution (the loop) → 3. Demo (URL only) → 4. Market → 5. Pricing → 6. Results (live numbers) → 7. Team → 8. Next + URL + demo login.
@@ -120,4 +120,4 @@ Use these as blocks. Answer what they asked, then stop.
 
 **Moat (be honest).** The code can be copied. What's hard to copy: distribution through UzTech and my audience, a local fit (Uzbek, Telegram, local pricing and later Payme/Click), and over time each brand's learned rules and history. Switching means losing your brain.
 
-**Competitors.** Typa and Imagine (YC) proved founders pay for AI that writes in their voice. They don't do Uzbek, Telegram or several brands. PostAxis and SMMplanner move posts but don't decide what to say. Short version: **"They move posts. We decide what to say."**
+**Competitors.** Global tools like Taplio and Supergrow sell AI writing for LinkedIn creators (Taplio says 12k+ creators and teams, Supergrow says 800+ paid users; these are their own claims). Typa and Imagine (YC) do voice-matched writing. None of them do Uzbek, Telegram or several brands. (Don't say "Typa and Imagine proved founders pay": they publish no numbers.) PostAxis and SMMplanner move posts but don't decide what to say. Short version: **"They move posts. We decide what to say."**

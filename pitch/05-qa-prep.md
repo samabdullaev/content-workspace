@@ -37,7 +37,15 @@ Pattern: **answer in one sentence → one fact or number → stop.** If you don'
 > I need it myself for UzTech and my own brand. [FILL: next 30 days, e.g. "Onboard 20 UzTech members and turn on payments."]
 
 **"How big is the market?"**
-> Telegram is the main channel for businesses in Uzbekistan, and global tools ignore it. We start with founders and communities here, then Central Asia. [FILL: only use a market number if you have a source.]
+> About 160,000 Telegram channels in Uzbekistan. At $9 a month that's about $17M a year if every channel paid. We count 20% as our real market, about $3.5M, and aim for 1,000 paying brands first, about $108K a year.
+(Sources and the "don't use" list: `research/market.md`. **Don't** use 1.24M small businesses as the market: most are farms.)
+
+**"Why not Kazakhstan or Russia first?"**
+> Uzbekistan has far more Telegram channels: about 160,000, against 14,000 in Kazakhstan and 4,000 in Kyrgyzstan (TGStat via Daryo, 2024). We start where the channels are.
+
+**"Is $9 too cheap / too expensive?"**
+> Local schedulers cost about $6–7 and write nothing. The cheapest SMM agency package we found starts at about $205 a month. $9 sits in between, close to the tools people already pay for.
+(Note: 115,000 soʻm is about $9.49 at today's rate. Say "about".)
 
 **"Why are you solo?"**
 > AI let me build the whole loop alone in 48 hours. For growth, I'm looking for a co-founder who knows marketing deeply.
@@ -54,6 +62,6 @@ You can answer in Uzbek. Keep the same pattern: one sentence, one fact, stop.
 ## Things never to say
 
 - That you created the SMM course. **It's Edfix's course. You studied it and applied it to UzTech.**
-- Features that aren't live as if they were (LinkedIn publishing, Payme/Click checkout, the MCP server until it ships). Say "next".
+- Features that aren't live as if they were (LinkedIn publishing, Payme/Click checkout). Say "next". The MCP server shipped Sat (commit 22b6d52). **Try it once from Claude yourself before you claim it on stage.**
 - Numbers you can't show.
 - "We have no competitors."

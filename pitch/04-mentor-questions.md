@@ -15,7 +15,7 @@ Roles are from si-hackathon.uz. Check their LinkedIn for 2 minutes before you go
 
 ### Fakhriddin Yusupov: Founder & CEO, Delever
 **Goal:** find out if Postbrain fits a Delever challenge and what they'd want to see.
-Delever's challenges include **"AI content for products"** and **"Business inside AI agents (MCP…)"**. Postbrain writes product content, and it has an MCP server in progress.
+Delever's challenges include **"AI content for products"** and **"Business inside AI agents (MCP…)"**. Postbrain writes product content, and its MCP server (API keys + brand brain tools) shipped on Saturday.
 - "Does a tool that plans and writes a restaurant's Telegram content count for your 'AI content for products' challenge?"
 - "If I show Postbrain working from inside Claude through MCP, does that fit 'business inside AI agents'?"
 - "Would one Delever restaurant brand try it this weekend?" (a real user)

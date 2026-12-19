@@ -34,7 +34,7 @@ Take a screenshot of `/admin` at Sun 08:00 and 13:00 for the deck.
 
 The organizers suggest 8 parts: problem, solution, demo, market and customers, business model, hackathon results, team, what's next. The Claude deck "Postbrain pitch deck" has 11 slides in a different order, so:
 - [ ] **Reorder to the 8 parts**, one slide each (map in `02-talk-tracks.md`, 4-minute section).
-- [ ] **Add a Market slide.** None exists yet. Numbers will come from `research/market.md`.
+- [ ] **Add a Market slide.** Use the 3-line slide version in `research/market.md` §(a), with the sources in small print.
 - [ ] **Add a Team slide.** None exists yet. Sam: role, UzTech, Edfix course studied and applied, built solo; looking for a marketing co-founder.
 - [ ] Merge "Why not just a chat?" and "It learns from every edit" into the Solution slide or drop them. The demo shows both.
 - [ ] Turn "Campaigns" and "Built in 48 hours" into lines on other slides. Add Saturday's features (autopilot, market research, insights, the Telegram bot hub, review links) as **one** line.
