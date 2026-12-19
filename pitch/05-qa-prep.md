@@ -18,10 +18,11 @@ Pattern: **answer in one sentence → one fact or number → stop.** If you don'
 > Founders who run their own content. It's free for one brand, $9 a month for three, and $29 for teams. Local schedulers cost about $6–7 without any AI. [FILL if you have one: "One person has already pre-paid."]
 
 **"How much does the AI cost you?"**
-> About 6 cents for three drafts and 4 cents to set up a brand. Each user has a daily limit of 60 AI actions, and every call is logged.
+> About 4 cents for three drafts. A fully active brand costs us about $3 to $5.60 a month, so plans come with monthly AI credits and stay above cost. Every call is logged.
 
 **"Is the Uzbek actually good?"**
-> [FILL: answer from a real test. e.g. "UzTech members read 5 Uzbek drafts and said X."] We also keep a list of AI-sounding phrases in Uzbek, built from real edits.
+> We tested it on real UzTech posts. In a blind comparison, our model scored 4.4 out of 5 for correct Uzbek. [FILL if you get one: what a real UzTech reader said.] It also learns from every edit you make in Uzbek.
+(If they push: the judge was an AI and the sample was 5 posts. Say so. Honesty beats a big claim.)
 
 **"Do you have users?"**
 > Yes: [FILL: X] sign-ups, [FILL: Y] brands and [FILL: Z] posts published, all checkable in the database. [FILL: one named user and what they did.]
@@ -62,6 +63,6 @@ You can answer in Uzbek. Keep the same pattern: one sentence, one fact, stop.
 ## Things never to say
 
 - That you created the SMM course. **It's Edfix's course. You studied it and applied it to UzTech.**
-- Features that aren't live as if they were (LinkedIn publishing, Payme/Click checkout). Say "next". The MCP server shipped Sat (commit 22b6d52). **Try it once from Claude yourself before you claim it on stage.**
+- Features that aren't live as if they were (native LinkedIn posting, which was skipped Sat 13:00, and Payme/Click checkout). LinkedIn today is "copy and open" plus "mark as posted". Say "next". The MCP server shipped Sat (commit 22b6d52). **Try it once from Claude yourself before you claim it on stage.**
 - Numbers you can't show.
 - "We have no competitors."

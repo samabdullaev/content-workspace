@@ -4,7 +4,7 @@
 
 - **Short sentences.** One idea per sentence. If you need "and" twice, split it.
 - **Everyday words.** Say "use" not "leverage", "help" not "empower", "tool" not "solution", "brand" not "brand identity".
-- **Numbers over adjectives.** "6 cents per draft" beats "very cheap". "Live today" beats "fully functional".
+- **Numbers over adjectives.** "4 cents for three drafts" beats "very cheap". "Live today" beats "fully functional".
 - **Say what it does, not what it is.** "It turns your edits into rules" beats "an AI-powered learning engine".
 - **Use "I" for the build.** You built it solo. Use "we" only for you and your users.
 - **Pause after the main line.** Count to two after "Your edit becomes a rule."

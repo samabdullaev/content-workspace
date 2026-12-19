@@ -17,8 +17,8 @@
 
 | Step | Show | Say (short) |
 |---|---|---|
-| 1 | Brand → brain | "UzTech's brand brain: voice, audience, and what it never says." |
-| 2 | Calendar (month plan) | "AI planned the month from our post types and upcoming events." |
+| 1 | Brand brain | "UzTech's brand brain: voice, audience, and what it never says." |
+| 2 | Calendar (the brand's main page now, with "Ready for you" on top) | "AI planned the month from our post types and upcoming events. Autopilot left these drafts ready for me." |
 | 3 | Open a post → generate drafts | "Raw notes in. Three options out: typical, bold, rare." |
 | 4 | Pick one, delete the closing paragraph, save | "I delete the ending. We never end with a lecture." |
 | 5 | **Proposed rule appears → Accept** | "It learned that. Every next draft follows it." **Pause here.** |

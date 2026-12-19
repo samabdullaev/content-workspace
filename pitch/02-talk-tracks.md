@@ -75,7 +75,8 @@ Each part is one slide. The demo is live; the slide behind it is just the URL.
 
 **5. Business model [2:25–2:40]** *(how we make money)*
 > Free for one brand. $9 a month for three brands. $29 for teams.
-> Local schedulers cost about $6–7 and don't write anything. AI costs us about 6 cents for three drafts, so the margin is healthy.
+> Each plan comes with monthly AI credits, so our costs stay below the price. Three drafts cost us about 4 cents.
+> Everyone gets Creator free during the beta, until 31 January.
 
 **6. Hackathon results [2:40–3:10]** *(users, feedback, first sales)*
 > I built it in 48 hours, and it's live.
@@ -87,7 +88,7 @@ Each part is one slide. The demo is live; the slide behind it is just the URL.
 > I built everything solo. Next, I'm looking for a co-founder who lives in marketing.
 
 **8. What's next [3:25–3:45]** *(plan after the hackathon)*
-> Next month: onboard [FILL: N] UzTech members, add Click and Payme checkout, LinkedIn publishing, and a Telegram bot that turns voice notes into posts.
+> Next month: onboard [FILL: N] UzTech members, turn on Click and Payme checkout before the beta ends on 31 January, and post natively to LinkedIn.
 
 **Close [3:45–3:50]**
 > Postbrain: a content brain that gets more like you every week. Thank you.
@@ -114,9 +115,13 @@ Use these as blocks. Answer what they asked, then stop.
 
 **Stack.** Next.js 16, Supabase with row-level security on every table, Claude Opus 5.5 on the server only, Telegram Bot API, Vercel in Frankfurt next to the database. Scheduled posts go out through a database cron job every minute. Publishing rules live in the database: you can't schedule without approving first.
 
-**Costs.** Brand onboarding is about $0.04. Three drafts are about $0.06. A market research run is about $0.38. Each user has a daily cap of 60 AI actions, and every call is logged.
+**Costs and credits.** Three drafts cost about $0.04 and brand onboarding about $0.04. A market research run costs about $0.38. One active brand costs about $5.60 a month in AI today, and about $2.95 after this morning's cost cuts (caching, Haiku for small jobs, batch runs for autopilot). That's why plans use monthly credits: Free 30, Creator 300, Team 1,200. A draft is 1 credit, a month plan 2, an autopilot run 6 and market research 8. Every call is logged.
 
-**Autopilot.** It runs weekly for each brand. It logs views of published public Telegram posts (approximate, read from the public page). It refreshes market research and scans for news, events and holidays. It keeps the next 14 days planned as suggestions. It learns from what worked.
+**Uzbek quality.** We compared Opus 5.5 and Sonnet 5.5 blind on 5 real UzTech and Saydly posts. Opus won all 5 and scored 4.4/5 on Uzbek correctness. Caveat: the judge was also an AI, and 5 posts is a small sample. Present it as an internal check, not proof.
+
+**AI agents (MCP).** Founders who already use Claude or another agent can connect it to Postbrain with an API key. The agent gets 11 tools, including reading the brand brain and drafting in the brand's voice. When the user corrects the agent, it can send that back as a proposed rule. Postaxis has an agent API too but no built-in AI writing.
+
+**Autopilot.** It runs every 2 weeks on Creator and every week on Team (it's off on Free). It logs views of published public Telegram posts (approximate, read from the public page). It refreshes market research and scans for news, events and holidays. It keeps the next 14 days planned as suggestions. It learns from what worked.
 
 **Moat (be honest).** The code can be copied. What's hard to copy: distribution through UzTech and my audience, a local fit (Uzbek, Telegram, local pricing and later Payme/Click), and over time each brand's learned rules and history. Switching means losing your brain.
 

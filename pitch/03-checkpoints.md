@@ -6,6 +6,39 @@ Your notes: mentors "want the project to succeed, not the founder to feel good."
 
 ---
 
+## Checkpoint 1 brief (updated Sat 12:40): read this first
+
+### Live numbers (production database, 12:40)
+| Sign-ups | Brands | Users with a brand | Posts published to Telegram | AI actions |
+|---|---|---|---|---|
+| 3 (all today) | 4 | 2 | **0** | 38 |
+
+[CHECK: who the 3 sign-ups are. If they're you and the demo account, say "no outside users yet". Never present test accounts as users.]
+
+### Do before 14:00 (about 30 min)
+1. **Publish one real post from production to a real Telegram channel** (UzTech, or your own test channel). Zero posts have gone out from the live app yet, so publishing is the demo's last step and it's untested on production. It also turns "posts published" from 0 to 1.
+2. Run the demo click path once on the live site (`06-demo.md`). The navigation changed at 12:25: **the Calendar is now the brand's main page**, with "Ready for you" on top. Market moved under Insights, and Settings is one hub.
+3. Write your 3 questions on paper (below).
+
+### Honest traction line for the checkpoint
+> "The product is live. I'm launching it to UzTech tonight. My goal is 30 real sign-ups and posts from 4 brands by tomorrow noon. How would you get there?"
+
+That turns your weakest point into a question for them.
+
+### New since this morning (one line each, only if asked)
+- **Pricing uses credits now:** Free (1 brand, 30 credits), Creator $9 (3 brands, 300 credits, autopilot every 2 weeks), Team $29 (10 brands, 1,200 credits, weekly autopilot). Creator is free for everyone until 31 Jan.
+- **Autopilot** checks results, scans the market and keeps the next two weeks drafted. It never publishes on its own.
+- **AI agents (MCP):** connect Claude or another agent with an API key; 11 tools, and it learns from your corrections there too.
+- **Uzbek check:** in a blind test on 5 real posts, our model scored 4.4/5 for correct Uzbek (the judge was an AI and the sample is small).
+- **LinkedIn:** copy and open plus "mark as posted". Native posting was skipped for now.
+
+### Your 3 questions (in this order)
+1. "Which part should I show for all 4 minutes, and what should I cut?"
+2. "I have 0 outside users right now. What's the fastest way to get 30 real ones by tomorrow noon?"
+3. "Creator is free until 31 January. Is that smart for a hackathon, or should I ask for a small founding-member payment now?"
+
+---
+
 ## Checkpoint 1: Sat 19 Dec, 14:00–17:00
 
 **After this, the team and the idea are fixed.** Decide now if you want to add a teammate, for example someone to handle sign-ups and outreach while you build.
@@ -29,7 +62,7 @@ Your notes: mentors "want the project to succeed, not the founder to feel good."
 
 1. "Which part of this would you cut, and which part would you show for all 4 minutes?"
 2. "The jury counts verified users. What's the fastest way to get 30 real sign-ups by tomorrow noon?"
-3. "Is $9 a month right for founders in Uzbekistan, or should the first ask be smaller, like a paid founding-member pre-order?"
+3. "Is $9 a month right for founders in Uzbekistan, or should the first ask be smaller, like a paid founding-member pre-order?" (Note: Creator is free in beta until 31 Jan.)
 4. "Does 'learns your voice from your edits' come across in 10 seconds, or do I need a different line?"
 5. "Who's the first person here I should show this to?" (ask for a name)
 
