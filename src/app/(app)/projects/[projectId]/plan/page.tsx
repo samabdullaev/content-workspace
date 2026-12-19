@@ -32,14 +32,15 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
   const [items, suggestions, rubrics, channels, membership] = await Promise.all([
     supabase
       .from("content_items")
-      .select("id, title, status, planned_for, rubric_id, channel_id, raw_input, scheduled_at, recurrence_id, draft_options(chosen), recurrence:recurrences(every, weekdays)")
+      .select("id, title, status, planned_for, rubric_id, channel_id, raw_input, scheduled_at, published_at, recurrence_id, draft_options(chosen), recurrence:recurrences(every, weekdays)")
       .eq("project_id", projectId)
       .eq("is_suggestion", false)
       .is("parent_id", null)
       .neq("status", "archived")
-      // Undated posts, posts planned this month, and posts scheduled to go out this month (they sit on their send day).
+      // Undated posts, posts planned this month, posts scheduled to go out this month and posts that went out this
+      // month (both sit on their send day, see dayOf).
       .or(
-        `planned_for.is.null,and(planned_for.gte.${start},planned_for.lte.${end}),and(status.eq.scheduled,scheduled_at.gte."${brandMidnightUtc(start)}",scheduled_at.lt."${brandMidnightUtc(nextStart)}")`,
+        `planned_for.is.null,and(planned_for.gte.${start},planned_for.lte.${end}),and(status.eq.scheduled,scheduled_at.gte."${brandMidnightUtc(start)}",scheduled_at.lt."${brandMidnightUtc(nextStart)}"),and(status.eq.published,published_at.gte."${brandMidnightUtc(start)}",published_at.lt."${brandMidnightUtc(nextStart)}")`,
       )
       .order("planned_for", { ascending: true, nullsFirst: false }),
     supabase

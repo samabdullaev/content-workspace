@@ -8,7 +8,7 @@ export type Role = Database["public"]["Enums"]["member_role"];
 
 export type Item = Pick<
   Tables["content_items"]["Row"],
-  "id" | "title" | "status" | "planned_for" | "rubric_id" | "channel_id" | "raw_input" | "scheduled_at" | "recurrence_id"
+  "id" | "title" | "status" | "planned_for" | "rubric_id" | "channel_id" | "raw_input" | "scheduled_at" | "published_at" | "recurrence_id"
 > & {
   draft_options: { chosen: boolean }[];
   /** The repeat rule this post belongs to (embedded from recurrences), for the ↻ label. */
@@ -49,9 +49,13 @@ export function brandTimeOf(timestamp: string) {
   return new Date(new Date(timestamp).getTime() + BRAND_UTC_OFFSET_HOURS * 3_600_000).toISOString().slice(11, 16);
 }
 
-/** The day a post sits on: scheduled posts sit on their send day, everything else on planned_for. */
-export function dayOf(item: Pick<Item, "status" | "planned_for" | "scheduled_at">): string | null {
+/**
+ * The day a post sits on: scheduled posts on their send day, published posts on the day they went out,
+ * everything else on planned_for. (A post planned for the 23rd and published on the 19th sits on the 19th.)
+ */
+export function dayOf(item: Pick<Item, "status" | "planned_for" | "scheduled_at"> & Partial<Pick<Item, "published_at">>): string | null {
   if (item.status === "scheduled" && item.scheduled_at) return brandDayOf(item.scheduled_at);
+  if (item.status === "published" && item.published_at) return brandDayOf(item.published_at);
   return item.planned_for;
 }
 

@@ -19,6 +19,7 @@
     "test:slots": "npx -y tsx --test tests/slot-fill.test.mjs",
     "test:setup": "npx -y tsx --test tests/setup-checks.test.mjs",
     "test:published": "npx -y tsx --test tests/published-ideas.test.mjs",
+    "test:plan-day": "npx -y tsx --test tests/plan-day.test.mjs",
     "test:autopilot": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/autopilot.test.mjs",
     "db:apply": "bash -c 'export SUPABASE_DB_PASSWORD=$(grep ^SUPABASE_DB_PASSWORD= .env.local | cut -d= -f2-) && npx -y supabase db push --remote --yes </dev/null && npm run db:types </dev/null'"
   },
