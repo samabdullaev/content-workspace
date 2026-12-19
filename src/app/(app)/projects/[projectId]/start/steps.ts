@@ -44,7 +44,7 @@ export type SetupState = {
   /** History import: the newest run, and the newest run that learned something. */
   history: { latest: HistoryRunView | null; learned: HistoryRunView | null; savedSnippets: string[] };
   post:
-    | (Pick<Tables["content_items"]["Row"], "id" | "title" | "raw_input" | "body" | "status" | "channel_id" | "rubric_id" | "updated_at"> & {
+    | (Pick<Tables["content_items"]["Row"], "id" | "title" | "raw_input" | "body" | "status" | "channel_id" | "rubric_id" | "updated_at" | "learned_at"> & {
         options: Pick<Tables["draft_options"]["Row"], "id" | "label" | "body" | "chosen">[];
         rules: (Pick<Tables["brand_rules"]["Row"], "id" | "kind" | "text" | "evidence" | "status">)[];
       })

@@ -419,6 +419,7 @@ export function LearnedFromEdit({ projectId, post }: { projectId: string; post: 
   const { refresh } = useStartNav(projectId);
   const t = useT();
   const [waiting, setWaiting] = useState(false);
+  const [nothingLearned, setNothingLearned] = useState(false);
   const proposed = post.rules.filter((r) => r.status === "proposed");
   const answered = post.rules.filter((r) => r.status !== "proposed");
   const hasRules = post.rules.length > 0;
@@ -426,11 +427,14 @@ export function LearnedFromEdit({ projectId, post }: { projectId: string; post: 
   useEffect(() => {
     const started = Number(window.sessionStorage.getItem(learningKey(post.id)) ?? 0);
     const left = started + LEARN_WAIT_MS - Date.now();
-    if (hasRules || left <= 0) {
+    // Learning finished after this edit was sent (post.learned_at), with or without rules.
+    const finished = started > 0 && post.learned_at !== null && Date.parse(post.learned_at) >= started - 2000;
+    if (hasRules || finished || left <= 0) {
       window.sessionStorage.removeItem(learningKey(post.id));
       // Reading browser storage is a sync with an external system, so it belongs in an effect.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setWaiting(false);
+      setNothingLearned(finished && !hasRules);
       return;
     }
     setWaiting(true);
@@ -444,8 +448,15 @@ export function LearnedFromEdit({ projectId, post }: { projectId: string; post: 
       window.clearInterval(tick);
       window.clearTimeout(stop);
     };
-  }, [hasRules, post.id, refresh]);
+  }, [hasRules, post.id, post.learned_at, refresh]);
 
+  if (nothingLearned)
+    return (
+      <p className="flex items-center gap-2 rounded-2xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
+        <AiMark className="size-5" />
+        {t("Nothing new to learn from this edit: it already fits your brand's voice.")}
+      </p>
+    );
   if (!hasRules && !waiting) return null;
 
   return (

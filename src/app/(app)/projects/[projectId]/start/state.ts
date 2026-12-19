@@ -9,7 +9,7 @@ import { STEP_IDS, type SetupState, type StepId } from "./steps";
 
 // Everything the setup journey shows is read from the database here; no progress is stored anywhere.
 
-const ITEM_COLUMNS = "id, title, raw_input, body, status, channel_id, rubric_id, updated_at";
+const ITEM_COLUMNS = "id, title, raw_input, body, status, channel_id, rubric_id, updated_at, learned_at";
 const WORKING = ["drafting", "in_review", "approved"] as const;
 
 export async function loadSetupState(projectId: string, requestedItem: string | null): Promise<SetupState> {

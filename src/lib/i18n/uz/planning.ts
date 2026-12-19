@@ -770,4 +770,5 @@ export const planning: Record<string, string> = {
 "Skip all": "Hammasini oʻtkazib yuborish",
   "Ideas skipped. You can plan again any time.": "Gʻoyalar oʻtkazib yuborildi. Istalgan vaqt qayta rejalashtirishingiz mumkin.",
   "Couldn't restore those ideas.": "Bu gʻoyalarni qaytarib boʻlmadi.",
+  "Nothing new to learn from this edit: it already fits your brand's voice.": "Bu tahrirdan yangi narsa oʻrganilmadi: u brendingiz ovoziga allaqachon mos.",
 };

@@ -239,6 +239,10 @@ export async function learnFromFirstEditLater(projectId: string, itemId: string)
       try {
         const result = await learnFromEdit(projectId, itemId);
         if (result.error) console.error("start: learning from the first edit failed", result.error);
+        // Done either way (rules or "nothing to learn"): the approve screen stops waiting when it sees this.
+        const supabase = await createClient();
+        const { error } = await supabase.from("content_items").update({ learned_at: new Date().toISOString() }).eq("id", itemId).eq("project_id", projectId);
+        if (error) console.error("start: saving learned_at failed", error.message);
       } catch (error) {
         console.error("start: learning from the first edit failed", error);
       }
