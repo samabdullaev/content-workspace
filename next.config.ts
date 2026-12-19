@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
     return [{ source: "/projects/:projectId", destination: "/projects/:projectId/home", permanent: false }];
   },
   partialPrefetching: true,
+  experimental: {
+    // Revisiting a page within 30s reuses what the browser already has (instant back-and-forth).
+    // Saving anything still refreshes it: server actions call revalidatePath, which clears this cache.
+    staleTimes: { dynamic: 30 },
+  },
   turbopack: {
     rules: {
       "*.css": {
