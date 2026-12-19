@@ -11,6 +11,8 @@ import { Button } from "@/components/ui/button";
 import { moveStatus } from "../items/[itemId]/actions";
 import { TelegramWizard, type WizardTarget } from "../channels/telegram-wizard";
 import { publishFirstPost } from "./actions";
+import { planFirstMonthLater } from "./month-actions";
+import { monthPlanningKey } from "./step-month";
 import { ErrorLine, StepFrame, useStartNav } from "./step-frame";
 import { LearnedFromEdit, PostPreview } from "./step-post";
 import type { SetupState } from "./steps";
@@ -46,8 +48,11 @@ export function StepPublish({ state }: { state: SetupState }) {
         setError(undefined);
         const result = await moveStatus(projectId, post.id, "in_review", to);
         if (result.error) return setError(result.error);
-        if (to === "drafting") go("post", post.id);
-        else refresh();
+        if (to === "drafting") return go("post", post.id);
+        // Approved: plan the first month in the background now, so the last step has nothing to wait for.
+        const planning = await planFirstMonthLater(projectId);
+        if (!planning.error) window.sessionStorage.setItem(monthPlanningKey(projectId), String(Date.now()));
+        refresh();
       });
     return (
       <StepFrame

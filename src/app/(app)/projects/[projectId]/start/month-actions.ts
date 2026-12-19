@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
 import { z } from "zod";
 import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
@@ -61,4 +62,28 @@ export async function planFirstMonth(projectId: string): Promise<MonthPlanResult
   const autopilot = await startAutopilot(projectId);
   revalidatePath(`/projects/${projectId}/start`);
   return { planned: "count" in plan ? plan.count : 0, month, autopilot };
+}
+
+/**
+ * The same plan, started after the response: setup calls this when the first post is approved, so "Your first month"
+ * is usually done by the time the founder gets there (planning takes ~30 s). The step shows progress until then.
+ */
+export async function planFirstMonthLater(projectId: string): Promise<{ error?: string }> {
+  if (!z.uuid().safeParse(projectId).success) return { error: "Brand not found." };
+  const supabase = await createClient();
+  const [suggestions, autopilot] = await Promise.all([
+    supabase.from("content_items").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("source", "ai_plan").eq("is_suggestion", true),
+    supabase.from("brand_autopilot").select("last_run_at").eq("project_id", projectId).maybeSingle(),
+  ]);
+  // Already planned (same test as the setup check): nothing to start.
+  if ((suggestions.count ?? 0) > 0 || autopilot.data?.last_run_at) return {};
+  after(async () => {
+    try {
+      const result = await planFirstMonth(projectId);
+      if (result.error) console.error("start: background month plan failed", result.error);
+    } catch (error) {
+      console.error("start: background month plan failed", error);
+    }
+  });
+  return {};
 }

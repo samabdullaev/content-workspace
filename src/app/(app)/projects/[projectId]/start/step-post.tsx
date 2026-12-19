@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { findSlots } from "@/lib/ai/style";
 import { PLATFORMS, RUBRIC_COLOR_STYLES, RULE_KIND_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { chooseOption, draftOptions, moveStatus, updateItem } from "../items/[itemId]/actions";
@@ -355,6 +356,9 @@ function EditDraft({ state, post }: { state: SetupState; post: Post }) {
         const saved = await updateItem(projectId, post.id, { body });
         if (saved.error) return setError(saved.error);
       }
+      // Approving needs every [slot] filled (same check as approve and publish), so say it here, where it can be fixed.
+      const slots = findSlots(body);
+      if (slots.length > 0) return setError(`Fill these first: ${slots.map((slot) => slot.text).join(" ")}`);
       if (chosen && body.trim() !== chosen.body.trim()) {
         const learning = await learnFromFirstEditLater(projectId, post.id);
         if (!learning.error) window.sessionStorage.setItem(learningKey(post.id), String(Date.now()));

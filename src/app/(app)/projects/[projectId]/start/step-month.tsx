@@ -2,7 +2,7 @@
 
 import { ArrowRightIcon, CalendarRangeIcon, CheckIcon, SparklesIcon } from "lucide-react";
 import Link from "next/link";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { planFirstMonth, type MonthPlanResult } from "./month-actions";
@@ -36,12 +36,46 @@ function Outcome({ ok, children }: { ok: boolean; children: React.ReactNode }) {
   );
 }
 
+/** Set when approving the first post starts the month plan in the background (planFirstMonthLater). */
+export function monthPlanningKey(projectId: string) {
+  return `postbrain:start:month:${projectId}`;
+}
+
+const PLAN_WAIT_MS = 120_000;
+
 export function StepMonth({ state }: { state: SetupState }) {
   const { projectId, month } = state;
   const { go, refresh } = useStartNav(projectId);
   const [result, setResult] = useState<MonthPlanResult | null>(null);
   const [pending, startTransition] = useTransition();
+  // null until the browser says whether a background plan is running (avoids flashing the "Plan" button).
+  const [background, setBackground] = useState<boolean | null>(null);
   const calendar = `/projects/${projectId}/plan`;
+  const isPlanned = month.planSuggestions > 0 || month.autopilot.lastRunAt !== null;
+
+  // While the background plan runs, refresh every few seconds until its ideas show up (or ~2 minutes pass).
+  useEffect(() => {
+    const started = Number(window.sessionStorage.getItem(monthPlanningKey(projectId)) ?? 0);
+    const left = started + PLAN_WAIT_MS - Date.now();
+    if (isPlanned || left <= 0) {
+      window.sessionStorage.removeItem(monthPlanningKey(projectId));
+      // Reading browser storage is a sync with an external system, so it belongs in an effect.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setBackground(false);
+      return;
+    }
+    setBackground(true);
+    const tick = window.setInterval(refresh, 4000);
+    const stop = window.setTimeout(() => {
+      window.clearInterval(tick);
+      window.sessionStorage.removeItem(monthPlanningKey(projectId));
+      setBackground(false);
+    }, left);
+    return () => {
+      window.clearInterval(tick);
+      window.clearTimeout(stop);
+    };
+  }, [isPlanned, projectId, refresh]);
 
   if (!state.brand.onboarded || state.rubrics.length === 0) {
     const needsBrand = !state.brand.onboarded;
@@ -59,6 +93,30 @@ export function StepMonth({ state }: { state: SetupState }) {
     );
   }
 
+  if (background !== false && !isPlanned && !result) {
+    return (
+      <StepFrame
+        step="month"
+        title={background ? "Planning your first month" : "Your first month"}
+        description={
+          background ? "Postbrain started this when you approved your post. It plans the month from your pillars and starts Autopilot. You don't have to wait here." : ""
+        }
+        actions={
+          <>
+            <Button type="button" nativeButton={false} render={<Link href={calendar} />}>
+              <CalendarRangeIcon /> Open the Calendar
+            </Button>
+            <Button type="button" variant="outline" onClick={() => go("done")}>
+              Finish setup <ArrowRightIcon />
+            </Button>
+          </>
+        }
+      >
+        {background ? <Thinking text="Planning the month… about half a minute. The ideas appear on your Calendar." /> : null}
+      </StepFrame>
+    );
+  }
+
   function run() {
     startTransition(async () => {
       const res = await planFirstMonth(projectId);
@@ -68,12 +126,12 @@ export function StepMonth({ state }: { state: SetupState }) {
   }
 
   const planned = result?.planned !== undefined && !result.error;
-  const alreadyPlanned = !result && (month.planSuggestions > 0 || month.autopilot.lastRunAt !== null);
+  const alreadyPlanned = !result && isPlanned;
 
   return (
     <StepFrame
       step="month"
-      title={planned ? `${monthName(result.month!)} is planned` : "Plan your first month"}
+      title={planned ? `${monthName(result.month!)} is planned` : alreadyPlanned ? "Your first month is planned" : "Plan your first month"}
       description={
         planned
           ? "Here's what just happened."
