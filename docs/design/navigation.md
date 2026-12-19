@@ -11,7 +11,7 @@ v2 grouped pages behind four sidebar items with a tab row on each page, so Marke
 ```
 [Brand ▾] 🔔  + New post  ⌘K
 Plan
-  ▦ Calendar     /plan          the brand's main page: "Ready for you" strip on top, then the month
+  ▦ Calendar     /plan          the brand's main page: the month (the "Ready for you" strip was removed 19 Dec, Sam: it took space without helping)
   ⚑ Campaigns    /campaigns
 Insights
   ↗ Results      /results       "This month" cards (planned, published, results, rules) + streak on top
@@ -21,6 +21,9 @@ Brand
   ☰ Pillars      /rubrics
   ➤ Channels     /channels
   ▤ Library      /library
+Automate (also in the Settings hub)
+  ◎ Autopilot    /settings/autopilot
+  ⌁ AI agents    /settings/agents
 ──
 ☑ Finish setup  3/6   /start   (owners/editors; hidden once the six checks pass)
 ⚙ Settings            /projects/:id/settings/general (or /account/profile without a brand)
