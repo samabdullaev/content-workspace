@@ -8,8 +8,14 @@ import type { AutopilotSummary } from "./types";
  * A run cut short (time or budget) is retried within the hour and continues the same run,
  * so it isn't charged again. Any other run is a new one and costs credits.
  */
-export function isContinuation(prev: AutopilotSummary | null): boolean {
-  return prev !== null && !prev.complete;
+/** A partial run can continue without a new charge, but only within 26h of the charged run and at most 30 times. */
+export const CONTINUATION_WINDOW_MS = 26 * 3_600_000;
+export const MAX_CONTINUATIONS = 30;
+
+export function isContinuation(prev: AutopilotSummary | null, now: number = Date.now()): boolean {
+  if (prev === null || prev.complete || !prev.charged_at) return false;
+  const since = now - Date.parse(prev.charged_at);
+  return since >= 0 && since < CONTINUATION_WINDOW_MS && (prev.continuations ?? 0) < MAX_CONTINUATIONS;
 }
 
 /** When the next run is due: the plan's cadence after a complete run, an hour after a partial one. */

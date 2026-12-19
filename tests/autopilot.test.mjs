@@ -61,7 +61,12 @@ test("a partial run continues without a new charge; anything else is a new run",
   const base = skippedSummary(new Date("2026-12-19T10:00:00Z"), "2026-12-14", "x", 0);
   assert.equal(isContinuation(null), false);
   assert.equal(isContinuation(base), false);
-  assert.equal(isContinuation({ ...base, complete: false }), true);
+  // A partial run continues for free only within 26h of the charged run and at most 30 times.
+  const now = Date.parse("2026-12-20T12:00:00Z");
+  assert.equal(isContinuation({ ...base, complete: false }, now), false, "no charged_at: charge again");
+  assert.equal(isContinuation({ ...base, complete: false, charged_at: "2026-12-20T10:00:00Z", continuations: 3 }, now), true);
+  assert.equal(isContinuation({ ...base, complete: false, charged_at: "2026-12-19T09:00:00Z", continuations: 3 }, now), false, "older than 26h");
+  assert.equal(isContinuation({ ...base, complete: false, charged_at: "2026-12-20T10:00:00Z", continuations: 30 }, now), false, "too many continuations");
 });
 
 test("next run follows the plan's cadence after a complete run, an hour after a partial one", () => {

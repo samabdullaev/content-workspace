@@ -57,6 +57,10 @@ export const autopilotSummarySchema = z.object({
   /** Estimated from logged tokens and web searches; approximate. */
   cost_usd: z.number(),
   notes: z.array(z.string()),
+  /** When the charged run began; free continuations only count within a bounded window of it. */
+  charged_at: z.string().optional(),
+  /** How many uncharged continuations followed the charged run. */
+  continuations: z.number().optional(),
 });
 export type AutopilotSummary = z.infer<typeof autopilotSummarySchema>;
 

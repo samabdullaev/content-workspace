@@ -78,7 +78,11 @@ export async function runBrand(projectId: string, deadlineAt: number): Promise<R
       return { projectId, status: "skipped", reason: "no brand brain yet" };
     }
     // Paid from the owner's monthly credits; cadence by the owner's plan (Creator 14 days, Team 7).
-    const charge = await chargeRun(projectId, !isContinuation(parseSummary(settings.last_summary)));
+    const prev = parseSummary(settings.last_summary);
+    const continuing = isContinuation(prev);
+    const chargedAt = continuing && prev?.charged_at ? prev.charged_at : new Date().toISOString();
+    const continuations = continuing ? (prev?.continuations ?? 0) + 1 : 0;
+    const charge = await chargeRun(projectId, !continuing);
     if (!charge.ok) {
       const now = new Date();
       const summary = skippedSummary(now, weekStart(brandToday()), charge.message, await countReadyForReview(admin, projectId));
@@ -90,7 +94,9 @@ export async function runBrand(projectId: string, deadlineAt: number): Promise<R
       });
       return { projectId, status: "skipped", reason: charge.message };
     }
-    const { summary, reviewedAt } = await runSteps(admin, settings, context, deadlineAt);
+    const run = await runSteps(admin, settings, context, deadlineAt);
+    const reviewedAt = run.reviewedAt;
+    const summary: AutopilotSummary = { ...run.summary, charged_at: chargedAt, continuations };
     await release(admin, projectId, {
       last_run_at: summary.ran_at,
       next_run_at: nextRunAt(Date.now(), summary.complete, charge.everyDays, RETRY_PARTIAL_MS).toISOString(),
