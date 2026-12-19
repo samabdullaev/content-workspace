@@ -58,7 +58,7 @@ function Cites({ urls, index }: { urls: string[]; index: Map<string, number> }) 
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="text-xs font-medium text-brand-ink underline-offset-2 hover:underline"
+          className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
           aria-label={t("Source: {host}", { host: hostLabel(url) })}
         >
           [{index.get(url) ?? "↗"}]
@@ -182,7 +182,7 @@ export function BriefView({ row, variant }: { row: MarketBriefRow; variant: "sum
                 <span className="ml-auto font-mono text-xs text-muted-foreground">{t("{count}/mo", { count: p.per_month })}</span>
               </div>
               <p className="text-sm break-words">{p.description}</p>
-              <p className="text-xs break-words text-brand-ink">
+              <p className="text-xs break-words text-muted-foreground">
                 {t("Why:")} {p.why}
                 <Cites urls={p.source_urls} index={index} />
               </p>

@@ -767,4 +767,7 @@ export const planning: Record<string, string> = {
   "Pick a day between {from} and {to}.": "{from} va {to} oraligʻidagi kunni tanlang.",
   "That day has passed. Pick today or later.": "Bu kun oʻtib ketgan. Bugun yoki keyingi kunni tanlang.",
   "That proposal is gone. Refresh the page.": "Bu taklif endi yoʻq. Sahifani yangilang.",
+"Skip all": "Hammasini oʻtkazib yuborish",
+  "Ideas skipped. You can plan again any time.": "Gʻoyalar oʻtkazib yuborildi. Istalgan vaqt qayta rejalashtirishingiz mumkin.",
+  "Couldn't restore those ideas.": "Bu gʻoyalarni qaytarib boʻlmadi.",
 };

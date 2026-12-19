@@ -303,7 +303,7 @@ export function IdeasStrip({
               {t("Plan again")}
             </Button>
             <Button size="sm" variant="outline" disabled={bulkPending} onClick={onDiscard}>
-              {t("Discard")}
+              {t("Skip all")}
             </Button>
             <Button size="sm" disabled={bulkPending} onClick={onAddAll}>
               {t("Add all {count}", { count })}

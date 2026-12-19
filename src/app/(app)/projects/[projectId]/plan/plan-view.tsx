@@ -29,6 +29,8 @@ import type { T } from "@/lib/i18n/translate";
 import {
   acceptSuggestions,
   discardSuggestions,
+  restoreSuggestions,
+  unacceptSuggestions,
   moveItem,
   proposeMonth,
   restoreSuggestion,
@@ -176,7 +178,6 @@ export function PlanView({
   const [importOpen, setImportOpen] = useState(false);
   const [weekOpen, setWeekOpen] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
-  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [scheduling, setScheduling] = useState<Item | null>(null);
   const [scheduleError, setScheduleError] = useState<string>();
   const [active, setActive] = useState<DragSource | null>(null);
@@ -269,9 +270,21 @@ export function PlanView({
     if (ids.length === 0) return;
     startBulk(async () => {
       hideIdeas(ids);
-      const result = await acceptSuggestions(projectId, ids.slice(0, 100));
+      const added = ids.slice(0, 100);
+      const result = await acceptSuggestions(projectId, added);
       if (result.error) toast.error(result.error);
-      else toast.success(t(ids.length === 1 ? "{count} idea added to the plan" : "{count} ideas added to the plan", { count: ids.length }));
+      else
+        toast.success(t(ids.length === 1 ? "{count} idea added to the plan" : "{count} ideas added to the plan", { count: ids.length }), {
+          duration: 8000,
+          action: {
+            label: t("Undo"),
+            onClick: () =>
+              startBulk(async () => {
+                const undo = await unacceptSuggestions(projectId, added);
+                if (undo.error) toast.error(undo.error);
+              }),
+          },
+        });
     });
   }
 
@@ -279,8 +292,23 @@ export function PlanView({
     startBulk(async () => {
       hideIdeas("all");
       const result = await discardSuggestions(projectId);
-      if (result.error) toast.error(result.error);
-      else toast(t("Ideas discarded. You can plan again any time."));
+      if (result.error) return void toast.error(result.error);
+      const skipped = result.skipped ?? [];
+      // Undo instead of "Are you sure?": the ideas come back exactly as they were.
+      toast(t("Ideas skipped. You can plan again any time."), {
+        duration: 8000,
+        action:
+          skipped.length > 0
+            ? {
+                label: t("Undo"),
+                onClick: () =>
+                  startBulk(async () => {
+                    const undo = await restoreSuggestions(projectId, skipped);
+                    if (undo.error) toast.error(undo.error);
+                  }),
+              }
+            : undefined,
+      });
     });
   }
 
@@ -483,7 +511,7 @@ export function PlanView({
           rubricCount={activeRubrics.length}
           error={planError}
           onAddAll={addAll}
-          onDiscard={() => setConfirmDiscard(true)}
+          onDiscard={discardAll}
           onPlanAgain={askPlan}
         />
 
@@ -534,15 +562,6 @@ export function PlanView({
         description={t("Planning again swaps the ideas you haven't added or skipped for a fresh set. Posts already in your plan stay as they are.")}
         confirm={t("Plan again")}
         onConfirm={planWithAi}
-      />
-      <ConfirmDialog
-        open={confirmDiscard}
-        onOpenChange={setConfirmDiscard}
-        title={t(liveIdeas.length === 1 ? "Discard {count} idea?" : "Discard {count} ideas?", { count: liveIdeas.length })}
-        description={t("You can plan again any time. Posts already in your plan stay as they are.")}
-        confirm={t("Discard")}
-        destructive
-        onConfirm={discardAll}
       />
       <ScheduleDialog
         item={scheduling}

@@ -169,7 +169,7 @@ export function StepPillars({ state }: { state: SetupState }) {
                     <span className="ml-auto font-mono text-xs text-muted-foreground">{t("{count}/mo", { count: s.per_month })}</span>
                   </span>
                   <span className="text-sm leading-relaxed break-words">{s.description}</span>
-                  {s.why ? <span className="text-xs break-words text-brand-ink">{t("Why: {why}", { why: s.why })}</span> : null}
+                  {s.why ? <span className="text-xs break-words text-muted-foreground">{t("Why: {why}", { why: s.why })}</span> : null}
                   <span className="text-xs text-muted-foreground">
                     {t(GOAL_LABELS[s.goal])} · {t(FORMAT_LABELS[s.format])} · {t("e.g. “{example}”", { example: s.example })}
                   </span>

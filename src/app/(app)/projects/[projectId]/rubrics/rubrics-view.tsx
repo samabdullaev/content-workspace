@@ -403,7 +403,7 @@ function SuggestionCard({
         <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", style.className)}>{suggestion.name}</span>
         <span className="ml-auto font-mono text-xs text-muted-foreground">{t("{count}/mo", { count: suggestion.per_month })}</span>
       </div>
-      {suggestion.why ? <p className="text-xs font-medium text-brand-ink">{suggestion.why}</p> : null}
+      {suggestion.why ? <p className="text-xs text-muted-foreground">{suggestion.why}</p> : null}
       <p className="text-sm leading-relaxed">{suggestion.description}</p>
       <p className="text-xs text-muted-foreground">{t("e.g. “{example}”", { example: suggestion.example })}</p>
       <Meta rubric={suggestion} channels={channels} />

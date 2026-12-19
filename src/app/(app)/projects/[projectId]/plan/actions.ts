@@ -208,15 +208,53 @@ export async function restoreSuggestion(projectId: string, idea: SkippedIdea): P
   });
 }
 
-export async function discardSuggestions(projectId: string): Promise<Result> {
+// Skips every waiting idea. Returns them so the client can offer Undo (restoreSuggestions).
+export async function discardSuggestions(projectId: string): Promise<Result & { skipped?: SkippedIdea[] }> {
   return guarded(async () => {
     const { supabase } = await requireUser();
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from("content_items")
       .delete()
       .eq("project_id", projectId)
       .eq("is_suggestion", true)
-      .is("campaign_id", null);
+      .is("campaign_id", null)
+      .select("title, raw_input, angle, planned_for, rubric_id, channel_id");
+    if (error) return { error: error.message };
+    revalidatePlan(projectId);
+    return { skipped: data };
+  });
+}
+
+// Undo for "Skip all": puts the ideas back as waiting suggestions.
+export async function restoreSuggestions(projectId: string, ideas: SkippedIdea[]): Promise<Result> {
+  const parsed = z.array(restorableSchema).min(1).max(200).safeParse(ideas);
+  if (!parsed.success) return fail("Couldn't restore those ideas.");
+  return guarded(async () => {
+    const { supabase, userId } = await requireUser();
+    const { error } = await supabase.from("content_items").insert(
+      parsed.data.map((idea) => ({ ...idea, project_id: projectId, source: "ai_plan" as const, is_suggestion: true, created_by: userId })),
+    );
+    if (error) return { error: error.message };
+    revalidatePlan(projectId);
+    return {};
+  });
+}
+
+// Undo for "Add all": accepted ideas nobody has touched yet (still an idea, no drafts) go back to waiting.
+export async function unacceptSuggestions(projectId: string, ids: string[]): Promise<Result> {
+  const parsedIds = idsSchema.safeParse(ids);
+  if (!parsedIds.success) return fail(parsedIds.error.issues[0]?.message);
+  return guarded(async () => {
+    const { supabase } = await requireUser();
+    const { error } = await supabase
+      .from("content_items")
+      .update({ is_suggestion: true })
+      .eq("project_id", projectId)
+      .eq("is_suggestion", false)
+      .eq("status", "idea")
+      .is("body", null)
+      .is("campaign_id", null)
+      .in("id", parsedIds.data);
     if (error) return { error: error.message };
     revalidatePlan(projectId);
     return {};
