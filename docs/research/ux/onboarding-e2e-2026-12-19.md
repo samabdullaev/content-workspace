@@ -4,6 +4,8 @@ A new founder on https://postbrain-app.vercel.app, desktop (1280×800), then pho
 Test account: `e2e-onboarding-1912@postbrain.test` (reserved .test domain; **delete it or leave it out of traction numbers**). Brand: "E2E Test Brand" (a made-up office coffee subscription), path "We haven't posted yet".
 Flow covered: landing → sign-up → welcome questions → new brand → guided setup steps 1–9 → Calendar. Publishing to Telegram wasn't tested (no channel connected). No console errors.
 
+**Update (Sat 17:30):** items 1–12, 14–15 and the Settings reload are fixed (commits 804e62f…184f55a). Still open: 13 (no "what I dislike" input; voice picking left setup), 16 (credit bar colour), 17 (truncated voice text), 18 (dismissed rules shown struck through, which is intended).
+
 **Result:** the core works end to end. A new founder gets from sign-up to an approved first post in about 6 minutes, and the AI output is good (brand brain, voices, pillars, drafts). The problems are mostly **confusing state and wording**, plus two real bugs in the setup flow.
 
 AI wait times: brand brain ~18 s · three voices ~25 s · pillars ~30 s · ideas ~25 s · three drafts ~35 s · learn from edit ~25 s. Credits used: 8 (300 → 292).
