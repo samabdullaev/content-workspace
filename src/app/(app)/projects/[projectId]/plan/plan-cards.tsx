@@ -1,7 +1,7 @@
 "use client";
 
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { CheckIcon, XIcon } from "lucide-react";
+import { CheckIcon, Repeat2Icon, XIcon } from "lucide-react";
 import Link from "next/link";
 import { createContext, useContext } from "react";
 import { PlatformMark } from "@/components/app/platform-mark";
@@ -73,7 +73,16 @@ function describe(item: Item, rubric: Rubric | undefined, channel: Channel | und
   const parts = [channelLabel(channel), rubric?.name ?? "No pillar", STATUS_STYLES[item.status].label];
   if (item.status === "scheduled" && item.scheduled_at) parts.push(brandTimeOf(item.scheduled_at));
   if (late) parts.push("late");
+  if (item.recurrence_id) parts.push("repeats weekly");
   return parts.join(", ");
+}
+
+/** ↻ on posts that belong to a weekly repeat (content_items.recurrence_id). Decorative: describe() says it. */
+export function RepeatMark({ item, size = 12, className }: { item: Pick<Item, "recurrence_id">; size?: number; className?: string }) {
+  if (!item.recurrence_id) return null;
+  return (
+    <Repeat2Icon aria-hidden="true" className={cn("shrink-0 text-foreground/60", className)} style={{ width: size, height: size }} />
+  );
 }
 
 function useItemMeta(item: Item) {
@@ -145,6 +154,7 @@ function BoardCardBody({ item, rubric, channel, late }: { item: Item; rubric?: R
           <span className="font-medium text-foreground/80">{channel?.name ?? "No channel"}</span>
           {rubric ? ` · ${rubric.name}` : ""}
         </span>
+        <RepeatMark item={item} className="ml-auto" />
       </span>
       <span className="line-clamp-3 text-[13px] leading-snug font-semibold">{item.title}</span>
       <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-muted-foreground">
@@ -227,6 +237,7 @@ export function CalendarChip({ item, draggable = true }: { item: Item; draggable
         <RubricBar rubric={rubric} />
         <span className="flex min-w-0 items-center gap-1 text-[11px] text-foreground/75">
           <PlatformMark platform={channel?.platform} channelName={channel?.name} size={12} />
+          <RepeatMark item={item} size={11} />
           {time ? <span className="font-medium tabular-nums">{time}</span> : null}
           {late ? (
             <span className="ml-auto inline-flex items-center gap-1 font-semibold text-brand-ink">

@@ -1,11 +1,13 @@
 "use client";
 
 import { useActionState, useState } from "react";
+import { SelectField } from "@/components/app/controls/select-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { PROJECT_TYPE_LABELS } from "@/lib/constants";
+import { INDUSTRY_LABELS, optionsOf } from "@/lib/profile-options";
 import type { Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
 import { createProject, type CreateProjectState } from "./actions";
@@ -64,6 +66,13 @@ export function CreateBrandForm({ onCancel, autoFocus = true }: { onCancel?: () 
           ))}
         </RadioGroup>
       </fieldset>
+
+      <div className="flex flex-col gap-2">
+        <Label htmlFor="brand-industry">
+          Industry <span className="font-normal text-muted-foreground">(optional)</span>
+        </Label>
+        <SelectField id="brand-industry" name="industry" options={optionsOf(INDUSTRY_LABELS)} placeholder="Choose an industry" />
+      </div>
 
       {state.error ? (
         <p role="alert" className="text-sm text-destructive">

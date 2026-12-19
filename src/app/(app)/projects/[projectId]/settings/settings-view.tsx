@@ -26,6 +26,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { RadioGroup } from "@/components/ui/radio-group";
 import { LANGUAGE_LABELS, PROJECT_TYPE_LABELS } from "@/lib/constants";
+import { INDUSTRY_LABELS, isIndustry, optionsOf } from "@/lib/profile-options";
+import { setProjectIndustry } from "../../actions";
 import type { Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
 import {
@@ -40,7 +42,7 @@ import { AutopilotSettings, type AutopilotSettingsData } from "./autopilot-setti
 import { TeamInvites, type PendingInvite } from "./team-invites";
 
 type Enums = Database["public"]["Enums"];
-type Project = { id: string; name: string; type: Enums["project_type"] };
+type Project = { id: string; name: string; type: Enums["project_type"]; industry: string | null };
 type Member = {
   userId: string;
   role: Enums["member_role"];
@@ -247,6 +249,50 @@ function TypeRow({ project, canEdit }: { project: Project; canEdit: boolean }) {
           </Button>
         </div>
       ) : null}
+    </Row>
+  );
+}
+
+function IndustryRow({ project, canEdit }: { project: Project; canEdit: boolean }) {
+  const saved = project.industry ?? "";
+  const [value, setValue] = useState(saved);
+  const [pending, startTransition] = useTransition();
+  const changed = value !== saved;
+  return (
+    <Row label="Industry" hint="Optional. Used in market research and rubric ideas." htmlFor="s-industry">
+      <div className="flex flex-wrap gap-2">
+        <SelectField
+          id="s-industry"
+          options={optionsOf(INDUSTRY_LABELS)}
+          value={value}
+          onValueChange={setValue}
+          placeholder="Not set"
+          disabled={!canEdit}
+          className="max-w-sm flex-1"
+        />
+        {changed && canEdit ? (
+          <>
+            <Button
+              disabled={pending}
+              onClick={() =>
+                startTransition(async () => {
+                  const r = await setProjectIndustry(project.id, value);
+                  if (r.error) toast.error(r.error);
+                  else
+                    toast.success("Saved", {
+                      description: isIndustry(value) ? `Industry: ${INDUSTRY_LABELS[value]}.` : "Industry cleared.",
+                    });
+                })
+              }
+            >
+              {pending ? "Saving…" : "Save"}
+            </Button>
+            <Button variant="ghost" onClick={() => setValue(saved)}>
+              Reset
+            </Button>
+          </>
+        ) : null}
+      </div>
     </Row>
   );
 }
@@ -516,6 +562,7 @@ export function SettingsView({
         >
           <NameRow project={project} canEdit={canEdit} />
           <TypeRow project={project} canEdit={canEdit} />
+          <IndustryRow project={project} canEdit={canEdit} />
           <Row label="Languages" hint="What posts are written in.">
             <div className="flex flex-wrap items-center gap-2">
               {languages.length ? (

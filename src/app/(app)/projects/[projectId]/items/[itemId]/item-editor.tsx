@@ -66,6 +66,7 @@ import {
   type Status,
   type Versions,
 } from "./editor-utils";
+import { RepeatControl, type Recurrence } from "./repeat-control";
 import { RuleSuggestions } from "./rule-suggestions";
 import { SchedulePanel } from "./schedule-panel";
 import { Checks, Details, Production } from "./side-rail";
@@ -265,6 +266,7 @@ export function ItemEditor({
   versions,
   brandChannels,
   canEdit,
+  recurrence,
 }: {
   projectId: string;
   item: EditorItem;
@@ -275,6 +277,7 @@ export function ItemEditor({
   versions: Versions;
   brandChannels: BrandChannel[];
   canEdit: boolean;
+  recurrence: Recurrence;
 }) {
   const [title, setTitle] = useState(item.title);
   const [notes, setNotes] = useState(item.raw_input ?? "");
@@ -802,6 +805,14 @@ export function ItemEditor({
           {errors.planned ? (
             <span className="text-xs text-destructive">{errors.planned}</span>
           ) : null}
+          <RepeatControl
+            projectId={projectId}
+            itemId={item.id}
+            plannedFor={item.planned_for}
+            recurrence={recurrence}
+            canRepeat={canEdit && editable && !item.parent_id}
+            canStop={canEdit}
+          />
         </div>
         <VersionsStrip
           projectId={projectId}

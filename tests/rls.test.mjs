@@ -5,6 +5,8 @@ import { createClient } from "@supabase/supabase-js";
 import { autopilotChecks } from "./rls-autopilot.mjs";
 import { collabChecks } from "./rls-collab.mjs";
 import { historyChecks } from "./rls-history.mjs";
+import { inboxChecks } from "./rls-inbox.mjs";
+import { profileChecks } from "./rls-profile.mjs";
 
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const admin = createClient(url, process.env.SUPABASE_SECRET_KEY, { auth: { persistSession: false } });
@@ -330,6 +332,10 @@ try {
   await autopilotChecks({ admin, anon, signedInUser, check, a, b, projectA, projectB });
   await collabChecks({ admin, anon, signedInUser, check, a, b, projectA, projectB, itemA });
   await historyChecks({ admin, anon, check, a, b, projectA, projectB, channelA });
+  await inboxChecks({ admin, anon, signedInUser, check, a, b, projectA, projectB });
+  await profileChecks({ anon, check, a, b, projectA, projectB });
+  const traction = await admin.rpc("admin_traction");
+  check("server code reads aggregate traction", !traction.error && typeof traction.data?.signups === "number" && traction.data.signups >= 2);
 } catch (error) {
   failures += 1;
   console.error("ERROR", error.message);

@@ -1,6 +1,8 @@
 "use client";
 
 import { CommandPalette } from "@/components/app/command-palette";
+import { NewPostButton } from "@/components/app/new-post-dialog";
+import { NotificationsBell } from "@/components/app/notifications-bell";
 import {
   CalendarDaysIcon,
   ChartLineIcon,
@@ -55,10 +57,11 @@ function initial(name: string) {
   return name.trim().charAt(0).toUpperCase() || "P";
 }
 
-type AppSidebarProps = Omit<ProjectShell, "project" | "setup"> & {
+type AppSidebarProps = Omit<ProjectShell, "project" | "setup" | "role"> & {
   /** The brand being worked on, or null on All brands. */
   project: ProjectShell["project"] | null;
   setup?: ProjectShell["setup"];
+  role?: ProjectShell["role"];
 };
 
 function BrandSquare({ name, size = "md" }: { name: string; size?: "sm" | "md" }) {
@@ -75,7 +78,7 @@ function BrandSquare({ name, size = "md" }: { name: string; size?: "sm" | "md" }
   );
 }
 
-export function AppSidebar({ project, projects, user, setup = null }: AppSidebarProps) {
+export function AppSidebar({ project, projects, user, setup = null, role = null }: AppSidebarProps) {
   const pathname = usePathname();
   const place = placeOf(pathname, useSearchParams().get("tab"));
   const base = project ? `/projects/${project.id}` : null;
@@ -83,56 +86,61 @@ export function AppSidebar({ project, projects, user, setup = null }: AppSidebar
   return (
     <Sidebar variant="inset" collapsible="icon">
       <SidebarHeader>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <SidebarMenuButton size="lg" className="data-popup-open:bg-sidebar-accent">
-                {project ? (
-                  <BrandSquare name={project.name} />
-                ) : (
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-foreground text-white group-data-[collapsible=icon]:size-8">
-                    <LayoutGridIcon className="size-4" />
+        {/* Brand switcher + bell side by side; stacked in the collapsed icon rail. */}
+        <div className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <SidebarMenuButton size="lg" className="min-w-0 data-popup-open:bg-sidebar-accent">
+                  {project ? (
+                    <BrandSquare name={project.name} />
+                  ) : (
+                    <span className="flex size-9 shrink-0 items-center justify-center rounded-[10px] bg-foreground text-white group-data-[collapsible=icon]:size-8">
+                      <LayoutGridIcon className="size-4" />
+                    </span>
+                  )}
+                  <span className="grid flex-1 text-left leading-tight">
+                    <span className="truncate font-semibold">{project ? project.name : "All brands"}</span>
+                    <span className="truncate text-xs text-muted-foreground">
+                      {project ? PROJECT_TYPE_LABELS[project.type] : `${projects.length} brand${projects.length === 1 ? "" : "s"}`}
+                    </span>
                   </span>
-                )}
-                <span className="grid flex-1 text-left leading-tight">
-                  <span className="truncate font-semibold">{project ? project.name : "All brands"}</span>
-                  <span className="truncate text-xs text-muted-foreground">
-                    {project ? PROJECT_TYPE_LABELS[project.type] : `${projects.length} brand${projects.length === 1 ? "" : "s"}`}
-                  </span>
+                  <ChevronsUpDownIcon className="text-muted-foreground" />
+                </SidebarMenuButton>
+              }
+            />
+            <DropdownMenuContent align="start" className="w-60">
+              <DropdownMenuItem render={<Link href="/projects" />}>
+                <span className="flex size-6 items-center justify-center rounded-md bg-foreground text-white">
+                  <LayoutGridIcon className="size-3.5" />
                 </span>
-                <ChevronsUpDownIcon className="text-muted-foreground" />
-              </SidebarMenuButton>
-            }
-          />
-          <DropdownMenuContent align="start" className="w-60">
-            <DropdownMenuItem render={<Link href="/projects" />}>
-              <span className="flex size-6 items-center justify-center rounded-md bg-foreground text-white">
-                <LayoutGridIcon className="size-3.5" />
-              </span>
-              <span>All brands</span>
-              {project ? null : <CheckIcon className="ml-auto" aria-label="Current" />}
-            </DropdownMenuItem>
-            {projects.length > 0 ? (
-              <>
-                <DropdownMenuSeparator />
-                <DropdownMenuGroup>
-                  <DropdownMenuLabel>Brands</DropdownMenuLabel>
-                  {projects.map((p) => (
-                    <DropdownMenuItem key={p.id} render={<Link href={`/projects/${p.id}/home`} />}>
-                      <BrandSquare name={p.name} size="sm" />
-                      <span className="truncate">{p.name}</span>
-                      {p.id === project?.id ? <CheckIcon className="ml-auto" aria-label="Current" /> : null}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuGroup>
-              </>
-            ) : null}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem render={<Link href="/projects?new=1" />}>
-              <PlusIcon /> New brand
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+                <span>All brands</span>
+                {project ? null : <CheckIcon className="ml-auto" aria-label="Current" />}
+              </DropdownMenuItem>
+              {projects.length > 0 ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuGroup>
+                    <DropdownMenuLabel>Brands</DropdownMenuLabel>
+                    {projects.map((p) => (
+                      <DropdownMenuItem key={p.id} render={<Link href={`/projects/${p.id}/home`} />}>
+                        <BrandSquare name={p.name} size="sm" />
+                        <span className="truncate">{p.name}</span>
+                        {p.id === project?.id ? <CheckIcon className="ml-auto" aria-label="Current" /> : null}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuGroup>
+                </>
+              ) : null}
+              <DropdownMenuSeparator />
+              <DropdownMenuItem render={<Link href="/projects?new=1" />}>
+                <PlusIcon /> New brand
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          <NotificationsBell />
+        </div>
+        {project && (role === "owner" || role === "editor") ? <NewPostButton projectId={project.id} /> : null}
         {project ? <CommandPalette projectId={project.id} brands={projects} /> : null}
       </SidebarHeader>
       <SidebarContent>

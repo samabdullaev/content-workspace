@@ -32,7 +32,7 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
   const [items, suggestions, rubrics, channels, membership, failed] = await Promise.all([
     supabase
       .from("content_items")
-      .select("id, title, status, planned_for, rubric_id, channel_id, raw_input, scheduled_at, draft_options(chosen)")
+      .select("id, title, status, planned_for, rubric_id, channel_id, raw_input, scheduled_at, recurrence_id, draft_options(chosen)")
       .eq("project_id", projectId)
       .eq("is_suggestion", false)
       .is("parent_id", null)

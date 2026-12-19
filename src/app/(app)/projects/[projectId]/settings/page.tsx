@@ -13,7 +13,7 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
   const userId = claims?.claims.sub ?? "";
   const now = new Date().toISOString();
   const [project, members, brand, invites, reviewLinks, autopilot] = await Promise.all([
-    supabase.from("projects").select("id, name, type").eq("id", projectId).single(),
+    supabase.from("projects").select("id, name, type, industry").eq("id", projectId).single(),
     // Members can read the team (members_select) and their teammates' profiles (profiles_select).
     supabase
       .from("project_members")

@@ -45,6 +45,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { NEW_POST_EVENT } from "@/components/app/new-post-dialog";
 import { STATUS_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -75,7 +76,7 @@ const PAGES: {
 
 const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: "⌘ K", label: "Search and commands" },
-  { keys: "C", label: "New post" },
+  { keys: "Shift N or C", label: "New post" },
   { keys: "G then T", label: "Today" },
   { keys: "G then P / C", label: "Calendar: Plan, Campaigns" },
   { keys: "G then E / M", label: "Insights: Results, Market" },
@@ -167,9 +168,12 @@ export function CommandPalette({
       if (e.key === "g") {
         gPressed.current = Date.now();
         e.stopImmediatePropagation();
-      } else if (e.key === "c") {
+      } else if (e.key === "c" || (e.shiftKey && e.key === "N")) {
         e.preventDefault();
         e.stopImmediatePropagation();
+        // The sidebar's New post dialog handles it (and cancels the event); without it, the palette's quick title.
+        const handled = !window.dispatchEvent(new Event(NEW_POST_EVENT, { cancelable: true }));
+        if (handled) return;
         setMode("new");
         setQuery("");
         setOpen(true);

@@ -15,6 +15,8 @@ export type SelectOption = {
   label: string;
   /** Tailwind classes for a small colour dot before the label (e.g. a rubric colour). */
   dotClassName?: string;
+  /** A small icon before the label (e.g. a PlatformMark). */
+  icon?: React.ReactNode;
   description?: string;
 };
 
@@ -87,6 +89,7 @@ export function SelectField({
                     )}
                   />
                 ) : null}
+                {option.icon}
                 <span className="truncate">{option.label}</span>
               </span>
             );
@@ -109,6 +112,7 @@ export function SelectField({
                   )}
                 />
               ) : null}
+              {o.icon ? <span className="mt-0.5 flex shrink-0">{o.icon}</span> : null}
               <span className="flex min-w-0 flex-col">
                 <span className="break-words">{o.label}</span>
                 {o.description ? (

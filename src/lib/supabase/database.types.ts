@@ -245,14 +245,14 @@ isOneToOne: false
                   ]
                 },"content_items": {
                   Row: {
-                    "assignee_id": string | null,"body": string | null,"campaign_id": string | null,"channel_id": string | null,"check_design": boolean,"check_media": boolean,"check_text": boolean,"created_at": string,"created_by": string | null,"external_post_id": string | null,"framework": string | null,"headline_type": string | null,"id": string,"is_suggestion": boolean,"language": Database["public"]['Enums']["content_language"],"parent_id": string | null,"planned_for": string | null,"platform_fields": NonNullable<Json>,"project_id": string,"publish_error": string | null,"published_at": string | null,"published_body": string | null,"published_buttons": Json | null,"published_url": string | null,"raw_input": string | null,"rubric_id": string | null,"scheduled_at": string | null,"source": Database["public"]['Enums']["idea_source"],"status": Database["public"]['Enums']["item_status"],"title": string,"updated_at": string
+                    "assignee_id": string | null,"body": string | null,"campaign_id": string | null,"channel_id": string | null,"check_design": boolean,"check_media": boolean,"check_text": boolean,"created_at": string,"created_by": string | null,"external_post_id": string | null,"framework": string | null,"headline_type": string | null,"id": string,"is_suggestion": boolean,"language": Database["public"]['Enums']["content_language"],"parent_id": string | null,"planned_for": string | null,"platform_fields": NonNullable<Json>,"project_id": string,"publish_error": string | null,"published_at": string | null,"published_body": string | null,"published_buttons": Json | null,"published_url": string | null,"raw_input": string | null,"recurrence_id": string | null,"rubric_id": string | null,"scheduled_at": string | null,"source": Database["public"]['Enums']["idea_source"],"status": Database["public"]['Enums']["item_status"],"title": string,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "assignee_id"?: string | null,"body"?: string | null,"campaign_id"?: string | null,"channel_id"?: string | null,"check_design"?: boolean,"check_media"?: boolean,"check_text"?: boolean,"created_at"?: string,"created_by"?: string | null,"external_post_id"?: string | null,"framework"?: string | null,"headline_type"?: string | null,"id"?: string,"is_suggestion"?: boolean,"language"?: Database["public"]['Enums']["content_language"],"parent_id"?: string | null,"planned_for"?: string | null,"platform_fields"?: NonNullable<Json>,"project_id": string,"publish_error"?: string | null,"published_at"?: string | null,"published_body"?: string | null,"published_buttons"?: Json | null,"published_url"?: string | null,"raw_input"?: string | null,"rubric_id"?: string | null,"scheduled_at"?: string | null,"source"?: Database["public"]['Enums']["idea_source"],"status"?: Database["public"]['Enums']["item_status"],"title": string,"updated_at"?: string
+                    "assignee_id"?: string | null,"body"?: string | null,"campaign_id"?: string | null,"channel_id"?: string | null,"check_design"?: boolean,"check_media"?: boolean,"check_text"?: boolean,"created_at"?: string,"created_by"?: string | null,"external_post_id"?: string | null,"framework"?: string | null,"headline_type"?: string | null,"id"?: string,"is_suggestion"?: boolean,"language"?: Database["public"]['Enums']["content_language"],"parent_id"?: string | null,"planned_for"?: string | null,"platform_fields"?: NonNullable<Json>,"project_id": string,"publish_error"?: string | null,"published_at"?: string | null,"published_body"?: string | null,"published_buttons"?: Json | null,"published_url"?: string | null,"raw_input"?: string | null,"recurrence_id"?: string | null,"rubric_id"?: string | null,"scheduled_at"?: string | null,"source"?: Database["public"]['Enums']["idea_source"],"status"?: Database["public"]['Enums']["item_status"],"title": string,"updated_at"?: string
                   }
                   Update: {
-                    "assignee_id"?: string | null,"body"?: string | null,"campaign_id"?: string | null,"channel_id"?: string | null,"check_design"?: boolean,"check_media"?: boolean,"check_text"?: boolean,"created_at"?: string,"created_by"?: string | null,"external_post_id"?: string | null,"framework"?: string | null,"headline_type"?: string | null,"id"?: string,"is_suggestion"?: boolean,"language"?: Database["public"]['Enums']["content_language"],"parent_id"?: string | null,"planned_for"?: string | null,"platform_fields"?: NonNullable<Json>,"project_id"?: string,"publish_error"?: string | null,"published_at"?: string | null,"published_body"?: string | null,"published_buttons"?: Json | null,"published_url"?: string | null,"raw_input"?: string | null,"rubric_id"?: string | null,"scheduled_at"?: string | null,"source"?: Database["public"]['Enums']["idea_source"],"status"?: Database["public"]['Enums']["item_status"],"title"?: string,"updated_at"?: string
+                    "assignee_id"?: string | null,"body"?: string | null,"campaign_id"?: string | null,"channel_id"?: string | null,"check_design"?: boolean,"check_media"?: boolean,"check_text"?: boolean,"created_at"?: string,"created_by"?: string | null,"external_post_id"?: string | null,"framework"?: string | null,"headline_type"?: string | null,"id"?: string,"is_suggestion"?: boolean,"language"?: Database["public"]['Enums']["content_language"],"parent_id"?: string | null,"planned_for"?: string | null,"platform_fields"?: NonNullable<Json>,"project_id"?: string,"publish_error"?: string | null,"published_at"?: string | null,"published_body"?: string | null,"published_buttons"?: Json | null,"published_url"?: string | null,"raw_input"?: string | null,"recurrence_id"?: string | null,"rubric_id"?: string | null,"scheduled_at"?: string | null,"source"?: Database["public"]['Enums']["idea_source"],"status"?: Database["public"]['Enums']["item_status"],"title"?: string,"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -291,6 +291,12 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "projects"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "content_items_recurrence_same_project_fkey"
+      columns: ["recurrence_id","project_id"]
+isOneToOne: false
+      referencedRelation: "recurrences"
+      referencedColumns: ["id","project_id"]
     },{
       foreignKeyName: "content_items_rubric_same_project_fkey"
       columns: ["rubric_id","project_id"]
@@ -533,14 +539,14 @@ isOneToOne: false
                   ]
                 },"notifications": {
                   Row: {
-                    "attempts": number,"claimed_at": string | null,"created_at": string,"error": string | null,"id": number,"item_id": string | null,"kind": Database["public"]['Enums']["notification_kind"],"payload": NonNullable<Json>,"project_id": string,"sent_at": string | null,"user_id": string
+                    "attempts": number,"claimed_at": string | null,"created_at": string,"error": string | null,"id": number,"item_id": string | null,"kind": Database["public"]['Enums']["notification_kind"],"payload": NonNullable<Json>,"project_id": string,"read_at": string | null,"sent_at": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "attempts"?: number,"claimed_at"?: string | null,"created_at"?: string,"error"?: string | null,"id"?: never,"item_id"?: string | null,"kind": Database["public"]['Enums']["notification_kind"],"payload"?: NonNullable<Json>,"project_id": string,"sent_at"?: string | null,"user_id": string
+                    "attempts"?: number,"claimed_at"?: string | null,"created_at"?: string,"error"?: string | null,"id"?: never,"item_id"?: string | null,"kind": Database["public"]['Enums']["notification_kind"],"payload"?: NonNullable<Json>,"project_id": string,"read_at"?: string | null,"sent_at"?: string | null,"user_id": string
                   }
                   Update: {
-                    "attempts"?: number,"claimed_at"?: string | null,"created_at"?: string,"error"?: string | null,"id"?: never,"item_id"?: string | null,"kind"?: Database["public"]['Enums']["notification_kind"],"payload"?: NonNullable<Json>,"project_id"?: string,"sent_at"?: string | null,"user_id"?: string
+                    "attempts"?: number,"claimed_at"?: string | null,"created_at"?: string,"error"?: string | null,"id"?: never,"item_id"?: string | null,"kind"?: Database["public"]['Enums']["notification_kind"],"payload"?: NonNullable<Json>,"project_id"?: string,"read_at"?: string | null,"sent_at"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -597,14 +603,14 @@ isOneToOne: false
                   ]
                 },"profiles": {
                   Row: {
-                    "created_at": string,"full_name": string | null,"id": string
+                    "created_at": string,"full_name": string | null,"goal": string | null,"id": string,"onboarded_at": string | null,"referral_source": string | null,"role": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"full_name"?: string | null,"id": string
+                    "created_at"?: string,"full_name"?: string | null,"goal"?: string | null,"id": string,"onboarded_at"?: string | null,"referral_source"?: string | null,"role"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"full_name"?: string | null,"id"?: string
+                    "created_at"?: string,"full_name"?: string | null,"goal"?: string | null,"id"?: string,"onboarded_at"?: string | null,"referral_source"?: string | null,"role"?: string | null
                   }
                   Relationships: [
                     
@@ -669,14 +675,14 @@ isOneToOne: false
                   ]
                 },"projects": {
                   Row: {
-                    "created_at": string,"id": string,"name": string,"owner_id": string,"type": Database["public"]['Enums']["project_type"],"updated_at": string
+                    "created_at": string,"id": string,"industry": string | null,"name": string,"owner_id": string,"type": Database["public"]['Enums']["project_type"],"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"name": string,"owner_id": string,"type"?: Database["public"]['Enums']["project_type"],"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"industry"?: string | null,"name": string,"owner_id": string,"type"?: Database["public"]['Enums']["project_type"],"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"name"?: string,"owner_id"?: string,"type"?: Database["public"]['Enums']["project_type"],"updated_at"?: string
+                    "created_at"?: string,"id"?: string,"industry"?: string | null,"name"?: string,"owner_id"?: string,"type"?: Database["public"]['Enums']["project_type"],"updated_at"?: string
                   }
                   Relationships: [
                     {
@@ -684,6 +690,32 @@ isOneToOne: false
       columns: ["owner_id"]
 isOneToOne: false
       referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"recurrences": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"id": string,"project_id": string,"starts_on": string,"weekdays": (number)[],"weeks": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"project_id": string,"starts_on": string,"weekdays": (number)[],"weeks": number
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"id"?: string,"project_id"?: string,"starts_on"?: string,"weekdays"?: (number)[],"weeks"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "recurrences_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "recurrences_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
       referencedColumns: ["id"]
     }
                   ]
@@ -794,6 +826,9 @@ isOneToOne: true
             "accept_invite":
 { Args: { "p_token": string }; Returns: string
                            },
+"admin_traction":
+{ Args: Record<PropertyKey, never>; Returns: Json
+                           },
 "can_edit_project":
 { Args: { "p_project_id": string }; Returns: boolean
                            },
@@ -828,6 +863,9 @@ isOneToOne: true
                            },
 "log_item_event":
 { Args: { "p_comment_id": string,"p_from": Database["public"]['Enums']["item_status"],"p_item_id": string,"p_kind": Database["public"]['Enums']["item_event_kind"],"p_project_id": string,"p_to": Database["public"]['Enums']["item_status"] }; Returns: undefined
+                           },
+"mark_notifications_read":
+{ Args: { "p_ids"?: (number)[] }; Returns: number
                            },
 "notification_actor":
 { Args: Record<PropertyKey, never>; Returns: string

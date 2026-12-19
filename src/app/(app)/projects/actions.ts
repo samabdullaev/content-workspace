@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { INDUSTRY_LABELS, keysOf } from "@/lib/profile-options";
 import { Constants } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -26,10 +27,16 @@ function revalidateBrand(projectId: string, itemId?: string) {
 const createSchema = z.object({
   name: z.string().trim().min(1, "Give the brand a name.").max(80, "Keep the name under 80 characters."),
   type: z.enum(Constants.public.Enums.project_type, { error: "Pick what kind of brand this is." }),
+  // Optional; checked again by projects_industry_check.
+  industry: z.enum(keysOf(INDUSTRY_LABELS), { error: "Pick an industry from the list." }).nullable(),
 });
 
 export async function createProject(_: CreateProjectState, formData: FormData): Promise<CreateProjectState> {
-  const parsed = createSchema.safeParse({ name: formData.get("name") ?? "", type: formData.get("type") || undefined });
+  const parsed = createSchema.safeParse({
+    name: formData.get("name") ?? "",
+    type: formData.get("type") || undefined,
+    industry: formData.get("industry") || null,
+  });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
 
   const { supabase, userId } = await session();
@@ -37,7 +44,7 @@ export async function createProject(_: CreateProjectState, formData: FormData): 
 
   const { data: project, error } = await supabase
     .from("projects")
-    .insert({ name: parsed.data.name, type: parsed.data.type, owner_id: userId })
+    .insert({ name: parsed.data.name, type: parsed.data.type, industry: parsed.data.industry, owner_id: userId })
     .select("id")
     .single();
   if (error) {
@@ -48,6 +55,25 @@ export async function createProject(_: CreateProjectState, formData: FormData): 
   revalidatePath("/projects");
   // First stop for a new brand: the guided setup, from brand brain to the first approved post.
   redirect(`/projects/${project.id}/start`);
+}
+
+/** Settings → General. RLS: owners and editors may update the project (can_edit_project). Empty clears it. */
+export async function setProjectIndustry(projectId: string, industry: string): Promise<{ error?: string }> {
+  if (!z.uuid().safeParse(projectId).success) return { error: "Brand not found." };
+  const parsed = z.enum(keysOf(INDUSTRY_LABELS)).nullable().safeParse(industry || null);
+  if (!parsed.success) return { error: "Pick an industry from the list." };
+
+  const { supabase, userId } = await session();
+  if (!userId) return { error: SESSION_EXPIRED };
+  const { data, error } = await supabase.from("projects").update({ industry: parsed.data }).eq("id", projectId).select("id");
+  if (error) {
+    console.error("setProjectIndustry failed", error);
+    return { error: "Couldn't save. Try again." };
+  }
+  if (data.length === 0) return { error: "Only owners and editors can change the industry." };
+
+  revalidatePath(`/projects/${projectId}`, "layout");
+  return {};
 }
 
 // ---------------------------------------------------------------------------

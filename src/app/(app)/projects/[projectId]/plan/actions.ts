@@ -5,6 +5,7 @@ import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { PLAN_SYSTEM, planSchema } from "@/lib/ai/prompts/plan";
+import { createRecurringPosts, repeatSchema } from "@/lib/data/recurrences";
 import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
 import { cancelSchedule, schedulePost } from "../items/[itemId]/actions";
@@ -214,9 +215,17 @@ const newItemSchema = z.object({
   title: z.string().trim().min(1, "Give the post a title.").max(200),
   rubric_id: z.string().uuid().nullable(),
   planned_for: isoDate.nullable(),
+  raw_input: z.string().trim().max(20_000).nullable().optional(),
+  /** Omitted: the pillar's channel. Given (even null): that channel wins. */
+  channel_id: z.string().uuid().nullable().optional(),
+  /** Weekly repeat: one idea per chosen weekday for the next N weeks, from planned_for (or today). */
+  repeat: repeatSchema.optional(),
 });
 
-export async function createItem(projectId: string, input: z.input<typeof newItemSchema>): Promise<Result & { id?: string }> {
+export async function createItem(
+  projectId: string,
+  input: z.input<typeof newItemSchema>,
+): Promise<Result & { id?: string; count?: number }> {
   const parsed = newItemSchema.safeParse(input);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
   return guarded(async () => {
@@ -232,14 +241,29 @@ export async function createItem(projectId: string, input: z.input<typeof newIte
       if (error) return { error: "That pillar no longer exists. Pick another one." };
       channelId = rubric.channel_id;
     }
+    const { repeat, channel_id, raw_input, ...fields } = parsed.data;
+    if (channel_id !== undefined) channelId = channel_id;
+    const notes = raw_input || null;
+    if (repeat) {
+      const result = await createRecurringPosts(supabase, {
+        projectId,
+        userId,
+        seed: { title: fields.title, raw_input: notes, rubric_id: fields.rubric_id, channel_id: channelId },
+        rule: repeat,
+        startsOn: fields.planned_for ?? brandToday(),
+      });
+      if (result.error) return { error: result.error };
+      revalidatePlan(projectId);
+      return { id: result.id, count: result.count };
+    }
     const { data, error } = await supabase
       .from("content_items")
-      .insert({ project_id: projectId, ...parsed.data, channel_id: channelId, source: "team", created_by: userId })
+      .insert({ project_id: projectId, ...fields, raw_input: notes, channel_id: channelId, source: "team", created_by: userId })
       .select("id")
       .single();
-    if (error) return { error: error.message };
+    if (error) return { error: error.code === "42501" ? "Only owners and editors can add posts." : error.message };
     revalidatePlan(projectId);
-    return { id: data.id };
+    return { id: data.id, count: 1 };
   });
 }
 

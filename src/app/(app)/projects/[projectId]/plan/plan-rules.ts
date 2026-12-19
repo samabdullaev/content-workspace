@@ -8,7 +8,7 @@ export type Role = Database["public"]["Enums"]["member_role"];
 
 export type Item = Pick<
   Tables["content_items"]["Row"],
-  "id" | "title" | "status" | "planned_for" | "rubric_id" | "channel_id" | "raw_input" | "scheduled_at"
+  "id" | "title" | "status" | "planned_for" | "rubric_id" | "channel_id" | "raw_input" | "scheduled_at" | "recurrence_id"
 > & { draft_options: { chosen: boolean }[] };
 export type Suggestion = Pick<Tables["content_items"]["Row"], "id" | "title" | "raw_input" | "planned_for" | "rubric_id">;
 export type Rubric = Pick<Tables["rubrics"]["Row"], "id" | "name" | "color" | "per_month" | "active" | "channel_id">;

@@ -28,6 +28,7 @@ export type EditorItem = Pick<
   | "published_buttons"
   | "created_at"
   | "updated_at"
+  | "recurrence_id"
 >;
 export type Option = Pick<Tables["draft_options"]["Row"], "id" | "label" | "body" | "chosen">;
 export type Rule = Pick<Tables["brand_rules"]["Row"], "id" | "kind" | "text" | "evidence">;

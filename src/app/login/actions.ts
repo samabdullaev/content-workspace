@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { DEFAULT_NEXT, safeNext } from "@/lib/safe-next";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthState = { error?: string };
@@ -14,25 +15,6 @@ const credentials = z.object({
 const signUpFields = credentials.extend({
   fullName: z.string().trim().min(1, "Enter your name.").max(80),
 });
-
-// Only app pages under /projects, or an invite link (/join/ + a 43-char base64url token, nothing after).
-// The returned value itself is checked, after URL normalisation, so inputs like "/.//evil.com"
-// (which normalise to "//evil.com") fall back.
-const SAFE_NEXT = /^(?:\/projects(\/[A-Za-z0-9._~\-/]*)?|\/join\/[A-Za-z0-9_-]{43})$/;
-
-function safeNext(value: FormDataEntryValue | null): string {
-  const fallback = "/projects";
-  if (typeof value !== "string") return fallback;
-  const base = "http://postbrain.local";
-  let url: URL;
-  try {
-    url = new URL(value, base);
-  } catch {
-    return fallback;
-  }
-  if (url.origin !== base || url.pathname.includes("//")) return fallback;
-  return SAFE_NEXT.test(url.pathname) ? url.pathname + url.search : fallback;
-}
 
 export async function signIn(_: AuthState, formData: FormData): Promise<AuthState> {
   const parsed = credentials.safeParse(Object.fromEntries(formData));
@@ -58,7 +40,9 @@ export async function signUp(_: AuthState, formData: FormData): Promise<AuthStat
   if (!data.session) {
     return { error: "Check your inbox to confirm your email, then sign in." };
   }
-  redirect(safeNext(formData.get("next")));
+  // New accounts answer "Tell us about you" once (skippable), then continue where they were going.
+  const next = safeNext(formData.get("next"));
+  redirect(next === DEFAULT_NEXT ? "/welcome" : `/welcome?next=${encodeURIComponent(next)}`);
 }
 
 export async function signOut() {

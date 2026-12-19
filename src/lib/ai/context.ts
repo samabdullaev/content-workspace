@@ -1,5 +1,6 @@
 import "server-only";
 import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS, PROJECT_TYPE_LABELS } from "@/lib/constants";
+import { INDUSTRY_LABELS, isIndustry } from "@/lib/profile-options";
 import { briefForPrompt, loadLatestBrief } from "@/lib/research/brief";
 import type { Db } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -12,7 +13,7 @@ const MAX_REFERENCE_POSTS = 6;
 export async function loadBrandContext(projectId: string, db?: Db) {
   const supabase = db ?? (await createClient());
   const [project, profile, rules, channels, rubrics, assets, brief] = await Promise.all([
-    supabase.from("projects").select("id, name, type").eq("id", projectId).single(),
+    supabase.from("projects").select("id, name, type, industry").eq("id", projectId).single(),
     supabase.from("brand_profiles").select("*").eq("project_id", projectId).single(),
     supabase.from("brand_rules").select("kind, text").eq("project_id", projectId).eq("status", "active"),
     supabase.from("channels").select("id, platform, name, handle, language, role").eq("project_id", projectId),
@@ -33,6 +34,7 @@ export async function loadBrandContext(projectId: string, db?: Db) {
 
   const lines = [
     `Brand: ${project.data!.name} (${PROJECT_TYPE_LABELS[project.data!.type]})`,
+    isIndustry(project.data!.industry) && `Industry: ${INDUSTRY_LABELS[project.data!.industry]}`,
     p.message && `Message: ${p.message}`,
     p.essence && `Essence: ${p.essence}`,
     p.character && `Tone of voice: ${p.character}`,

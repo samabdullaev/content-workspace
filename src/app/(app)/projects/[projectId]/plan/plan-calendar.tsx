@@ -6,7 +6,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { PlatformMark } from "@/components/app/platform-mark";
 import { PLATFORMS, STATUS_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
-import { CalendarChip, DropReason, GhostCard, LateTag, RubricBar, StatusTag, channelLabel, dropClasses, useDropTarget, usePlan } from "./plan-cards";
+import { CalendarChip, DropReason, GhostCard, LateTag, RepeatMark, RubricBar, StatusTag, channelLabel, dropClasses, useDropTarget, usePlan } from "./plan-cards";
 import { brandTimeOf, dayOf, formatDay, gapDays, isLate, monthBounds, type Channel, type Item, type Rubric, type Suggestion } from "./plan-rules";
 import { QuickAdd } from "./quick-add";
 
@@ -271,7 +271,7 @@ function AgendaRow({ item }: { item: Item }) {
   return (
     <Link
       href={`/projects/${plan.projectId}/items/${item.id}`}
-      aria-label={`${item.title}, ${channelLabel(channel)}, ${rubric?.name ?? "No pillar"}, ${STATUS_STYLES[item.status].label}${late ? ", late" : ""}`}
+      aria-label={`${item.title}, ${channelLabel(channel)}, ${rubric?.name ?? "No pillar"}, ${STATUS_STYLES[item.status].label}${late ? ", late" : ""}${item.recurrence_id ? ", repeats weekly" : ""}`}
       className="relative flex items-start gap-2.5 overflow-hidden rounded-xl border bg-card py-3 pr-3 pl-4"
     >
       <RubricBar rubric={rubric} />
@@ -280,6 +280,11 @@ function AgendaRow({ item }: { item: Item }) {
         <span className="text-sm leading-snug font-semibold">{item.title}</span>
         <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
           <StatusTag item={item} compact />
+          {item.recurrence_id ? (
+            <span className="inline-flex items-center gap-1">
+              <RepeatMark item={item} /> Repeats
+            </span>
+          ) : null}
           {item.status === "scheduled" && item.scheduled_at ? <span className="tabular-nums">{brandTimeOf(item.scheduled_at)}</span> : null}
           {late ? <LateTag item={item} /> : null}
           <span className="min-w-0 truncate">{[channel?.name ?? "No channel", rubric?.name].filter(Boolean).join(" · ")}</span>
