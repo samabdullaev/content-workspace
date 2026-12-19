@@ -15,6 +15,7 @@ const interTight = Inter_Tight({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://postbrain-app.vercel.app"),
   title: "Postbrain",
   description:
     "A content brain for founders who run several brands. Plan, draft and publish on-brand posts in English and Uzbek.",
