@@ -1,9 +1,11 @@
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
+import { SectionTabs } from "@/components/app/section-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { BRAND_UTC_OFFSET_HOURS, brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
+import { PlanOpportunities } from "../home/autopilot-card";
 import { dayOf, isLate, monthBounds, monthTarget, shiftMonth } from "./plan-rules";
 import { MonthNav } from "./month-nav";
 import { PlanView } from "./plan-view";
@@ -81,7 +83,7 @@ async function Plan({ params, searchParams }: PageProps<"/projects/[projectId]/p
     <>
       <PageHeader
         title={label}
-        description={summary}
+        description={`Every post for the month on one calendar. ${summary}.`}
         actions={<MonthNav base={base} month={month} currentMonth={currentMonth} />}
       />
       <PlanView
@@ -132,8 +134,12 @@ function PlanSkeleton() {
 export default function PlanPage(props: PageProps<"/projects/[projectId]/plan">) {
   return (
     <PageBody>
+      <SectionTabs section="calendar" active="plan" />
       <Suspense fallback={<PlanSkeleton />}>
         <Plan {...props} />
+      </Suspense>
+      <Suspense fallback={null}>
+        <PlanOpportunities params={props.params} />
       </Suspense>
     </PageBody>
   );

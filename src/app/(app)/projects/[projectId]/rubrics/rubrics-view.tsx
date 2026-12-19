@@ -170,12 +170,12 @@ function RubricCard({
     startTransition(async () => {
       const r = await deleteRubric(projectId, rubric.id);
       if (r.error || !r.snapshot) {
-        toast.error(r.error ?? "Couldn't delete the rubric.");
+        toast.error(r.error ?? "Couldn't delete the pillar.");
         return;
       }
       const snapshot = r.snapshot;
       toast(`Deleted ${rubric.name}`, {
-        description: snapshot.itemIds.length ? `${snapshot.itemIds.length} posts are kept without a rubric.` : undefined,
+        description: snapshot.itemIds.length ? `${snapshot.itemIds.length} posts are kept without a pillar.` : undefined,
         duration: 8000,
         action: {
           label: "Undo",
@@ -289,7 +289,7 @@ function RubricForm({
   const [perMonth, setPerMonth] = useState(rubric?.per_month ?? 4);
   useEffect(() => {
     if (state.ok) {
-      toast.success(rubric ? "Rubric saved" : "Rubric added");
+      toast.success(rubric ? "Pillar saved" : "Pillar added");
       onDone();
     }
   }, [state, rubric, onDone]);
@@ -363,7 +363,7 @@ function RubricForm({
           Cancel
         </Button>
         <Button type="submit" disabled={pending}>
-          {pending ? "Saving…" : rubric ? "Save changes" : "Add rubric"}
+          {pending ? "Saving…" : rubric ? "Save changes" : "Add pillar"}
         </Button>
       </SheetActions>
     </form>
@@ -440,7 +440,7 @@ function SuggestionTray({
       <div className="flex flex-wrap items-center gap-2">
         <AiMark className="size-6" />
         <h2 className="text-sm font-semibold">
-          Postbrain suggests {suggestions.length} rubrics
+          Postbrain suggests {suggestions.length} pillars
           {marketBriefDate ? <span className="font-normal text-muted-foreground"> · using your market brief from {marketBriefDate}</span> : null}
         </h2>
         <div className="ml-auto flex gap-2">
@@ -455,7 +455,7 @@ function SuggestionTray({
                 const r = await acceptAllSuggestions(projectId, suggestions);
                 if (r.error) toast.error(r.error);
                 else {
-                  toast.success(`Added ${suggestions.length} rubrics`);
+                  toast.success(`Added ${suggestions.length} pillars`);
                   onClear();
                 }
               })
@@ -536,13 +536,13 @@ export function RubricsView({
           </span>
         </p>
         <div className="ml-auto flex gap-2">
-          <Button variant="outline" onClick={suggest} disabled={thinking} aria-label="Suggest rubrics">
+          <Button variant="outline" onClick={suggest} disabled={thinking} aria-label="Suggest pillars">
             <SparklesIcon className="text-brand" />
             <span className="max-sm:sr-only">{thinking ? "Thinking…" : "Suggest"}</span>
           </Button>
-          <Button onClick={() => setSheet({ mode: "new" })} aria-label="New rubric">
+          <Button onClick={() => setSheet({ mode: "new" })} aria-label="New pillar">
             <PlusIcon />
-            <span className="max-sm:sr-only">New rubric</span>
+            <span className="max-sm:sr-only">New pillar</span>
           </Button>
         </div>
       </div>
@@ -565,7 +565,7 @@ export function RubricsView({
       {thinking ? (
         <section className="flex flex-col gap-3 rounded-2xl bg-brand-soft/40 p-4" aria-live="polite">
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <AiMark className="size-6" /> Reading the brand brain{marketBriefDate ? " and market brief" : ""} · checking your rubrics…
+            <AiMark className="size-6" /> Reading the brand brain{marketBriefDate ? " and market brief" : ""} · checking your pillars…
           </p>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {[0, 1, 2].map((i) => (
@@ -586,13 +586,13 @@ export function RubricsView({
 
       {rubrics.length === 0 && suggestions.length === 0 && !thinking ? (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed bg-card/60 px-6 py-14 text-center">
-          <h2 className="font-heading text-lg font-semibold">Rubrics are the series your month is built from</h2>
+          <h2 className="font-heading text-lg font-semibold">Pillars are the topics your month is built from</h2>
           <p className="max-w-md text-sm text-muted-foreground">
             A weekly recap, a Friday tool tip, a monthly member spotlight. Let Postbrain suggest a set, or add your own.
           </p>
           <div className="flex flex-wrap justify-center gap-2">
             <Button onClick={suggest}>
-              <SparklesIcon /> Suggest rubrics
+              <SparklesIcon /> Suggest pillars
             </Button>
             <Button variant="outline" onClick={() => setSheet({ mode: "new" })}>
               Add my own
@@ -620,7 +620,7 @@ export function RubricsView({
         onOpenChange={(open) => {
           if (!open) close();
         }}
-        title={sheet.mode === "edit" ? `Edit ${sheet.rubric.name}` : "New rubric"}
+        title={sheet.mode === "edit" ? `Edit ${sheet.rubric.name}` : "New pillar"}
         description="A recurring series: one goal, one format, a set number of posts a month."
       >
         {sheet.mode !== "closed" ? (

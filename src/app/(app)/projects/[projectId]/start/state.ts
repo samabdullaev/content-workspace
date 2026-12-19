@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { loadLatestHistory } from "@/lib/history/data";
 import { loadLatestBrief } from "@/lib/research/brief";
 import { createClient } from "@/lib/supabase/server";
 import { botAdminLink, getBot, verificationCode } from "@/lib/telegram";
@@ -18,7 +19,7 @@ export async function loadSetupState(projectId: string, requestedItem: string | 
   const items = () => supabase.from("content_items").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("is_suggestion", false);
   const itemId = requestedItem && z.uuid().safeParse(requestedItem).success ? requestedItem : null;
 
-  const [project, membership, profile, rules, channels, rubrics, reviewed, approved, published, latest, requested, market] = await Promise.all([
+  const [project, membership, profile, rules, channels, rubrics, reviewed, approved, published, latest, requested, market, history] = await Promise.all([
     supabase.from("projects").select("name").eq("id", projectId).single(),
     supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", userId).maybeSingle(),
     supabase.from("brand_profiles").select("onboarding_path, character, audience_demographics, languages").eq("project_id", projectId).single(),
@@ -47,7 +48,11 @@ export async function loadSetupState(projectId: string, requestedItem: string | 
       ? supabase.from("content_items").select(ITEM_COLUMNS).eq("project_id", projectId).eq("is_suggestion", false).eq("id", itemId).maybeSingle()
       : Promise.resolve({ data: null, error: null }),
     loadLatestBrief(projectId),
+    loadLatestHistory(projectId),
   ]);
+  // Snippet texts already in the Library, so suggested headers/footers show as saved.
+  const snippets = await supabase.from("assets").select("text_value").eq("project_id", projectId).eq("kind", "snippet");
+  if (snippets.error) throw new Error(snippets.error.message);
   for (const res of [project, membership, profile, rules, channels, rubrics, reviewed, approved, published, latest, requested]) {
     if (res.error) throw new Error(res.error.message);
   }
@@ -82,6 +87,7 @@ export async function loadSetupState(projectId: string, requestedItem: string | 
     rubrics: rubrics.data!,
     counts: { reviewed: reviewed.count ?? 0, approved: approved.count ?? 0, published: published.count ?? 0 },
     market,
+    history: { ...history, savedSnippets: snippets.data.map((a) => a.text_value ?? "") },
     post: focus
       ? {
           ...focus,
@@ -111,12 +117,14 @@ async function telegramSetup(channelIds: string[]): Promise<SetupState["telegram
 
 /**
  * Where the journey resumes: the first step whose data isn't there yet. Optional steps don't block later progress.
- * Market research and voice are optional extras (one costs two AI actions), so resuming never sends you back to them.
+ * Accounts, market research and voice are optional extras (one costs two AI actions), so resuming never sends you back to them.
  */
 export function resumeStep(state: SetupState): StepId {
   const done = stepDone(state);
   const pastSetup = Boolean(state.post) || done.post;
   if (!done.brand) return "brand";
+  // Asked once, right after the brand: skipping it moves on, and adding channels counts as moving past it.
+  if (!done.accounts && !done.channels && !pastSetup) return "accounts";
   if (!done.channels && !pastSetup) return "channels";
   if (!done.pillars && !pastSetup) return "pillars";
   if (!done.post) return "post";
@@ -129,6 +137,7 @@ export function stepDone(state: SetupState): Record<StepId, boolean> {
   const publish = state.counts.approved > 0;
   return {
     brand,
+    accounts: state.history.latest !== null,
     market: state.market !== null,
     voice: false,
     channels: state.channels.length > 0,

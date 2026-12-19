@@ -10,7 +10,9 @@
     "db:types": "npx supabase gen types --lang typescript --remote > src/lib/supabase/database.types.ts.tmp && mv src/lib/supabase/database.types.ts.tmp src/lib/supabase/database.types.ts",
     "test:rls": "node --env-file=.env.local tests/rls.test.mjs",
     "test:research": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/channel-stats.test.mjs",
+    "test:history": "npx -y tsx --test tests/history-stats.test.mjs",
     "test:format": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/telegram-format.test.mjs",
+    "test:autopilot": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/autopilot.test.mjs",
     "db:apply": "bash -c 'export SUPABASE_DB_PASSWORD=$(grep ^SUPABASE_DB_PASSWORD= .env.local | cut -d= -f2-) && npx -y supabase db push --remote --yes </dev/null && npm run db:types </dev/null'"
   },
   "dependencies": {

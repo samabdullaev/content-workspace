@@ -1,0 +1,95 @@
+import "server-only";
+import { AiError, generate, type Payer } from "@/lib/ai/client";
+import { loadBrandContext } from "@/lib/ai/context";
+import { DRAFT_SYSTEM, draftSchema } from "@/lib/ai/prompts/draft";
+import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
+import type { Db } from "@/lib/supabase/admin";
+import type { Database } from "@/lib/supabase/database.types";
+
+type Row = Database["public"]["Tables"]["content_items"]["Row"];
+
+// The one "write three options" core: the editor's Draft button (items/[itemId]/actions.ts, user's session
+// and daily cap) and Autopilot's draft-ahead step (admin client, weekly budget) both call this.
+// Callers check access and save the notes first; this writes the options and moves idea → drafting.
+// Errors are AiError with a message fit to show, as the editor action returned them before.
+
+export type DraftItem = Pick<Row, "id" | "title" | "raw_input" | "language" | "rubric_id" | "channel_id" | "status">;
+
+/** Brand context loaded once per caller; Autopilot drafts several posts from one load. */
+export type BrandContext = Awaited<ReturnType<typeof loadBrandContext>>;
+
+export async function writeDraftOptions({
+  db,
+  projectId,
+  item,
+  notes,
+  payer,
+  context,
+}: {
+  db: Db;
+  projectId: string;
+  item: DraftItem;
+  notes: string;
+  payer: Payer;
+  context?: BrandContext;
+}): Promise<{ options: number }> {
+  const brand = context ?? (await loadBrandContext(projectId, db));
+  if (!brand.onboarded) throw new AiError("Set up the brand brain first.");
+
+  const rubric = brand.rubrics.find((r) => r.id === item.rubric_id);
+  const channel = brand.channels.find((c) => c.id === item.channel_id);
+  const language = channel?.language ?? item.language;
+  const { data: recent } = await db
+    .from("content_items")
+    .select("body")
+    .eq("project_id", projectId)
+    .neq("id", item.id)
+    .not("body", "is", null)
+    .order("updated_at", { ascending: false })
+    .limit(10);
+
+  const result = await generate({
+    ...payer,
+    action: "draft_options",
+    projectId,
+    system: DRAFT_SYSTEM,
+    effort: "medium",
+    prompt: `${brand.text}
+
+<recent_posts_do_not_repeat>
+${(recent ?? []).map((r) => `---\n${r.body}`).join("\n") || "(none)"}
+</recent_posts_do_not_repeat>
+
+<item>
+Title: ${item.title}
+Rubric: ${rubric ? `${rubric.name} (${GOAL_LABELS[rubric.goal]}, ${FORMAT_LABELS[rubric.format]}). ${rubric.description ?? ""}` : "none"}
+Channel: ${channel ? `${PLATFORMS[channel.platform].label}, max ${PLATFORMS[channel.platform].maxChars} characters` : "Telegram"}
+Language: ${LANGUAGE_LABELS[language]}
+</item>
+
+<raw_notes>
+${notes || "(no notes: write from the title and brand brain, with slots for any missing facts)"}
+</raw_notes>
+
+Write the three options.`,
+    schema: draftSchema,
+  });
+
+  const order = ["typical", "bold", "rare"] as const;
+  const options = order.flatMap((label) => {
+    const found = result.options.find((o) => o.label === label);
+    return found ? [{ item_id: item.id, label, body: found.body }] : [];
+  });
+  if (options.length === 0) throw new AiError("The AI returned no drafts. Try again.");
+
+  const { error: clearError } = await db.from("draft_options").delete().eq("item_id", item.id);
+  if (clearError) throw new AiError(clearError.message);
+  const { error: insertError } = await db.from("draft_options").insert(options);
+  if (insertError) throw new AiError(insertError.message);
+  const { error: itemError } = await db
+    .from("content_items")
+    .update(item.status === "idea" ? { language, status: "drafting" as const } : { language })
+    .eq("id", item.id);
+  if (itemError) throw new AiError(itemError.message);
+  return { options: options.length };
+}

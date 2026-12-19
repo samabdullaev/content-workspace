@@ -122,6 +122,11 @@ export function LogRow({
               {post.reach !== null ? <span className="mr-2 font-medium text-foreground">{formatPercent(post.reach)} of subscribers</span> : null}
               {post.captures === 1 ? "1 capture" : `${post.captures} captures`}
               {capturedLabel ? ` · last ${capturedLabel}` : ""}
+              {post.latest?.source === "telegram_preview" ? (
+                <span title="Autopilot read these from the channel's public preview. Telegram rounds counters, so they're approximate.">
+                  {" · auto from Telegram, approximate"}
+                </span>
+              ) : null}
             </>
           )}
         </p>

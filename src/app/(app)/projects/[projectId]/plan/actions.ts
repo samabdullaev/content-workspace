@@ -47,7 +47,7 @@ export async function proposeMonth(projectId: string, month: string): Promise<{ 
     const context = await loadBrandContext(projectId);
     const rubrics = context.rubrics.filter((r) => r.active && r.per_month > 0);
     if (!context.onboarded) return { error: "Set up the brand brain first." };
-    if (rubrics.length === 0) return { error: "Add at least one rubric first. The plan is built from your rubrics." };
+    if (rubrics.length === 0) return { error: "Add at least one pillar first. The plan is built from your pillars." };
 
     const [y, m] = month.split("-").map(Number);
     const monthStart = `${month}-01`;
@@ -102,7 +102,7 @@ Plan posts from ${from} to ${monthEnd} (inclusive).`,
           },
         ];
       });
-    if (rows.length === 0) return { error: "No ideas fit this month. Try again or add rubrics." };
+    if (rows.length === 0) return { error: "No ideas fit this month. Try again or add pillars." };
 
     const { error: clearError } = await supabase
       .from("content_items")
@@ -229,7 +229,7 @@ export async function createItem(projectId: string, input: z.input<typeof newIte
         .eq("id", parsed.data.rubric_id)
         .eq("project_id", projectId)
         .single();
-      if (error) return { error: "That rubric no longer exists. Pick another one." };
+      if (error) return { error: "That pillar no longer exists. Pick another one." };
       channelId = rubric.channel_id;
     }
     const { data, error } = await supabase

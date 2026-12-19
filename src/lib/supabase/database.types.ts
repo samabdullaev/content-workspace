@@ -85,6 +85,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"brand_autopilot": {
+                  Row: {
+                    "created_at": string,"enabled": boolean,"last_review_at": string | null,"last_run_at": string | null,"last_summary": Json | null,"next_run_at": string,"project_id": string,"run_requested_at": string | null,"running_since": string | null,"updated_at": string,"weekly_budget_actions": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"enabled"?: boolean,"last_review_at"?: string | null,"last_run_at"?: string | null,"last_summary"?: Json | null,"next_run_at"?: string,"project_id": string,"run_requested_at"?: string | null,"running_since"?: string | null,"updated_at"?: string,"weekly_budget_actions"?: number
+                  }
+                  Update: {
+                    "created_at"?: string,"enabled"?: boolean,"last_review_at"?: string | null,"last_run_at"?: string | null,"last_summary"?: Json | null,"next_run_at"?: string,"project_id"?: string,"run_requested_at"?: string | null,"running_since"?: string | null,"updated_at"?: string,"weekly_budget_actions"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "brand_autopilot_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: true
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"brand_profiles": {
                   Row: {
                     "attributes": string | null,"audience_demographics": string | null,"audience_goals": string | null,"audience_pains": string | null,"audience_psychographics": string | null,"character": string | null,"emotional_benefits": string | null,"essence": string | null,"kpi": string | null,"languages": (Database["public"]['Enums']["content_language"])[],"main_goal": string | null,"message": string | null,"onboarding_path": Database["public"]['Enums']["onboarding_path"] | null,"project_id": string,"publishing_rhythm": string | null,"rational_benefits": string | null,"updated_at": string,"usp": string | null,"values": (string)[],"voice_samples": (string)[]
@@ -299,6 +319,90 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"history_imports": {
+                  Row: {
+                    "account": string,"channel_id": string | null,"finished_at": string | null,"id": string,"message": string | null,"oldest_at": string | null,"platform": string,"posts_found": number,"project_id": string,"run_id": string,"started_at": string,"stats": Json | null,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "account": string,"channel_id"?: string | null,"finished_at"?: string | null,"id"?: string,"message"?: string | null,"oldest_at"?: string | null,"platform": string,"posts_found"?: number,"project_id": string,"run_id": string,"started_at"?: string,"stats"?: Json | null,"status"?: string
+                  }
+                  Update: {
+                    "account"?: string,"channel_id"?: string | null,"finished_at"?: string | null,"id"?: string,"message"?: string | null,"oldest_at"?: string | null,"platform"?: string,"posts_found"?: number,"project_id"?: string,"run_id"?: string,"started_at"?: string,"stats"?: Json | null,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "history_imports_channel_same_project_fkey"
+      columns: ["channel_id","project_id"]
+isOneToOne: false
+      referencedRelation: "channels"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "history_imports_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "history_imports_run_id_fkey"
+      columns: ["run_id"]
+isOneToOne: false
+      referencedRelation: "history_runs"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"history_runs": {
+                  Row: {
+                    "created_at": string,"created_by": string | null,"finished_at": string | null,"id": string,"insights": Json | null,"message": string | null,"project_id": string,"status": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"created_by"?: string | null,"finished_at"?: string | null,"id"?: string,"insights"?: Json | null,"message"?: string | null,"project_id": string,"status"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"created_by"?: string | null,"finished_at"?: string | null,"id"?: string,"insights"?: Json | null,"message"?: string | null,"project_id"?: string,"status"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "history_runs_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "history_runs_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"imported_posts": {
+                  Row: {
+                    "channel_id": string | null,"external_id": string,"forwards": number | null,"id": string,"imported_at": string,"media": (string)[],"platform": string,"posted_at": string | null,"project_id": string,"reactions": number | null,"source": string,"text": string,"url": string | null,"views": number | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "channel_id"?: string | null,"external_id": string,"forwards"?: number | null,"id"?: string,"imported_at"?: string,"media"?: (string)[],"platform": string,"posted_at"?: string | null,"project_id": string,"reactions"?: number | null,"source": string,"text"?: string,"url"?: string | null,"views"?: number | null
+                  }
+                  Update: {
+                    "channel_id"?: string | null,"external_id"?: string,"forwards"?: number | null,"id"?: string,"imported_at"?: string,"media"?: (string)[],"platform"?: string,"posted_at"?: string | null,"project_id"?: string,"reactions"?: number | null,"source"?: string,"text"?: string,"url"?: string | null,"views"?: number | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "imported_posts_channel_same_project_fkey"
+      columns: ["channel_id","project_id"]
+isOneToOne: false
+      referencedRelation: "channels"
+      referencedColumns: ["id","project_id"]
+    },{
+      foreignKeyName: "imported_posts_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"item_comments": {
                   Row: {
                     "author_id": string | null,"body": string,"created_at": string,"guest_name": string | null,"id": string,"item_id": string,"kind": Database["public"]['Enums']["comment_kind"],"mentions": (string)[],"project_id": string,"review_link_id": string | null
@@ -401,6 +505,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     },{
       foreignKeyName: "market_briefs_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"market_signals": {
+                  Row: {
+                    "created_at": string,"id": string,"items": NonNullable<Json>,"project_id": string,"sources": NonNullable<Json>,"week": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"items": NonNullable<Json>,"project_id": string,"sources"?: NonNullable<Json>,"week": string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"items"?: NonNullable<Json>,"project_id"?: string,"sources"?: NonNullable<Json>,"week"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "market_signals_project_id_fkey"
       columns: ["project_id"]
 isOneToOne: false
       referencedRelation: "projects"
@@ -685,6 +809,9 @@ isOneToOne: true
 "create_review_link":
 { Args: { "p_days": number,"p_item_id": string,"p_period_end": string,"p_period_start": string,"p_project_id": string }; Returns: string
                            },
+"enqueue_autopilot_notifications":
+{ Args: { "p_project_id": string,"p_ready": number,"p_week": string }; Returns: number
+                           },
 "enqueue_review_digests":
 { Args: { "p_day": string }; Returns: number
                            },
@@ -705,8 +832,14 @@ isOneToOne: true
 "notification_actor":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"request_autopilot_run":
+{ Args: { "p_project_id": string }; Returns: string
+                           },
 "reserve_ai_usage":
 { Args: { "p_action": string,"p_daily_limit": number,"p_model": string,"p_project_id": string,"p_user_id": string }; Returns: number
+                           },
+"reserve_autopilot_usage":
+{ Args: { "p_action": string,"p_global_daily_limit": number,"p_model": string,"p_project_id": string,"p_weekly_limit": number }; Returns: number
                            },
 "review_decide":
 { Args: { "p_comment": string,"p_decision": string,"p_guest_name": string,"p_item_id": string,"p_token": string }; Returns: string
@@ -751,6 +884,9 @@ isOneToOne: true
 "telegram_redeem_link_code":
 { Args: { "p_code_hash": string,"p_tg_user_id": number }; Returns: string
                            },
+"trigger_autopilot_cron":
+{ Args: { "p_project_id"?: string }; Returns: undefined
+                           },
 "trigger_notify_cron":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
@@ -759,7 +895,7 @@ isOneToOne: true
                            }
           }
           Enums: {
-            "asset_kind": "snippet"|"glossary"|"reference_post"|"logo"|"colour"|"font"|"photo"|"template"|"document","campaign_status": "planned"|"done"|"cancelled","campaign_type": "event"|"launch"|"other","comment_kind": "comment"|"changes_requested","content_format": "post"|"carousel"|"reels"|"stories"|"video"|"shorts"|"article"|"poll"|"poster"|"photo_dump"|"live"|"forward","content_goal": "awareness"|"reach"|"engagement"|"trust"|"value"|"traffic"|"sales"|"community_growth","content_language": "en"|"uz"|"uz_cyrl"|"ru","idea_source": "team"|"audience_request"|"event_feedback"|"comments"|"trend"|"other_brand"|"analytics"|"ai_plan"|"campaign"|"capture_bot"|"mcp","item_event_kind": "status_changed"|"commented"|"changes_requested","item_status": "idea"|"drafting"|"in_review"|"approved"|"scheduled"|"published"|"archived","member_role": "owner"|"editor"|"reviewer","metric_source": "manual","notification_kind": "review_requested"|"approved"|"published"|"publish_failed"|"review_digest","onboarding_path": "import"|"scratch","option_label": "typical"|"bold"|"rare","platform": "telegram"|"linkedin"|"instagram"|"youtube"|"x","project_type": "personal"|"startup"|"community"|"other","rubric_color": "butter"|"rose"|"sky"|"lilac"|"peach"|"mint","rule_kind": "never"|"always"|"style","rule_source": "onboarding"|"edit"|"manual"|"results","rule_status": "proposed"|"active"|"dismissed"
+            "asset_kind": "snippet"|"glossary"|"reference_post"|"logo"|"colour"|"font"|"photo"|"template"|"document","campaign_status": "planned"|"done"|"cancelled","campaign_type": "event"|"launch"|"other","comment_kind": "comment"|"changes_requested","content_format": "post"|"carousel"|"reels"|"stories"|"video"|"shorts"|"article"|"poll"|"poster"|"photo_dump"|"live"|"forward","content_goal": "awareness"|"reach"|"engagement"|"trust"|"value"|"traffic"|"sales"|"community_growth","content_language": "en"|"uz"|"uz_cyrl"|"ru","idea_source": "team"|"audience_request"|"event_feedback"|"comments"|"trend"|"other_brand"|"analytics"|"ai_plan"|"campaign"|"capture_bot"|"mcp","item_event_kind": "status_changed"|"commented"|"changes_requested","item_status": "idea"|"drafting"|"in_review"|"approved"|"scheduled"|"published"|"archived","member_role": "owner"|"editor"|"reviewer","metric_source": "manual"|"telegram_preview","notification_kind": "review_requested"|"approved"|"published"|"publish_failed"|"review_digest"|"autopilot_ready","onboarding_path": "import"|"scratch","option_label": "typical"|"bold"|"rare","platform": "telegram"|"linkedin"|"instagram"|"youtube"|"x","project_type": "personal"|"startup"|"community"|"other","rubric_color": "butter"|"rose"|"sky"|"lilac"|"peach"|"mint","rule_kind": "never"|"always"|"style","rule_source": "onboarding"|"edit"|"manual"|"results"|"history","rule_status": "proposed"|"active"|"dismissed"
           }
           CompositeTypes: {
             [_ in never]: never
@@ -879,7 +1015,7 @@ export const Constants = {
           }
         },"public": {
           Enums: {
-            "asset_kind": ["snippet", "glossary", "reference_post", "logo", "colour", "font", "photo", "template", "document"],"campaign_status": ["planned", "done", "cancelled"],"campaign_type": ["event", "launch", "other"],"comment_kind": ["comment", "changes_requested"],"content_format": ["post", "carousel", "reels", "stories", "video", "shorts", "article", "poll", "poster", "photo_dump", "live", "forward"],"content_goal": ["awareness", "reach", "engagement", "trust", "value", "traffic", "sales", "community_growth"],"content_language": ["en", "uz", "uz_cyrl", "ru"],"idea_source": ["team", "audience_request", "event_feedback", "comments", "trend", "other_brand", "analytics", "ai_plan", "campaign", "capture_bot", "mcp"],"item_event_kind": ["status_changed", "commented", "changes_requested"],"item_status": ["idea", "drafting", "in_review", "approved", "scheduled", "published", "archived"],"member_role": ["owner", "editor", "reviewer"],"metric_source": ["manual"],"notification_kind": ["review_requested", "approved", "published", "publish_failed", "review_digest"],"onboarding_path": ["import", "scratch"],"option_label": ["typical", "bold", "rare"],"platform": ["telegram", "linkedin", "instagram", "youtube", "x"],"project_type": ["personal", "startup", "community", "other"],"rubric_color": ["butter", "rose", "sky", "lilac", "peach", "mint"],"rule_kind": ["never", "always", "style"],"rule_source": ["onboarding", "edit", "manual", "results"],"rule_status": ["proposed", "active", "dismissed"]
+            "asset_kind": ["snippet", "glossary", "reference_post", "logo", "colour", "font", "photo", "template", "document"],"campaign_status": ["planned", "done", "cancelled"],"campaign_type": ["event", "launch", "other"],"comment_kind": ["comment", "changes_requested"],"content_format": ["post", "carousel", "reels", "stories", "video", "shorts", "article", "poll", "poster", "photo_dump", "live", "forward"],"content_goal": ["awareness", "reach", "engagement", "trust", "value", "traffic", "sales", "community_growth"],"content_language": ["en", "uz", "uz_cyrl", "ru"],"idea_source": ["team", "audience_request", "event_feedback", "comments", "trend", "other_brand", "analytics", "ai_plan", "campaign", "capture_bot", "mcp"],"item_event_kind": ["status_changed", "commented", "changes_requested"],"item_status": ["idea", "drafting", "in_review", "approved", "scheduled", "published", "archived"],"member_role": ["owner", "editor", "reviewer"],"metric_source": ["manual", "telegram_preview"],"notification_kind": ["review_requested", "approved", "published", "publish_failed", "review_digest", "autopilot_ready"],"onboarding_path": ["import", "scratch"],"option_label": ["typical", "bold", "rare"],"platform": ["telegram", "linkedin", "instagram", "youtube", "x"],"project_type": ["personal", "startup", "community", "other"],"rubric_color": ["butter", "rose", "sky", "lilac", "peach", "mint"],"rule_kind": ["never", "always", "style"],"rule_source": ["onboarding", "edit", "manual", "results", "history"],"rule_status": ["proposed", "active", "dismissed"]
           }
         }
 } as const

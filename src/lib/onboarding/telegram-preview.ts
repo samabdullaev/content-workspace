@@ -53,13 +53,17 @@ async function readCapped(res: Response): Promise<string> {
 
 export type ChannelPreview = { handle: string; title: string; description: string; posts: string[] };
 
-/** One capped, no-redirect GET of https://t.me/s/<handle>; the only URL this module ever fetches. */
-async function fetchPreviewHtml(handle: string): Promise<string> {
+/**
+ * One capped, no-redirect GET of https://t.me/s/<handle> (optionally ?before=<message id> for older pages);
+ * the only URL this module ever fetches.
+ */
+async function fetchPreviewHtml(handle: string, before?: number): Promise<string> {
   if (!USERNAME.test(handle)) throw new TelegramPreviewError("That doesn't look like a Telegram channel username.");
+  if (before !== undefined && !(Number.isSafeInteger(before) && before > 0)) throw new TelegramPreviewError("Invalid page.");
 
   let res: Response;
   try {
-    res = await fetch(`${PREVIEW_HOST}${handle}`, {
+    res = await fetch(`${PREVIEW_HOST}${handle}${before !== undefined ? `?before=${before}` : ""}`, {
       redirect: "manual",
       signal: AbortSignal.timeout(TIMEOUT_MS),
       cache: "no-store",
@@ -105,9 +109,12 @@ export type ChannelPage = {
   posts: PreviewPost[];
 };
 
-/** The same single preview page, with per-post metadata (date, views, reactions, media) for market research. */
-export async function fetchChannelPage(handle: string): Promise<ChannelPage> {
-  const html = await fetchPreviewHtml(handle);
+/**
+ * The same single preview page, with per-post metadata (date, views, reactions, media) for market research.
+ * `before` reads the page of posts older than that message id (history import pages back through it).
+ */
+export async function fetchChannelPage(handle: string, before?: number): Promise<ChannelPage> {
+  const html = await fetchPreviewHtml(handle, before);
   return {
     handle,
     title: meta(html, "og:title"),

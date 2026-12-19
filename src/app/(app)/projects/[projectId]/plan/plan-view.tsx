@@ -443,7 +443,7 @@ export function PlanView({
           <p className="rounded-xl border border-dashed bg-card/60 px-3 py-2.5 text-sm text-muted-foreground">
             Plans are built from rubrics.{" "}
             <Link href={`/projects/${projectId}/rubrics`} className="font-medium text-foreground underline underline-offset-4">
-              Add a rubric
+              Add a pillar
             </Link>{" "}
             and Plan with AI fills the month for you.
           </p>

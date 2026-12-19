@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
+import { SectionTabs } from "@/components/app/section-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DAILY_AI_LIMIT } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
@@ -88,7 +89,8 @@ export const maxDuration = 300;
 export default function BrainPage({ params, searchParams }: PageProps<"/projects/[projectId]/brain">) {
   return (
     <PageBody>
-      <PageHeader title="Brand brain" description="Who this brand is, who it talks to and the rules every draft follows." />
+      <SectionTabs section="brand" active="brain" />
+      <PageHeader title="Brand brain" description="What Postbrain knows about your brand: who you are, who you talk to and the rules every draft follows." />
       <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
         <Brain params={params} searchParams={searchParams} />
       </Suspense>

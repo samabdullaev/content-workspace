@@ -28,7 +28,7 @@ function QuickAddForm({ projectId, rubrics, defaultDate, defaultRubric }: { proj
   // Fills the date with the rubric's channel's next free posting time (the same rule as Add to queue).
   function fillNextSlot() {
     if (!channelId) {
-      setError("Pick a rubric with a channel to find its next free slot.");
+      setError("Pick a pillar with a channel to find its next free slot.");
       return;
     }
     startFinding(async () => {
@@ -84,13 +84,13 @@ function QuickAddForm({ projectId, rubrics, defaultDate, defaultRubric }: { proj
       />
       <div className="flex gap-2">
         <SelectField
-          aria-label="Rubric"
+          aria-label="Pillar"
           value={rubricId}
           onValueChange={setRubricId}
-          placeholder="No rubric"
+          placeholder="No pillar"
           className="min-w-0 flex-1"
           options={[
-            { value: "", label: "No rubric" },
+            { value: "", label: "No pillar" },
             ...rubrics.map((r) => ({ value: r.id, label: r.name, dotClassName: cn(RUBRIC_COLOR_STYLES[r.color].className, "ring-1 ring-foreground/15") })),
           ]}
         />

@@ -64,7 +64,7 @@ async function query(projectId: string, today: string) {
       posts(),
       posts().eq("status", "published"),
       supabase.from("post_metrics").select("id", { count: "exact", head: true }).eq("project_id", projectId),
-      supabase.from("brand_rules").select("id, kind, text, evidence").eq("project_id", projectId).eq("status", "proposed").order("created_at", { ascending: false }),
+      supabase.from("brand_rules").select("id, kind, text, evidence, source").eq("project_id", projectId).eq("status", "proposed").order("created_at", { ascending: false }),
       supabase
         .from("brand_rules")
         .select("id", { count: "exact", head: true })

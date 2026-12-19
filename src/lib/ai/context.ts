@@ -1,15 +1,16 @@
 import "server-only";
 import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS, PROJECT_TYPE_LABELS } from "@/lib/constants";
 import { briefForPrompt, loadLatestBrief } from "@/lib/research/brief";
+import type { Db } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 // Reference posts can be long; the newest few are enough to show the style.
 const MAX_REFERENCE_POSTS = 6;
 
 // The same brand context goes into every AI call: brain, rules, voice samples, channels, rubrics, the Library
-// and the latest market brief.
-export async function loadBrandContext(projectId: string) {
-  const supabase = await createClient();
+// and the latest market brief. Reads with the signed-in user's session unless server code passes its own client.
+export async function loadBrandContext(projectId: string, db?: Db) {
+  const supabase = db ?? (await createClient());
   const [project, profile, rules, channels, rubrics, assets, brief] = await Promise.all([
     supabase.from("projects").select("id, name, type").eq("id", projectId).single(),
     supabase.from("brand_profiles").select("*").eq("project_id", projectId).single(),
@@ -23,7 +24,7 @@ export async function loadBrandContext(projectId: string) {
       .in("kind", ["snippet", "glossary", "reference_post"])
       .not("text_value", "is", null)
       .order("created_at", { ascending: false }),
-    loadLatestBrief(projectId),
+    loadLatestBrief(projectId, supabase),
   ]);
   for (const res of [project, profile, rules, channels, rubrics, assets]) {
     if (res.error) throw new Error(res.error.message);

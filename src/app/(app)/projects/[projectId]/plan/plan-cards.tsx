@@ -70,7 +70,7 @@ export function channelLabel(channel?: Channel) {
 
 /** Everything a chip or card shows, as words: for aria-labels and tooltips, so nothing relies on colour or icon alone. */
 function describe(item: Item, rubric: Rubric | undefined, channel: Channel | undefined, late: boolean) {
-  const parts = [channelLabel(channel), rubric?.name ?? "No rubric", STATUS_STYLES[item.status].label];
+  const parts = [channelLabel(channel), rubric?.name ?? "No pillar", STATUS_STYLES[item.status].label];
   if (item.status === "scheduled" && item.scheduled_at) parts.push(brandTimeOf(item.scheduled_at));
   if (late) parts.push("late");
   return parts.join(", ");

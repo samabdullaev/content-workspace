@@ -1,5 +1,5 @@
 import "server-only";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "./database.types";
 import { supabaseUrl } from "./env";
 
@@ -11,3 +11,6 @@ export function createAdminClient() {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
+
+/** Any typed client: the signed-in user's (RLS applies) or the admin one (cron, Autopilot). */
+export type Db = SupabaseClient<Database>;

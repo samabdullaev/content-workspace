@@ -5,8 +5,9 @@ import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { ADAPT_SYSTEM, adaptSchema } from "@/lib/ai/prompts/adapt";
-import { DRAFT_SYSTEM, RULE_FROM_EDIT_SYSTEM, draftSchema, ruleFromEditSchema } from "@/lib/ai/prompts/draft";
-import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
+import { writeDraftOptions } from "@/lib/ai/draft-options";
+import { RULE_FROM_EDIT_SYSTEM, ruleFromEditSchema } from "@/lib/ai/prompts/draft";
+import { GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
 import {
   PLATFORM_FIELDS_SCHEMAS,
   PLATFORM_WRITING_SPECS,
@@ -107,64 +108,7 @@ export async function draftOptions(projectId: string, itemId: string, rawInput: 
       const { error: notesError } = await supabase.from("content_items").update({ raw_input: notes }).eq("id", itemId);
       if (notesError) return { error: notesError.message };
     }
-    const context = await loadBrandContext(projectId);
-    if (!context.onboarded) return { error: "Set up the brand brain first." };
-
-    const rubric = context.rubrics.find((r) => r.id === item.rubric_id);
-    const channel = context.channels.find((c) => c.id === item.channel_id);
-    const language = channel?.language ?? item.language;
-    const { data: recent } = await supabase
-      .from("content_items")
-      .select("body")
-      .eq("project_id", projectId)
-      .neq("id", itemId)
-      .not("body", "is", null)
-      .order("updated_at", { ascending: false })
-      .limit(10);
-
-    const result = await generate({
-      action: "draft_options",
-      userId,
-      projectId,
-      system: DRAFT_SYSTEM,
-      effort: "medium",
-      prompt: `${context.text}
-
-<recent_posts_do_not_repeat>
-${(recent ?? []).map((r) => `---\n${r.body}`).join("\n") || "(none)"}
-</recent_posts_do_not_repeat>
-
-<item>
-Title: ${item.title}
-Rubric: ${rubric ? `${rubric.name} (${GOAL_LABELS[rubric.goal]}, ${FORMAT_LABELS[rubric.format]}). ${rubric.description ?? ""}` : "none"}
-Channel: ${channel ? `${PLATFORMS[channel.platform].label}, max ${PLATFORMS[channel.platform].maxChars} characters` : "Telegram"}
-Language: ${LANGUAGE_LABELS[language]}
-</item>
-
-<raw_notes>
-${notes || "(no notes: write from the title and brand brain, with slots for any missing facts)"}
-</raw_notes>
-
-Write the three options.`,
-      schema: draftSchema,
-    });
-
-    const order = ["typical", "bold", "rare"] as const;
-    const options = order.flatMap((label) => {
-      const found = result.options.find((o) => o.label === label);
-      return found ? [{ item_id: itemId, label, body: found.body }] : [];
-    });
-    if (options.length === 0) return { error: "The AI returned no drafts. Try again." };
-
-    const { error: clearError } = await supabase.from("draft_options").delete().eq("item_id", itemId);
-    if (clearError) return { error: clearError.message };
-    const { error: insertError } = await supabase.from("draft_options").insert(options);
-    if (insertError) return { error: insertError.message };
-    const { error: itemError } = await supabase
-      .from("content_items")
-      .update({ language, status: item.status === "idea" ? "drafting" : item.status })
-      .eq("id", itemId);
-    if (itemError) return { error: itemError.message };
+    await writeDraftOptions({ db: supabase, projectId, item, notes, payer: { userId } });
 
     refreshItem(projectId, itemId);
     return {};

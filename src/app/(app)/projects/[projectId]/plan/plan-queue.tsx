@@ -121,7 +121,7 @@ function ImportForm({ projectId, rubrics, today, onDone }: { projectId: string; 
         <DialogTitle>Paste a plan</DialogTitle>
         <DialogDescription>
           Copy rows from Google Sheets or Excel and paste them here. Columns: <b className="font-medium text-foreground">date</b>,{" "}
-          <b className="font-medium text-foreground">title</b>, rubric (optional), notes (optional). They arrive as ideas you add or skip.
+          <b className="font-medium text-foreground">title</b>, pillar (optional), notes (optional). They arrive as ideas you add or skip.
         </DialogDescription>
       </DialogHeader>
       <Textarea

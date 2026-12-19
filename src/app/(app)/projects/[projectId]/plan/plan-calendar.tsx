@@ -217,7 +217,7 @@ export function PlanCalendar({
           {gaps.size > 0 ? (
             <p className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
               <span aria-hidden="true" className="hatch inline-block size-3 rounded-sm border border-dashed" />
-              Hatched days are gaps longer than your rubrics&apos; rhythm.
+              Hatched days are gaps longer than your pillars&apos; rhythm.
             </p>
           ) : null}
         </div>
@@ -271,7 +271,7 @@ function AgendaRow({ item }: { item: Item }) {
   return (
     <Link
       href={`/projects/${plan.projectId}/items/${item.id}`}
-      aria-label={`${item.title}, ${channelLabel(channel)}, ${rubric?.name ?? "No rubric"}, ${STATUS_STYLES[item.status].label}${late ? ", late" : ""}`}
+      aria-label={`${item.title}, ${channelLabel(channel)}, ${rubric?.name ?? "No pillar"}, ${STATUS_STYLES[item.status].label}${late ? ", late" : ""}`}
       className="relative flex items-start gap-2.5 overflow-hidden rounded-xl border bg-card py-3 pr-3 pl-4"
     >
       <RubricBar rubric={rubric} />

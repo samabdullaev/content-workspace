@@ -76,7 +76,7 @@ function ProposedRule({ projectId, rule }: { projectId: string; rule: Rule }) {
       </div>
       {rule.evidence ? (
         <p className="text-xs leading-relaxed text-muted-foreground">
-          {rule.source === "results" ? "From your results: " : "Because you changed: "}
+          {rule.source === "results" ? "From your results: " : rule.source === "history" ? "From your past posts: " : "Because you changed: "}
           <span className="text-foreground/80">{rule.evidence}</span>
         </p>
       ) : null}
@@ -334,7 +334,7 @@ function RuleTextEditor({ initial, onSave, onCancel }: { initial: string; onSave
 
 function SourceChip({ projectId, rule }: { projectId: string; rule: Rule }) {
   const label = RULE_SOURCE_LABELS[rule.source];
-  if (rule.source !== "edit" && rule.source !== "results") return <span>{label}</span>;
+  if (rule.source !== "edit" && rule.source !== "results" && rule.source !== "history") return <span>{label}</span>;
   const text = `${label} · ${formatDay(rule.created_at)}`;
   if (!rule.evidence && !rule.item_id) return <span>{text}</span>;
   return (
@@ -353,7 +353,7 @@ function SourceChip({ projectId, rule }: { projectId: string; rule: Rule }) {
         <p className="text-xs font-medium text-muted-foreground">Why Postbrain suggested this</p>
         {rule.evidence ? (
           <p className="text-sm leading-relaxed break-words">
-            {rule.source === "results" ? "From your results: " : "Because you changed: "}
+            {rule.source === "results" ? "From your results: " : rule.source === "history" ? "From your past posts: " : "Because you changed: "}
             {rule.evidence}
           </p>
         ) : (

@@ -13,6 +13,15 @@ import { ItemRow } from "./item-row";
 import { SectionTitle } from "./section-title";
 import type { HomeItem, NeedsYou, ProposedRule } from "./types";
 
+// Where a proposed rule came from, in the words the user knows.
+const RULE_ORIGIN: Record<ProposedRule["source"], string> = {
+  edit: "From your edit",
+  results: "From your results",
+  history: "From your past posts",
+  onboarding: "From your answers",
+  manual: "Added by you",
+};
+
 function isTyping(target: EventTarget | null) {
   const el = target as HTMLElement | null;
   if (!el) return false;
@@ -99,7 +108,7 @@ function RuleRow({ projectId, rule }: { projectId: string; rule: ProposedRule })
           </span>
           {rule.evidence ? (
             <Tooltip>
-              <TooltipTrigger render={<span className="w-fit max-w-full truncate text-xs text-muted-foreground" />}>From your edit: {rule.evidence}</TooltipTrigger>
+              <TooltipTrigger render={<span className="w-fit max-w-full truncate text-xs text-muted-foreground" />}>{RULE_ORIGIN[rule.source]}: {rule.evidence}</TooltipTrigger>
               <TooltipContent className="max-w-96 whitespace-pre-wrap">{rule.evidence}</TooltipContent>
             </Tooltip>
           ) : null}
@@ -142,7 +151,7 @@ export function TodoSection({ projectId, today, needs, helper }: { projectId: st
       )}
       {needs.rules.length ? (
         <div className="-mx-2">
-          <Group title="New rules from your edits" count={needs.rules.length}>
+          <Group title="New rules to review" count={needs.rules.length}>
             {needs.rules.map((r) => (
               <RuleRow key={r.id} projectId={projectId} rule={r} />
             ))}

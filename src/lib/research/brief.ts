@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { marketBriefSchema, type MarketBriefOutput } from "@/lib/ai/prompts/research";
 import type { ChannelStats } from "@/lib/research/channel-stats";
+import type { Db } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
 // Market briefs: one row per research run in market_briefs; the newest row is the current brief.
@@ -30,8 +31,8 @@ const storedRow = z.object({
   inputs: z.object({ handles: z.array(z.string()), notes: z.string() }).passthrough(),
 });
 
-export async function loadLatestBrief(projectId: string): Promise<MarketBriefRow | null> {
-  const supabase = await createClient();
+export async function loadLatestBrief(projectId: string, db?: Db): Promise<MarketBriefRow | null> {
+  const supabase = db ?? (await createClient());
   const { data, error } = await supabase
     .from("market_briefs")
     .select("id, created_at, brief, sources, channel_stats, inputs")

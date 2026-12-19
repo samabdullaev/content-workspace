@@ -3,12 +3,14 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
+import { SectionTabs } from "@/components/app/section-tabs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { DAILY_AI_LIMIT } from "@/lib/ai/client";
 import { dayLabel } from "@/lib/data/brand-pulse";
 import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
+import { HistoryBaseline } from "./baseline";
 import { loadResults } from "./data";
 import { ResultsView, type ChannelSize } from "./results-view";
 import { monthLabel, shiftMonth, snapshotForMonth } from "./stats";
@@ -77,11 +79,14 @@ async function Results({ params, searchParams }: PageProps<"/projects/[projectId
   const base = `/projects/${projectId}/results`;
   const s = data.summary;
   const description =
-    s.published === 0 ? "Nothing published this month yet." : `${s.published} published · ${s.withResults} with results`;
+    s.published === 0
+      ? "How your posts did, so you know what to post more of. Nothing published this month yet."
+      : `How your posts did, so you know what to post more of. ${s.published} published · ${s.withResults} with results.`;
 
   return (
     <>
       <PageHeader title={`Results · ${monthLabel(month)}`} description={description} actions={<MonthSwitch base={base} month={month} currentMonth={currentMonth} />} />
+      <HistoryBaseline projectId={projectId} channels={data.channels} />
       <ResultsView
         key={month}
         projectId={projectId}
@@ -125,6 +130,7 @@ function ResultsSkeleton() {
 export default function ResultsPage(props: PageProps<"/projects/[projectId]/results">) {
   return (
     <PageBody>
+      <SectionTabs section="insights" active="results" />
       <Suspense fallback={<ResultsSkeleton />}>
         <Results {...props} />
       </Suspense>

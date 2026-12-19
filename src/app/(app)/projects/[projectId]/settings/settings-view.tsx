@@ -36,6 +36,7 @@ import {
   setProjectType,
 } from "./actions";
 import { ReviewLinks, type ActiveReviewLink } from "./review-links";
+import { AutopilotSettings, type AutopilotSettingsData } from "./autopilot-settings";
 import { TeamInvites, type PendingInvite } from "./team-invites";
 
 type Enums = Database["public"]["Enums"];
@@ -469,6 +470,7 @@ export function SettingsView({
   myRole,
   invites,
   reviewLinks,
+  autopilot,
 }: {
   project: Project;
   members: Member[];
@@ -477,12 +479,14 @@ export function SettingsView({
   myRole: Enums["member_role"];
   invites: PendingInvite[];
   reviewLinks: ActiveReviewLink[];
+  autopilot: AutopilotSettingsData;
 }) {
   const canEdit = myRole === "owner" || myRole === "editor";
   const isOwner = myRole === "owner";
   const nav = [
     { id: "general", label: "General" },
     { id: "team", label: "Team" },
+    { id: "autopilot", label: "Autopilot" },
     ...(canEdit ? [{ id: "review", label: "Client review" }] : []),
     ...(isOwner ? [{ id: "danger", label: "Danger zone" }] : []),
   ];
@@ -565,6 +569,18 @@ export function SettingsView({
               Only the owner can invite people.
             </p>
           )}
+        </Section>
+
+        <Section
+          id="autopilot"
+          title="Autopilot"
+          description={
+            canEdit
+              ? "Postbrain plans, drafts and learns for this brand every week. You review; it never publishes."
+              : "Only owners and editors can change Autopilot."
+          }
+        >
+          <AutopilotSettings projectId={project.id} data={autopilot} canEdit={canEdit} />
         </Section>
 
         {canEdit ? (

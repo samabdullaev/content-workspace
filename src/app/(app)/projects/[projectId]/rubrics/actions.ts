@@ -27,7 +27,7 @@ export type RubricSuggestion = {
 };
 
 const rubricSchema = z.object({
-  name: z.string().trim().min(1, "Give the rubric a name.").max(80),
+  name: z.string().trim().min(1, "Give the pillar a name.").max(80),
   goal: z.enum(E.content_goal),
   format: z.enum(E.content_format),
   channel_id: z.string().uuid().nullable(),
@@ -63,7 +63,7 @@ export async function createRubric(projectId: string, _: ActionState, formData: 
 
 // Edit in place, so the rubric keeps its id and its posts stay linked.
 export async function updateRubric(projectId: string, rubricId: string, _: ActionState, formData: FormData): Promise<ActionState> {
-  if (!idSchema.safeParse(rubricId).success) return { error: "Rubric not found." };
+  if (!idSchema.safeParse(rubricId).success) return { error: "Pillar not found." };
   const parsed = parseForm(formData);
   if (!parsed.success) return { error: parsed.error.issues[0]?.message };
 
@@ -75,14 +75,14 @@ export async function updateRubric(projectId: string, rubricId: string, _: Actio
     .eq("project_id", projectId)
     .select("id");
   if (error) return { error: error.message };
-  if (data.length === 0) return { error: "You can't edit this rubric." };
+  if (data.length === 0) return { error: "You can't edit this pillar." };
 
   revalidatePath(rubricsPath(projectId));
   return { ok: true };
 }
 
 export async function setRubricActive(projectId: string, rubricId: string, active: boolean): Promise<ActionState> {
-  if (!idSchema.safeParse(rubricId).success) return { error: "Rubric not found." };
+  if (!idSchema.safeParse(rubricId).success) return { error: "Pillar not found." };
   const supabase = await createClient();
   const { data, error } = await supabase
     .from("rubrics")
@@ -91,14 +91,14 @@ export async function setRubricActive(projectId: string, rubricId: string, activ
     .eq("project_id", projectId)
     .select("id");
   if (error) return { error: error.message };
-  if (data.length === 0) return { error: "You can't change this rubric." };
+  if (data.length === 0) return { error: "You can't change this pillar." };
   revalidatePath(rubricsPath(projectId));
   revalidatePath(`/projects/${projectId}/plan`);
   return { ok: true };
 }
 
 export async function duplicateRubric(projectId: string, rubricId: string): Promise<ActionState> {
-  if (!idSchema.safeParse(rubricId).success) return { error: "Rubric not found." };
+  if (!idSchema.safeParse(rubricId).success) return { error: "Pillar not found." };
   const supabase = await createClient();
   const { data: r, error } = await supabase
     .from("rubrics")
@@ -106,7 +106,7 @@ export async function duplicateRubric(projectId: string, rubricId: string): Prom
     .eq("id", rubricId)
     .eq("project_id", projectId)
     .single();
-  if (error) return { error: "Rubric not found." };
+  if (error) return { error: "Pillar not found." };
   const name = `${r.name} (copy)`.slice(0, 80);
   const insert = await supabase.from("rubrics").insert({ project_id: projectId, ...r, name });
   if (insert.error) return { error: insert.error.message };
@@ -136,7 +136,7 @@ const snapshotSchema = z.object({
 export type RubricSnapshot = z.infer<typeof snapshotSchema>;
 
 export async function deleteRubric(projectId: string, rubricId: string): Promise<{ error?: string; snapshot?: RubricSnapshot }> {
-  if (!idSchema.safeParse(rubricId).success) return { error: "Rubric not found." };
+  if (!idSchema.safeParse(rubricId).success) return { error: "Pillar not found." };
   const supabase = await createClient();
   const [rubric, items] = await Promise.all([
     supabase
@@ -147,12 +147,12 @@ export async function deleteRubric(projectId: string, rubricId: string): Promise
       .single(),
     supabase.from("content_items").select("id").eq("project_id", projectId).eq("rubric_id", rubricId),
   ]);
-  if (rubric.error) return { error: "Rubric not found." };
+  if (rubric.error) return { error: "Pillar not found." };
   if (items.error) return { error: items.error.message };
 
   const { data, error } = await supabase.from("rubrics").delete().eq("id", rubricId).eq("project_id", projectId).select("id");
   if (error) return { error: error.message };
-  if (data.length === 0) return { error: "You can't delete this rubric." };
+  if (data.length === 0) return { error: "You can't delete this pillar." };
 
   revalidatePath(rubricsPath(projectId));
   return { snapshot: { rubric: rubric.data, itemIds: items.data.map((i) => i.id) } };
@@ -183,7 +183,7 @@ export async function restoreRubric(projectId: string, snapshot: RubricSnapshot)
 // "+ Fill": create idea posts for this rubric's unplanned slots this month, spread over the days left.
 // No AI call; the gap is recomputed here rather than trusted from the client.
 export async function fillRubric(projectId: string, rubricId: string): Promise<{ error?: string; count?: number }> {
-  if (!idSchema.safeParse(rubricId).success) return { error: "Rubric not found." };
+  if (!idSchema.safeParse(rubricId).success) return { error: "Pillar not found." };
   const supabase = await createClient();
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub;
@@ -203,7 +203,7 @@ export async function fillRubric(projectId: string, rubricId: string): Promise<{
       .gte("planned_for", month.start)
       .lte("planned_for", month.end),
   ]);
-  if (rubric.error) return { error: "Rubric not found." };
+  if (rubric.error) return { error: "Pillar not found." };
   if (planned.error) return { error: planned.error.message };
 
   const gap = Math.min(31, rubric.data.per_month - (planned.count ?? 0));

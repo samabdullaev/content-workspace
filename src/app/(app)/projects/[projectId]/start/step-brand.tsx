@@ -348,7 +348,7 @@ function BrandSummary({ state }: { state: SetupState }) {
         );
         if (result.error) return setError(result.error);
       }
-      go("market");
+      go("accounts");
     });
   }
 

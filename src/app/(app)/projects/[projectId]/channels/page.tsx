@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
+import { SectionTabs } from "@/components/app/section-tabs";
 import { Skeleton } from "@/components/ui/skeleton";
+import { loadChannelImports } from "@/lib/history/data";
 import { createClient } from "@/lib/supabase/server";
 import { botAdminLink, getBot, verificationCode } from "@/lib/telegram";
 import { ChannelsView } from "./channels-view";
@@ -29,7 +31,7 @@ async function Channels({ params }: Pick<PageProps<"/projects/[projectId]/channe
   const slotsByChannel: Record<string, { weekday: number; at: string }[]> = {};
   for (const s of slots.data) (slotsByChannel[s.channel_id] ??= []).push({ weekday: s.weekday, at: s.at.slice(0, 5) });
 
-  const bot = await getBot();
+  const [bot, imports] = await Promise.all([getBot(), loadChannelImports(projectId)]);
   const codes = Object.fromEntries(channels.data.filter((c) => c.platform === "telegram").map((c) => [c.id, verificationCode(c.id)]));
   const scheduledCounts: Record<string, number> = {};
   for (const item of scheduled.data) if (item.channel_id) scheduledCounts[item.channel_id] = (scheduledCounts[item.channel_id] ?? 0) + 1;
@@ -44,6 +46,7 @@ async function Channels({ params }: Pick<PageProps<"/projects/[projectId]/channe
       defaultLanguage={brand.data?.languages[0] ?? "en"}
       scheduledCounts={scheduledCounts}
       slotsByChannel={slotsByChannel}
+      imports={imports}
       canEdit={membership.data?.role === "owner" || membership.data?.role === "editor"}
     />
   );
@@ -52,9 +55,10 @@ async function Channels({ params }: Pick<PageProps<"/projects/[projectId]/channe
 export default function ChannelsPage({ params }: PageProps<"/projects/[projectId]/channels">) {
   return (
     <PageBody>
+      <SectionTabs section="brand" active="channels" />
       <PageHeader
         title="Channels"
-        description="Where this brand publishes. Telegram posts directly; other platforms get copy-ready text."
+        description="Where you post. Postbrain publishes to Telegram for you; for other apps it gives you text ready to paste."
       />
       <Suspense fallback={<Skeleton className="h-64 rounded-2xl" />}>
         <Channels params={params} />
@@ -62,3 +66,6 @@ export default function ChannelsPage({ params }: PageProps<"/projects/[projectId
     </PageBody>
   );
 }
+
+// "Import history" runs in the background after the action responds (after()), up to this limit.
+export const maxDuration = 300;

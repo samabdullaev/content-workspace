@@ -100,6 +100,7 @@ export const RULE_SOURCE_LABELS: Record<Rule["source"], string> = {
   edit: "Learned from an edit",
   manual: "Added by you",
   results: "Learned from results",
+  history: "From your past posts",
 };
 
 export const RULE_PLACEHOLDERS: Record<Rule["kind"], string> = {

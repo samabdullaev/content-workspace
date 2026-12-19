@@ -8,12 +8,16 @@ import {
   FlagIcon,
   HouseIcon,
   KeyboardIcon,
+  ListChecksIcon,
   ListTreeIcon,
   PlusIcon,
   SearchIcon,
   SendIcon,
   SettingsIcon,
   SparklesIcon,
+  SunIcon,
+  TelescopeIcon,
+  type LucideIcon,
 } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
@@ -46,26 +50,37 @@ import { cn } from "@/lib/utils";
 
 type Brand = { id: string; name: string };
 
-const PAGES = [
-  { segment: "home", label: "Home", keys: "G H", icon: HouseIcon },
-  { segment: "plan", label: "Plan", keys: "G P", icon: CalendarDaysIcon },
-  { segment: "campaigns", label: "Campaigns", keys: "G C", icon: FlagIcon },
-  { segment: "results", label: "Results", keys: "G E", icon: ChartLineIcon },
-  { segment: "brain", label: "Brand brain", keys: "G B", icon: SparklesIcon },
-  { segment: "library", label: "Library", keys: "G L", icon: BookMarkedIcon },
-  { segment: "rubrics", label: "Rubrics", keys: "G R", icon: ListTreeIcon },
-  { segment: "channels", label: "Channels", keys: "G T", icon: SendIcon },
-  { segment: "settings", label: "Settings", keys: "G S", icon: SettingsIcon },
-] as const;
+// "Go to" targets, grouped like the sidebar. `keys` are the second key of a G-chord (first one is shown).
+// G H still opens Today and the old letters still work; Channels moved from G T to G N because G T is now Today.
+const PAGES: {
+  path: string;
+  label: string;
+  section?: string;
+  keys: string[];
+  keywords?: string[];
+  icon: LucideIcon;
+}[] = [
+  { path: "home", label: "Today", keys: ["T", "H"], keywords: ["home"], icon: SunIcon },
+  { path: "plan", label: "Plan", section: "Calendar", keys: ["P"], keywords: ["calendar", "month"], icon: CalendarDaysIcon },
+  { path: "campaigns", label: "Campaigns", section: "Calendar", keys: ["C"], keywords: ["events", "launches"], icon: FlagIcon },
+  { path: "results", label: "Results", section: "Insights", keys: ["E"], keywords: ["insights", "numbers", "views"], icon: ChartLineIcon },
+  { path: "brain?tab=market", label: "Market", section: "Insights", keys: ["M"], keywords: ["market brief", "research", "competitors"], icon: TelescopeIcon },
+  { path: "brain", label: "Brain", section: "Brand", keys: ["B"], keywords: ["brand brain", "voice", "rules"], icon: SparklesIcon },
+  { path: "rubrics", label: "Pillars", section: "Brand", keys: ["R"], keywords: ["rubrics", "series", "topics"], icon: ListTreeIcon },
+  { path: "channels", label: "Channels", section: "Brand", keys: ["N"], keywords: ["telegram", "linkedin"], icon: SendIcon },
+  { path: "library", label: "Library", section: "Brand", keys: ["L"], keywords: ["snippets", "terms"], icon: BookMarkedIcon },
+  { path: "settings", label: "Settings", keys: ["S"], icon: SettingsIcon },
+  { path: "start", label: "Setup guide", keys: [], keywords: ["finish setup", "onboarding"], icon: ListChecksIcon },
+];
 
 const SHORTCUTS: { keys: string; label: string }[] = [
   { keys: "⌘ K", label: "Search and commands" },
   { keys: "C", label: "New post" },
-  {
-    keys: "G then H / P / C / E / B / R / T / S",
-    label:
-      "Go to Home, Plan, Campaigns, Results, Brand brain, Rubrics, Channels, Settings",
-  },
+  { keys: "G then T", label: "Today" },
+  { keys: "G then P / C", label: "Calendar: Plan, Campaigns" },
+  { keys: "G then E / M", label: "Insights: Results, Market" },
+  { keys: "G then B / R / N / L", label: "Brand: Brain, Pillars, Channels, Library" },
+  { keys: "G then S", label: "Settings" },
   { keys: "⌘ 1–9", label: "Switch brand" },
   { keys: "⌘ B", label: "Show or hide the sidebar" },
   { keys: "?", label: "This list" },
@@ -139,13 +154,13 @@ export function CommandPalette({
       }
       if (mod || e.altKey || isTyping(e.target)) return;
       if (Date.now() - gPressed.current < 1000) {
-        const page = PAGES.find((p) => p.keys.endsWith(e.key.toUpperCase()));
+        const page = PAGES.find((p) => p.keys.includes(e.key.toUpperCase()));
         gPressed.current = 0;
         if (page) {
           // The second key of a G-chord belongs to the palette only (pages also use single letters like R or S).
           e.preventDefault();
           e.stopImmediatePropagation();
-          router.push(`${base}/${page.segment}`);
+          router.push(`${base}/${page.path}`);
         }
         return;
       }
@@ -306,11 +321,19 @@ export function CommandPalette({
                 <CommandGroup heading="Go to">
                   {PAGES.map((p) => (
                     <CommandItem
-                      key={p.segment}
-                      onSelect={() => go(`${base}/${p.segment}`)}
+                      key={p.path}
+                      value={`${p.section ?? ""} ${p.label}`}
+                      keywords={p.keywords}
+                      onSelect={() => go(`${base}/${p.path}`)}
                     >
-                      <p.icon /> {p.label}{" "}
-                      <CommandShortcut>{p.keys}</CommandShortcut>
+                      <p.icon />
+                      {p.section ? (
+                        <span className="text-muted-foreground">{p.section} ·</span>
+                      ) : null}
+                      {p.label}
+                      {p.keys[0] ? (
+                        <CommandShortcut>G {p.keys[0]}</CommandShortcut>
+                      ) : null}
                     </CommandItem>
                   ))}
                   <CommandItem onSelect={() => go("/projects")}>

@@ -36,9 +36,22 @@ export async function reserveUsage(userId: string, projectId: string, action: st
   return data;
 }
 
-type GenerateArgs<T extends z.ZodType> = {
+/**
+ * Reserves one AI action and returns its ai_usage row id. The default is the signed-in user's daily cap
+ * (reserveUsage); Autopilot passes its own per-brand weekly budget (src/lib/autopilot/budget.ts).
+ */
+export type UsageReserver = (action: string) => Promise<number>;
+
+/** Who pays for a call: a user's daily cap, or a system budget. */
+export type Payer = { userId: string; reserve?: undefined } | { userId?: undefined; reserve: UsageReserver };
+
+/** Reserve one action for whoever pays. */
+export function reserveFor(payer: Payer, projectId: string, action: string): Promise<number> {
+  return payer.reserve ? payer.reserve(action) : reserveUsage(payer.userId, projectId, action);
+}
+
+type GenerateArgs<T extends z.ZodType> = Payer & {
   action: string;
-  userId: string;
   projectId: string;
   system: string;
   /**
@@ -53,18 +66,9 @@ type GenerateArgs<T extends z.ZodType> = {
 };
 
 // One structured AI call: daily cap → Claude (with refusal fallback) → usage log → schema-checked result.
-export async function generate<T extends z.ZodType>({
-  action,
-  userId,
-  projectId,
-  system,
-  context,
-  prompt,
-  schema,
-  effort = "medium",
-  maxTokens = 16000,
-}: GenerateArgs<T>): Promise<z.infer<T>> {
-  const usageId = await reserveUsage(userId, projectId, action);
+export async function generate<T extends z.ZodType>(args: GenerateArgs<T>): Promise<z.infer<T>> {
+  const { action, projectId, system, context, prompt, schema, effort = "medium", maxTokens = 16000 } = args;
+  const usageId = await reserveFor(args, projectId, action);
 
   let response;
   try {

@@ -4,6 +4,7 @@ import { StreakChip } from "../items/[itemId]/ai/streak-chip";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatBrandTime } from "@/lib/item-reason";
+import { AutopilotCard } from "./autopilot-card";
 import { loadHome } from "./data";
 import { Eyebrow, NextStepCard } from "./home-header";
 import { TodoSection } from "./home-list";
@@ -45,6 +46,10 @@ async function Main({ params }: Pick<PageProps<"/projects/[projectId]/home">, "p
       </div>
 
       <NextStepCard projectId={projectId} steps={home.steps} />
+
+      <Suspense fallback={<Skeleton className="h-24 rounded-2xl" />}>
+        <AutopilotCard projectId={projectId} />
+      </Suspense>
 
       <div className="grid min-w-0 items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <TodoSection projectId={projectId} today={home.today} needs={home.needs} helper={todoHelper(home.needs, home.nextScheduled)} />

@@ -23,7 +23,7 @@ export const MIN_POSTS = 3;
 
 export type MetricRow = Pick<
   Tables["post_metrics"]["Row"],
-  "id" | "item_id" | "captured_at" | "felt_right" | "note" | MetricKey
+  "id" | "item_id" | "captured_at" | "felt_right" | "note" | "source" | MetricKey
 >;
 export type Snapshot = Pick<Tables["channel_snapshots"]["Row"], "channel_id" | "captured_on" | "subscribers">;
 export type ResultsRubric = Pick<Tables["rubrics"]["Row"], "id" | "name" | "color" | "format">;

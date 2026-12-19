@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { brandDate, brandTime, dayLabel } from "@/lib/data/brand-pulse";
 import { brandToday } from "@/lib/dates";
+import { countReadyForReview } from "@/lib/autopilot/ready";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Database } from "@/lib/supabase/database.types";
 import {
@@ -87,7 +88,8 @@ async function deliver(admin: Admin, n: Notification): Promise<string> {
   if (!link || !link.enabled) return skip(admin, n.id, "not linked");
   if (!member) return skip(admin, n.id, "no longer a member");
 
-  const message = n.kind === "review_digest" ? await digestMessage(admin, n) : await itemMessage(admin, n);
+  const message =
+    n.kind === "review_digest" ? await digestMessage(admin, n) : n.kind === "autopilot_ready" ? await autopilotMessage(admin, n) : await itemMessage(admin, n);
   if (!message) return skip(admin, n.id, "stale");
 
   try {
@@ -117,7 +119,9 @@ async function skip(admin: Admin, id: number, reason: string) {
 // Message builders
 // ---------------------------------------------------------------------------
 
-const STILL_VALID: Record<Exclude<Notification["kind"], "review_digest">, (s: string, err: string | null) => boolean> = {
+type ItemKind = Exclude<Notification["kind"], "review_digest" | "autopilot_ready">;
+
+const STILL_VALID: Record<ItemKind, (s: string, err: string | null) => boolean> = {
   review_requested: (s) => s === "in_review",
   approved: (s) => s === "approved" || s === "scheduled" || s === "published",
   published: (s) => s === "published",
@@ -146,7 +150,7 @@ function whenLine(item: { planned_for: string | null; scheduled_at: string | nul
 }
 
 async function itemMessage(admin: Admin, n: Notification): Promise<Message | null> {
-  if (!n.item_id || n.kind === "review_digest") return null;
+  if (!n.item_id || n.kind === "review_digest" || n.kind === "autopilot_ready") return null;
   const { data: item } = await admin
     .from("content_items")
     .select("id, project_id, title, body, raw_input, status, planned_for, scheduled_at, publish_error, project:projects(name)")
@@ -193,4 +197,18 @@ async function digestMessage(admin: Admin, n: Notification): Promise<Message | n
   const more = count > items.length ? `\n…and ${count - items.length} more` : "";
   const html = `<b>${escapeHtml(project.name)}</b> · ${count} post${count === 1 ? "" : "s"} waiting for review\n\n${list}${more}`;
   return { html, keyboard: [[{ text: "Open review queue", url: brandHomeUrl(n.project_id) }]] };
+}
+
+/**
+ * Autopilot's weekly message. The count is re-read at send time (drafts waiting in the next 7 days),
+ * so a message held by quiet hours never claims more than is still waiting.
+ */
+async function autopilotMessage(admin: Admin, n: Notification): Promise<Message | null> {
+  const [{ data: project }, ready] = await Promise.all([
+    admin.from("projects").select("name").eq("id", n.project_id).maybeSingle(),
+    countReadyForReview(admin, n.project_id),
+  ]);
+  if (!project || ready === 0) return null;
+  const html = `<b>${escapeHtml(project.name)}</b> · Autopilot: ${ready} post${ready === 1 ? "" : "s"} ready for your OK this week\n\nDrafts are written. Pick one, tweak it, approve.`;
+  return { html, keyboard: [[{ text: "Open in Postbrain", url: brandHomeUrl(n.project_id) }]] };
 }

@@ -25,6 +25,7 @@ export type ProposedRule = {
   kind: Enums["rule_kind"];
   text: string;
   evidence: string | null;
+  source: Enums["rule_source"];
 };
 
 /** "To do today" groups are disjoint: a post shows (and counts) once. */

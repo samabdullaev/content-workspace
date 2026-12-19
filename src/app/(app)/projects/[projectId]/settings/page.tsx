@@ -1,6 +1,8 @@
 import { Suspense } from "react";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
+import { loadAutopilotStatus } from "@/lib/autopilot/status";
+import { formatBrandTime } from "@/lib/item-reason";
 import { createClient } from "@/lib/supabase/server";
 import { SettingsView } from "./settings-view";
 
@@ -10,7 +12,7 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
   const { data: claims } = await supabase.auth.getClaims();
   const userId = claims?.claims.sub ?? "";
   const now = new Date().toISOString();
-  const [project, members, brand, invites, reviewLinks] = await Promise.all([
+  const [project, members, brand, invites, reviewLinks, autopilot] = await Promise.all([
     supabase.from("projects").select("id, name, type").eq("id", projectId).single(),
     // Members can read the team (members_select) and their teammates' profiles (profiles_select).
     supabase
@@ -36,6 +38,7 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
       .is("revoked_at", null)
       .gt("expires_at", now)
       .order("created_at", { ascending: false }),
+    loadAutopilotStatus(projectId),
   ]);
   if (project.error) throw new Error(project.error.message);
   if (members.error) throw new Error(members.error.message);
@@ -57,6 +60,16 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
         createdAt: i.created_at,
         expiresAt: i.expires_at,
       }))}
+      autopilot={{
+        enabled: autopilot.enabled,
+        weeklyBudget: autopilot.weeklyBudget,
+        lastRunAt: autopilot.lastRunAt,
+        lastRunLabel: autopilot.lastRunAt ? `Ran ${formatBrandTime(autopilot.lastRunAt)}.` : null,
+        nextRunLabel: autopilot.nextRunAt ? formatBrandTime(autopilot.nextRunAt) : null,
+        running: autopilot.running,
+        onboarded: autopilot.onboarded,
+        summary: autopilot.summary,
+      }}
       reviewLinks={reviewLinks.data.map((l) => ({
         id: l.id,
         itemTitle: l.item?.title ?? null,
@@ -73,7 +86,7 @@ async function Settings({ params }: Pick<PageProps<"/projects/[projectId]/settin
 export default function SettingsPage({ params }: PageProps<"/projects/[projectId]/settings">) {
   return (
     <PageBody>
-      <PageHeader title="Settings" description="The brand's name and type, who has access, review links, and the danger zone." />
+      <PageHeader title="Settings" description="The brand's name and type, who has access, Autopilot, review links, and the danger zone." />
       <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
         <Settings params={params} />
       </Suspense>

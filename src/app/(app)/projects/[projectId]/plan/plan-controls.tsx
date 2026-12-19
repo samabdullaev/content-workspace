@@ -184,7 +184,7 @@ function MobileFilters(props: FilterProps & { count: number }) {
             <FilterGroup label="Channel">
               <ChannelChips {...props} />
             </FilterGroup>
-            <FilterGroup label="Rubric">
+            <FilterGroup label="Pillar">
               <RubricChips {...props} />
             </FilterGroup>
             <FilterGroup label="Status">
@@ -285,7 +285,7 @@ export function IdeasStrip({
               {count} {count === 1 ? "idea" : "ideas"}
             </b>{" "}
             <span className="text-muted-foreground">
-              from your rubrics {view === "board" ? "are in the Idea column" : "are on the calendar"}. Add or skip each, or all at once.
+              from your pillars {view === "board" ? "are in the Idea column" : "are on the calendar"}. Add or skip each, or all at once.
             </span>
           </span>
           <span className="ml-auto flex gap-1.5">

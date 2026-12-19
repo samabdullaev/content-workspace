@@ -1,13 +1,13 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
-import { AI_MODEL, AiError, anthropic, reserveUsage } from "@/lib/ai/client";
+import { AI_MODEL, AiError, anthropic, reserveFor, type Payer } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
 import { BRAND_UTC_OFFSET_HOURS } from "@/lib/dates";
 import { RESEARCH_SYSTEM, marketBriefSchema, type MarketBriefOutput } from "@/lib/ai/prompts/research";
 import { TelegramPreviewError, fetchChannelPage } from "@/lib/onboarding/telegram-preview";
 import { computeChannelStats, statsForPrompt, type ChannelStats } from "@/lib/research/channel-stats";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, type Db } from "@/lib/supabase/admin";
 import type { Json } from "@/lib/supabase/database.types";
 import type { BriefSource, ChannelFailure, MarketBrief, MarketBriefRow, ResearchInputs } from "@/lib/research/brief";
 
@@ -32,7 +32,7 @@ async function readChannels(handles: string[]) {
   return { stats, failed };
 }
 
-function normaliseUrl(url: string) {
+export function normaliseUrl(url: string) {
   try {
     const u = new URL(url.trim());
     if (u.protocol !== "https:" && u.protocol !== "http:") return null;
@@ -44,7 +44,7 @@ function normaliseUrl(url: string) {
 }
 
 /** Every URL web search actually returned in this run, with its title. Citations are checked against these. */
-function searchedUrls(responses: Anthropic.Beta.BetaMessage[]) {
+export function searchedUrls(responses: Anthropic.Beta.BetaMessage[]) {
   const urls = new Map<string, string>();
   for (const res of responses) {
     for (const block of res.content) {
@@ -122,17 +122,37 @@ Research this brand's market and write the brief. If the brand brain doesn't say
 
 type Created = Anthropic.Beta.Messages.BetaMessage;
 
-/** One research run, stored as a new market_briefs row (the newest row is the current brief). */
-export async function runMarketResearch(projectId: string, userId: string, inputs: ResearchInputs): Promise<MarketBriefRow> {
+type ResearchOptions = {
+  /** Who pays: the signed-in user (default) or Autopilot's weekly budget. */
+  payer?: Payer;
+  /** Client for reading brand context; the user's session by default. */
+  db?: Db;
+  /** Wall-clock limit for the Claude turns; Autopilot runs research next to other steps. */
+  deadlineMs?: number;
+};
+
+/**
+ * One research run, stored as a new market_briefs row (the newest row is the current brief).
+ * userId is the person who asked; null for Autopilot runs (no member check, no author).
+ */
+export async function runMarketResearch(
+  projectId: string,
+  userId: string | null,
+  inputs: ResearchInputs,
+  options: ResearchOptions = {},
+): Promise<MarketBriefRow> {
   const started = Date.now();
-  const context = await loadBrandContext(projectId);
+  const deadline = options.deadlineMs ?? DEADLINE_MS;
+  const payer: Payer | null = options.payer ?? (userId ? { userId } : null);
+  if (!payer) throw new Error("runMarketResearch needs a user or a payer.");
+  const context = await loadBrandContext(projectId, options.db);
   if (!context.onboarded) throw new AiError("Build the brand brain first, so research fits this brand.");
 
   const { stats, failed } = await readChannels(inputs.handles);
 
   // Two actions against the daily cap; a run costs about as much as ten drafts.
-  const usageId = await reserveUsage(userId, projectId, "market_research");
-  await reserveUsage(userId, projectId, "market_research_web");
+  const usageId = await reserveFor(payer, projectId, "market_research");
+  await reserveFor(payer, projectId, "market_research_web");
 
   const format = betaZodOutputFormat(marketBriefSchema);
   const messages: Anthropic.Beta.Messages.BetaMessageParam[] = [
@@ -148,7 +168,7 @@ export async function runMarketResearch(projectId: string, userId: string, input
 
   try {
     for (let turn = 0; turn <= MAX_CONTINUATIONS; turn += 1) {
-      const remaining = DEADLINE_MS - (Date.now() - started);
+      const remaining = deadline - (Date.now() - started);
       if (remaining < 15_000) break;
       response = await anthropic().beta.messages.create(
         {
@@ -206,13 +226,15 @@ export async function runMarketResearch(projectId: string, userId: string, input
   // Server-only write (no insert policy for users). A run takes about a minute, so re-check
   // owner/editor right before saving in case the user's access changed meanwhile.
   const admin = createAdminClient();
-  const { data: member } = await admin
-    .from("project_members")
-    .select("role")
-    .eq("project_id", projectId)
-    .eq("user_id", userId)
-    .maybeSingle();
-  if (!member || member.role === "reviewer") throw new AiError("You no longer have edit access to this brand.");
+  if (userId) {
+    const { data: member } = await admin
+      .from("project_members")
+      .select("role")
+      .eq("project_id", projectId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    if (!member || member.role === "reviewer") throw new AiError("You no longer have edit access to this brand.");
+  }
   const { data, error } = await admin
     .from("market_briefs")
     .insert({

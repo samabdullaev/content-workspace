@@ -29,7 +29,9 @@ import { LANGUAGE_LABELS, PLATFORMS } from "@/lib/constants";
 import type { Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
 import { Field, FormError, FormSheet, SheetActions, SheetBody } from "../_setup/form-sheet";
+import type { ChannelImportInfo } from "@/lib/history/data";
 import { addChannel, deleteChannel, updateChannel, type AddChannelState } from "./actions";
+import { HistoryImportRow } from "./history-import";
 import { PostingTimesSummary, type PostingSlot } from "./posting-times";
 import { RoleField } from "./role-field";
 import { TelegramWizard, type WizardTarget } from "./telegram-wizard";
@@ -65,6 +67,7 @@ function ChannelCard({
   channel,
   scheduled,
   slots,
+  history,
   canEdit,
   onEdit,
   onConnect,
@@ -73,6 +76,7 @@ function ChannelCard({
   channel: Channel;
   scheduled: number;
   slots: PostingSlot[];
+  history: ChannelImportInfo | undefined;
   canEdit: boolean;
   onEdit: () => void;
   onConnect: () => void;
@@ -114,6 +118,7 @@ function ChannelCard({
         </div>
       </div>
       <PostingTimesSummary projectId={projectId} channelId={channel.id} channelName={channel.name} slots={slots} canEdit={canEdit} />
+      <HistoryImportRow projectId={projectId} channelId={channel.id} platform={channel.platform} info={history} canEdit={canEdit} />
       <footer className="flex flex-wrap items-center gap-2 border-t px-3 py-2">
         <StatusPill channel={channel} />
         {scheduled > 0 ? <span className="text-xs text-muted-foreground">{scheduled} scheduled</span> : null}
@@ -270,6 +275,7 @@ export function ChannelsView({
   defaultLanguage,
   scheduledCounts,
   slotsByChannel,
+  imports,
   canEdit,
 }: {
   projectId: string;
@@ -280,6 +286,8 @@ export function ChannelsView({
   defaultLanguage: Enums["content_language"];
   scheduledCounts: Record<string, number>;
   slotsByChannel: Record<string, PostingSlot[]>;
+  /** History import per channel (last import date, posts, running now). */
+  imports: Record<string, ChannelImportInfo>;
   canEdit: boolean;
 }) {
   const [sheet, setSheet] = useState<SheetState>({ mode: "closed" });
@@ -363,6 +371,7 @@ export function ChannelsView({
               channel={channel}
               scheduled={scheduledCounts[channel.id] ?? 0}
               slots={slotsByChannel[channel.id] ?? []}
+              history={imports[channel.id]}
               canEdit={canEdit}
               onEdit={() => setSheet({ mode: "edit", channel })}
               onConnect={() => setWizard({ kind: "connect", channelId: channel.id, handle: channel.handle, name: channel.name })}

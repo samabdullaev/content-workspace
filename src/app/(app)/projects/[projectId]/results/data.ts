@@ -1,6 +1,7 @@
 import "server-only";
 import { brandDate, brandTime } from "@/lib/data/brand-pulse";
 import { BRAND_UTC_OFFSET_HOURS } from "@/lib/dates";
+import type { Db } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
   latestByItem,
@@ -19,9 +20,10 @@ function brandMidnightUtc(iso: string) {
 export type ResultsItemExtra = { body: string | null; headlineType: string | null; publishedDay: string; publishedTime: string };
 
 // Published posts of one brand month (by published_at in brand time), their latest results,
-// channel sizes, and the summary. The page and the "What worked" review both read this.
-export async function loadResults(projectId: string, month: string) {
-  const supabase = await createClient();
+// channel sizes, and the summary. The page and the "What worked" review both read this
+// (with the user's session, or Autopilot's admin client).
+export async function loadResults(projectId: string, month: string, db?: Db) {
+  const supabase = db ?? (await createClient());
   const start = `${month}-01`;
   const end = monthEnd(month);
 
@@ -48,7 +50,7 @@ export async function loadResults(projectId: string, month: string) {
   const metrics = ids.length
     ? await supabase
         .from("post_metrics")
-        .select("id, item_id, captured_at, views, reactions, shares, comments, clicks, leads, felt_right, note")
+        .select("id, item_id, captured_at, views, reactions, shares, comments, clicks, leads, felt_right, note, source")
         .eq("project_id", projectId)
         .in("item_id", ids)
         .order("captured_at", { ascending: false })
