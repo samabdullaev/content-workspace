@@ -47,15 +47,16 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { NAV_GROUPS, placeOf, type NavKey } from "@/components/app/nav-map";
 import { PROJECT_TYPE_LABELS } from "@/lib/constants";
 import { formatResetDay, type CreditsMeter } from "@/lib/credits";
-import { LOCALE_LABELS } from "@/lib/i18n/config";
-import { setUiLanguage } from "@/lib/i18n/actions";
 import { useLocale, useT } from "@/components/i18n/i18n-provider";
 import type { ProjectShell } from "@/lib/data/projects";
 import { SidebarToggle } from "@/components/app/sidebar-toggle";
+import { cn } from "@/lib/utils";
+import { LanguageMenu } from "@/components/i18n/language-menu";
 
 // The brand sidebar lists every page, in groups (NAV_GROUPS in nav-map.ts). No page has section tabs.
 const ICONS: Record<NavKey, LucideIcon> = {
@@ -131,7 +132,7 @@ function BrandSquare({ name, size = "md" }: { name: string; size?: "sm" | "md" }
 export function AppSidebar({ project, projects, user, setup = null, role = null }: AppSidebarProps) {
   const t = useT();
   const locale = useLocale();
-  const otherLocale = locale === "uz" ? "en" : "uz";
+  const { state: sidebarState } = useSidebar();
   const pathname = usePathname();
   const place = placeOf(pathname);
   const base = project ? `/projects/${project.id}` : null;
@@ -270,11 +271,21 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
               </SidebarMenuBadge>
             </SidebarMenuItem>
           ) : null}
-          <SidebarMenuItem>
-            <SidebarMenuButton tooltip={t("Settings")} isActive={place === "settings"} className={ACTIVE} render={<Link href={settingsHref} />}>
+          <SidebarMenuItem className="flex items-center gap-1 group-data-[collapsible=icon]:flex-col">
+            <SidebarMenuButton tooltip={t("Settings")} isActive={place === "settings"} className={cn(ACTIVE, "flex-1")} render={<Link href={settingsHref} />}>
               <SettingsIcon />
               <span>{t("Settings")}</span>
             </SidebarMenuButton>
+            {/* Interface language: flag + code on the Settings row (no extra row, so nav items stay in view). */}
+            <LanguageMenu
+              locale={locale}
+              mode="action"
+              side="top"
+              align="end"
+              short
+              compact={sidebarState === "collapsed"}
+              className="h-8 shrink-0 px-2 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+            />
           </SidebarMenuItem>
         </SidebarMenu>
         <CreditsMeterLink meter={user.credits} active={pathname === accountHref("plan", project?.id ?? null)} href={accountHref("plan", project?.id ?? null)} />
@@ -295,9 +306,6 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
           <DropdownMenuContent align="start" side="top" className="w-56">
             <DropdownMenuItem render={<Link href="/projects" />}>{t("All brands")}</DropdownMenuItem>
             <DropdownMenuItem render={<Link href={settingsHref} />}>{t("Settings")}</DropdownMenuItem>
-            <DropdownMenuItem lang={otherLocale} onClick={() => void setUiLanguage(otherLocale)}>
-              {LOCALE_LABELS[otherLocale]}
-            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={() => void signOut()}>{t("Sign out")}</DropdownMenuItem>
           </DropdownMenuContent>

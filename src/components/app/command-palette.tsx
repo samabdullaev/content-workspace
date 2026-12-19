@@ -79,7 +79,7 @@ const PAGES: {
   { path: "library", label: "Library", section: "Brand", keys: ["L"], keywords: ["snippets", "terms"], icon: BookMarkedIcon },
   { path: "settings/general", label: "Settings", keys: ["S"], keywords: ["brand settings", "general"], icon: SettingsIcon },
   { path: "settings/team", label: "Team", section: "Settings", keys: [], keywords: ["members", "invite", "client review"], icon: UsersIcon },
-  { path: "settings/autopilot", label: "Autopilot", section: "Settings", keys: [], keywords: ["run now", "budget"], icon: BotIcon },
+  { path: "autopilot", label: "Autopilot", section: "Automate", keys: [], keywords: ["run now", "budget"], icon: BotIcon },
   { path: "start", label: "Setup guide", keys: [], keywords: ["finish setup", "onboarding"], icon: ListChecksIcon },
 ];
 

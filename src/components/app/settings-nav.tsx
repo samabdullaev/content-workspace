@@ -33,7 +33,6 @@ export function settingsGroups(brandId: string | null): NavGroup[] {
             links: [
               { href: `${brand}/settings/general`, label: "General" },
               { href: `${brand}/settings/team`, label: "Team" },
-              { href: `${brand}/settings/autopilot`, label: "Autopilot" },
               { href: `${brand}/channels`, label: "Channels", external: true },
             ],
           },
@@ -50,7 +49,8 @@ export function settingsGroups(brandId: string | null): NavGroup[] {
     {
       label: "Integrations",
       links: [
-        { href: account("agents"), label: "AI agents" },
+        // Inside a brand, AI agents is its own page (sidebar → Automate); without a brand it stays here.
+        ...(brandId ? [] : [{ href: account("agents"), label: "AI agents" }]),
         { href: account("keys"), label: "API keys" },
         { href: account("webhooks"), label: "Webhooks" },
       ],

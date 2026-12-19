@@ -5,6 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { loadLatestBrief } from "@/lib/research/brief";
 import { createClient } from "@/lib/supabase/server";
 import { MarketPanel } from "./market-panel";
+import { PlanOpportunities } from "../plan/autopilot";
 
 // Insights → Market: the latest market brief in full. Pillar suggestions and month plans read it.
 
@@ -28,6 +29,10 @@ export default function MarketPage({ params }: PageProps<"/projects/[projectId]/
   return (
     <PageBody>
       <TPageHeader title="Market" description="What works in your niche: audience, competitors and pillars, with the sources behind them." />
+      {/* Autopilot's weekly scan (news, events, holidays, trends): moved here from the Calendar (19 Dec). */}
+      <Suspense fallback={null}>
+        <PlanOpportunities params={params} />
+      </Suspense>
       <Suspense fallback={<Skeleton className="h-96 rounded-2xl" />}>
         <Market params={params} />
       </Suspense>

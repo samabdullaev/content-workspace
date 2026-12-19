@@ -34,8 +34,8 @@ export const NAV_GROUPS = [
     id: "automate",
     label: "Automate",
     items: [
-      { key: "autopilot", label: "Autopilot", path: "settings/autopilot", hint: "What Postbrain does by itself" },
-      { key: "agents", label: "AI agents", path: "settings/agents", hint: "Connect Claude, ChatGPT or Cursor" },
+      { key: "autopilot", label: "Autopilot", path: "autopilot", hint: "What Postbrain does by itself" },
+      { key: "agents", label: "AI agents", path: "agents", hint: "Connect Claude, ChatGPT or Cursor" },
     ],
   },
 ] as const;
@@ -52,7 +52,7 @@ export function placeOf(pathname: string): NavPlace | null {
   const segment = parts[3];
   if (!segment) return null;
   if (segment === "items") return "plan";
-  if (segment === "settings") return parts[4] === "autopilot" ? "autopilot" : parts[4] === "agents" ? "agents" : "settings";
+  if (segment === "settings") return "settings";
   if (segment === "start") return "setup";
   return KEYS.has(segment) ? (segment as NavKey) : null;
 }

@@ -163,7 +163,7 @@ export function RulesList({ projectId, rules: serverRules }: { projectId: string
   return (
     <section
       aria-label={t("Rules")}
-      className="flex min-w-0 flex-col rounded-2xl border bg-card xl:sticky xl:top-4 xl:max-h-[calc(100dvh-2rem)]"
+      className="flex min-w-0 flex-col rounded-2xl border bg-card"
     >
       <div className="flex flex-col gap-3 border-b p-4 sm:p-5">
         <div>
@@ -202,7 +202,7 @@ export function RulesList({ projectId, rules: serverRules }: { projectId: string
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 sm:px-5">
+      <div className="px-4 sm:px-5">
         {rules.length === 0 ? (
           <p className="py-6 text-sm text-muted-foreground">{t("No rules yet. Edit a draft and Postbrain learns them, or add one below.")}</p>
         ) : visible.length === 0 ? (

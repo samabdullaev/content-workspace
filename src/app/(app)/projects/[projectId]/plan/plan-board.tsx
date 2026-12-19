@@ -40,7 +40,8 @@ function Column({
       aria-label={`${label}: ${t(hint)}. ${t(items.length === 1 ? "{count} post" : "{count} posts", { count: items.length })}${ideas.length ? `, ${t("{count} AI ideas", { count: ideas.length })}` : ""}`}
       className={cn(
         // The status tint mixed ~55/45 with the page panel: the section's own bg is the status colour, a panel layer sits on top of it.
-        "relative isolate flex min-h-[320px] w-[78vw] max-w-72 shrink-0 snap-start flex-col gap-2 rounded-2xl p-2 transition sm:w-64 lg:w-auto lg:max-w-none lg:shrink",
+        // Fixed to the screen height; each column scrolls inside, so the board never grows past the window.
+        "relative isolate flex h-[calc(100dvh-24rem)] min-h-[340px] w-[78vw] max-w-72 shrink-0 snap-start flex-col gap-2 rounded-2xl p-2 transition sm:w-64 lg:w-auto lg:max-w-none lg:shrink",
         "before:absolute before:inset-0 before:-z-10 before:rounded-[inherit] before:bg-panel/45",
         style.className,
         dropClasses(target),
@@ -75,6 +76,7 @@ function Column({
           />
         ) : null}
       </header>
+      <div className="-mx-1 flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain px-1 pb-1">
       {target.dragging && target.reason ? (
         <span className="self-center">
           <DropReason target={target} />
@@ -112,6 +114,7 @@ function Column({
           {t(empty)}
         </div>
       ) : null}
+      </div>
     </section>
   );
 }

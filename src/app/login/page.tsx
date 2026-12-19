@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { AiMark, Logo, TelegramMark } from "@/components/brand/logo";
 import { I18nProvider } from "@/components/i18n/i18n-provider";
+import { LanguageMenu } from "@/components/i18n/language-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getLocale } from "@/lib/i18n/server";
 import { makeT, type T } from "@/lib/i18n/translate";
@@ -94,9 +95,12 @@ async function LoginScreen({ searchParams }: Pick<PageProps<"/login">, "searchPa
     <I18nProvider locale={locale}>
       <main className="flex min-h-svh gap-4 bg-background p-3 sm:p-4">
         <div className="flex flex-1 flex-col px-4 py-6 sm:px-10 lg:max-w-xl">
-          <Link href="/" aria-label={t("Postbrain home")} className="self-start">
-            <Logo />
-          </Link>
+          <div className="flex items-center justify-between gap-3">
+            <Link href="/" aria-label={t("Postbrain home")}>
+              <Logo />
+            </Link>
+            <LanguageMenu locale={locale} mode="link" next="/login" />
+          </div>
           <div className="my-auto w-full max-w-sm self-center py-10">
             <h1 className="font-heading text-3xl font-semibold tracking-tight">{t("Start with your first brand")}</h1>
             <p className="mt-2 mb-8 text-muted-foreground">{t("Free during beta. Set up a brand in about five minutes.")}</p>

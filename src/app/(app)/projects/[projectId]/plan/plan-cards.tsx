@@ -310,10 +310,11 @@ function IdeaButtons({ idea, size }: { idea: Suggestion; size: "sm" | "xs" }) {
         disabled={plan.pendingIdeas}
         onClick={() => plan.skip(idea)}
         aria-label={t("Skip “{title}”", { title: idea.title })}
-        className={cn(base, "border-foreground/10 text-muted-foreground hover:border-foreground/30 hover:text-foreground")}
+        title={t("Skip")}
+        // Icon only: "Skip" is long in Uzbek and was cut off on narrow board cards.
+        className={cn(base, size === "sm" && "w-7 px-0", "border-foreground/10 text-muted-foreground hover:border-foreground/30 hover:text-foreground")}
       >
         <XIcon className={size === "sm" ? "size-3.5" : "size-3"} />
-        {size === "sm" ? t("Skip") : null}
       </button>
     </span>
   );

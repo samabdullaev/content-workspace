@@ -5,7 +5,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { BRAND_UTC_OFFSET_HOURS, brandToday } from "@/lib/dates";
 import { getT } from "@/lib/i18n/server";
 import { createClient } from "@/lib/supabase/server";
-import { PlanOpportunities } from "./autopilot";
 import { dayOf, isLate, monthBounds, monthTarget, shiftMonth } from "./plan-rules";
 import { MonthNav } from "./month-nav";
 import { PlanView } from "./plan-view";
@@ -132,9 +131,6 @@ export default function PlanPage(props: PageProps<"/projects/[projectId]/plan">)
     <PageBody>
       <Suspense fallback={<PlanSkeleton />}>
         <Plan {...props} />
-      </Suspense>
-      <Suspense fallback={null}>
-        <PlanOpportunities params={props.params} />
       </Suspense>
     </PageBody>
   );

@@ -21,6 +21,15 @@ export async function proxy(request: NextRequest) {
     return remember(NextResponse.redirect(url), "en");
   }
 
+  // /uz?next=/login switches to Uzbek and stays where the switch was clicked (sign-in page).
+  if (path === "/uz" && request.nextUrl.searchParams.get("next")) {
+    const url = request.nextUrl.clone();
+    const next = url.searchParams.get("next")!;
+    url.pathname = next.startsWith("/") && !next.startsWith("//") ? next : "/uz";
+    url.search = "";
+    return remember(NextResponse.redirect(url), "uz");
+  }
+
   // Uzbek readers who open the English landing page get the Uzbek one (switch back with /en).
   if (path === "/" && request.cookies.get(LOCALE_COOKIE)?.value === "uz") {
     const url = request.nextUrl.clone();

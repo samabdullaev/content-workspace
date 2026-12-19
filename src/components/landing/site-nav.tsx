@@ -3,6 +3,7 @@ import { Logo } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 import { LOCALE_LABELS, type Locale } from "@/lib/i18n/config";
 import { makeT } from "@/lib/i18n/translate";
+import { LanguageMenu } from "@/components/i18n/language-menu";
 import { MobileMenu } from "./mobile-menu";
 
 const NAV_LINKS = [
@@ -35,9 +36,7 @@ export function SiteNav({ locale }: { locale: Locale }) {
           ))}
         </div>
         <div className="flex items-center gap-1.5">
-          <a href={other.href} hrefLang={other.lang} lang={other.lang} className="hidden px-2 text-sm text-[#3a3935] hover:text-foreground md:inline">
-            {other.label}
-          </a>
+          <LanguageMenu locale={locale} mode="link" className="hidden md:inline-flex" />
           <Button variant="ghost" className="hidden sm:inline-flex" nativeButton={false} render={<Link href="/login?tab=sign-in" />}>
             {t("Sign in")}
           </Button>

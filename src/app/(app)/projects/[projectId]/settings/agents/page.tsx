@@ -1,10 +1,7 @@
-import { AgentsSection } from "@/app/(app)/account/sections";
-import { loadSettingsBase } from "../data";
+import { redirect } from "next/navigation";
 
-// Settings → AI agents inside a brand: same page as /account/agents, but in the brand's Settings layout,
-// so the sidebar and Settings nav stay in place. The example prompts name this brand.
+// Moved out of the Settings hub to its own page (/projects/[id]/agents); old links still work.
 export default async function Page({ params }: PageProps<"/projects/[projectId]/settings/agents">) {
   const { projectId } = await params;
-  const { project } = await loadSettingsBase(projectId);
-  return <AgentsSection brandName={project.name} />;
+  redirect(`/projects/${projectId}/agents`);
 }

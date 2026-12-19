@@ -67,7 +67,7 @@ export function OpportunitiesList({ signals, limit = 3, t }: { signals: SignalsR
   );
 }
 
-/** Plan: this week's opportunities under the calendar, so ideas can be dragged in with the hooks in view. */
+/** Market: this week's opportunities from Autopilot's scan (was under the Calendar until 19 Dec). */
 export async function PlanOpportunities({ params }: { params: Promise<{ projectId: string }> }) {
   const { projectId } = await params;
   const [status, t] = await Promise.all([loadAutopilotStatus(projectId), getT()]);

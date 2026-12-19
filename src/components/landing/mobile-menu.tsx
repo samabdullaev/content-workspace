@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Flag } from "@/components/i18n/language-menu";
+import { LOCALE_LABELS } from "@/lib/i18n/config";
+import { cn } from "@/lib/utils";
 
 type Props = {
   links: { href: string; label: string }[];
@@ -35,10 +38,29 @@ export function MobileMenu({ links, language, labels }: Props) {
               {link.label}
             </a>
           ))}
-          <a href={language.href} hrefLang={language.lang} lang={language.lang} className="py-3.5 text-base font-medium">
-            {language.label}
-          </a>
         </nav>
+        {/* Both languages with flags, the current one marked (plain links, so the proxy switches the cookie). */}
+        <div className="grid grid-cols-2 gap-2">
+          {(["en", "uz"] as const).map((l) => {
+            const current = l !== language.lang;
+            return (
+              <a
+                key={l}
+                href={current ? undefined : language.href}
+                hrefLang={l}
+                lang={l}
+                aria-current={current ? "true" : undefined}
+                className={cn(
+                  "flex items-center justify-center gap-2 rounded-xl border py-2.5 text-sm font-medium",
+                  current ? "border-foreground bg-foreground/[0.04]" : "text-muted-foreground",
+                )}
+              >
+                <Flag locale={l} />
+                {LOCALE_LABELS[l]}
+              </a>
+            );
+          })}
+        </div>
         <div className="grid grid-cols-2 gap-2">
           <Button variant="outline" size="lg" nativeButton={false} render={<Link href="/login?tab=sign-in" />}>
             {labels.signIn}
