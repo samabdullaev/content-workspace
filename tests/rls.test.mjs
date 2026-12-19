@@ -158,6 +158,9 @@ try {
   check("B files a rule proposed from results", !resultsRule.error && resultsRule.data?.source === "results");
 
   await admin.from("project_members").insert({ project_id: projectB.data.id, user_id: a.id, role: "reviewer" });
+  const promote = await b.client.from("project_members").update({ role: "owner" }).eq("project_id", projectB.data.id).eq("user_id", a.id);
+  const promoted = await admin.from("project_members").select("role").eq("project_id", projectB.data.id).eq("user_id", a.id).single();
+  check("owner cannot make another member an owner", Boolean(promote.error) || promoted.data?.role !== "owner");
   await admin.from("content_items").update({ status: "in_review" }).eq("id", itemB.data.id);
 
   const reviewerEdit = await a.client.from("content_items").update({ title: "reviewer edit" }).eq("id", itemB.data.id);
