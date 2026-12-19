@@ -32,8 +32,13 @@ Take a screenshot of `/admin` at Sun 08:00 and 13:00 for the deck.
 
 ## Deck fixes needed (deck v1 is from Fri night)
 
-The Claude deck "Postbrain pitch deck" still has:
-- [ ] Traction slide: three [__] placeholders. Fill from `/admin`.
-- [ ] Who slide: "[one line on Saydly]". **[FILL]**: what Saydly does, in one line.
-- [ ] It doesn't show what was added on Saturday: autopilot, market research, results/insights, the Telegram bot hub, collaboration and review links. Add **one** line to the "Built in 48 hours" slide. Don't add slides; 4 minutes is short.
-- [ ] 11 slides for 4 minutes is a lot. Consider cutting Campaigns or Pricing to a single line.
+The organizers suggest 8 parts: problem, solution, demo, market and customers, business model, hackathon results, team, what's next. The Claude deck "Postbrain pitch deck" has 11 slides in a different order, so:
+- [ ] **Reorder to the 8 parts**, one slide each (map in `02-talk-tracks.md`, 4-minute section).
+- [ ] **Add a Market slide.** None exists yet. Numbers will come from `research/market.md`.
+- [ ] **Add a Team slide.** None exists yet. Sam: role, UzTech, Edfix course studied and applied, built solo; looking for a marketing co-founder.
+- [ ] Merge "Why not just a chat?" and "It learns from every edit" into the Solution slide or drop them. The demo shows both.
+- [ ] Turn "Campaigns" and "Built in 48 hours" into lines on other slides. Add Saturday's features (autopilot, market research, insights, the Telegram bot hub, review links) as **one** line.
+- [ ] Results slide: fill the three [__] placeholders from `/admin` on Sun 08:00, then again at 13:00.
+- [ ] Remove "[one line on Saydly]" or fill it in. **[FILL]**: what Saydly does, in one line.
+- [ ] Final slide: URL + demo login (judges try it after the pitch).
+- [ ] Export to PDF. Submit it by 14:00 and keep a copy on a USB stick or phone for the organizers' laptop.

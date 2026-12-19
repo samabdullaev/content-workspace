@@ -48,44 +48,55 @@ End with a question, not a pitch: *"Do you post for more than one brand yourself
 
 ## 4 minutes (the final: 4 min on stage + 3 min Q&A)
 
-Timing guide: ~130 words per minute in calm English, so about 500 words. Practise with a timer. **Stop at 3:45.**
+Follows the organizers' suggested structure (8 parts). **The time is strict.** About 500 words at a calm pace. **Stop at 3:50.**
+Each part is one slide. The demo is live; the slide behind it is just the URL.
 
-**[0:00–0:30] Hook + problem**
+**1. Problem [0:00–0:25]** *(what pain, for whom)*
 > Every week, founders in Tashkent explain their brand to AI from scratch.
-> They paste the brand. They fix the tone. They copy the result into Telegram by hand. Next week they do it again, because the chat forgot everything.
-> Building got cheap with AI. Marketing didn't.
+> They paste the brand. They fix the tone. They copy the post into Telegram by hand. Next week they do it again, because the chat forgot everything.
+> These are founders who run one to three brands, with no SMM team. Building got cheap with AI. Marketing didn't.
 
-**[0:30–0:50] Who**
-> Postbrain is for founders who run one to three brands at once: a startup, a personal brand, often a community. No SMM team. Content in English and Uzbek. Telegram first.
-> I'm one of them. I run content for UzTech.
+**2. Solution [0:25–0:45]** *(what we built, how it works)*
+> Postbrain is a content brain for each brand. It knows your voice, plans your month, writes drafts in English and Uzbek, and publishes to Telegram.
+> And it learns: every time you edit a draft, your edit becomes a rule.
 
-**[0:50–2:20] Live demo (90 seconds, see `06-demo.md`)**
-> Let me show you. This is UzTech's brand brain: voice, audience, and the rules it never breaks.
-> Here's the month plan. AI proposed it from our post types and the events coming up.
-> I drop in raw notes about a meetup. I get three options: typical, bold, rare.
-> I'll edit this one. I delete the last paragraph, because we never end with a lecture.
-> And here it is: Postbrain proposes a rule. "Never end with a motivational wrap-up." I accept it. Every next draft follows it.
-> Approve, publish, and it's live on Telegram.
+**3. Demo [0:45–2:00]** *(live, 75 seconds, see `06-demo.md`)*
+> This is UzTech's brand brain: voice, audience, and the things it never says.
+> Here's the month, planned by AI from our post types and events.
+> Raw notes in. Three drafts out: typical, bold, rare.
+> I delete the last paragraph, because we never end with a lecture.
+> And Postbrain proposes a rule: "Never end with a motivational wrap-up." I accept it. *(pause)* Every next draft follows it.
+> Approve, publish. It's live on Telegram.
 
-**[2:20–2:50] Why it's different**
-> A chat writes a post. Postbrain runs the channel.
-> It remembers your brand, learns from your edits, plans the month and publishes. It's built for Telegram and Uzbek, which global tools don't cover.
-> And it runs on its own. Every week, autopilot checks how posts did, scans the market and drafts the next two weeks for you to approve.
+**4. Market and customers [2:00–2:25]** *(who pays, how many)*
+> Telegram is where business happens in Uzbekistan. [MARKET: Telegram users in Uzbekistan, with source]
+> Our first customers are founders, creators and community leaders who post for their own brands. [MARKET: number of target customers, from `research/market.md`]
+> We start in Uzbekistan, then Central Asia, where Telegram is just as big.
 
-**[2:50–3:20] Traction**
-> I built it solo in 48 hours, and it's live now.
-> [FILL: X] sign-ups. [FILL: Y] brands. [FILL: Z] posts published to real Telegram channels.
-> [FILL if true: "UzTech is already using it for this week's posts."]
+**5. Business model [2:25–2:40]** *(how we make money)*
+> Free for one brand. $9 a month for three brands. $29 for teams.
+> Local schedulers cost about $6–7 and don't write anything. AI costs us about 6 cents for three drafts, so the margin is healthy.
 
-**[3:20–3:45] Business + ask**
-> It's free for one brand. Creator is $9 a month, about 115,000 soʻm, and Team is $29.
-> Each draft costs us a few cents in AI.
-> Next: LinkedIn publishing and a Telegram bot that turns your voice notes into posts.
-> Postbrain: your content brain that gets more like you every week. Thank you.
+**6. Hackathon results [2:40–3:10]** *(users, feedback, first sales)*
+> I built it in 48 hours, and it's live.
+> [FILL: X] people signed up. [FILL: Y] brands set up. [FILL: Z] posts published to real Telegram channels.
+> [FILL: one real quote, e.g. "UzTech's lead: '...'" or "First founding-member payment."]
 
-**Cut list if you're running long** (cut in this order): autopilot sentence → "Next:" line → pricing details (keep "$9 a month").
+**7. Team [3:10–3:25]** *(who you are, who does what)*
+> I'm Sam. I'm a software engineer [CHECK: your exact title], and I run content for UzTech, a tech community. I studied the SMM course by Edfix and applied it to UzTech, so I know where this work breaks.
+> I built everything solo. Next, I'm looking for a co-founder who lives in marketing.
 
----
+**8. What's next [3:25–3:45]** *(plan after the hackathon)*
+> Next month: onboard [FILL: N] UzTech members, add Click and Payme checkout, LinkedIn publishing, and a Telegram bot that turns voice notes into posts.
+
+**Close [3:45–3:50]**
+> Postbrain: a content brain that gets more like you every week. Thank you.
+
+**If you're running long, cut in this order:** the Central Asia sentence → the "Next month" list down to one item → the margin sentence. **Never cut the demo's rule moment or the results.**
+
+**Slide order for the deck (one slide per part):**
+1. Problem → 2. Solution (the loop) → 3. Demo (URL only) → 4. Market → 5. Pricing → 6. Results (live numbers) → 7. Team → 8. Next + URL + demo login.
+The current Claude deck has 11 slides in a different order. See `08-traction.md` → "Deck fixes".
 
 ## 10 minutes (Checkpoint: ~4 min talk, ~6 min feedback)
 

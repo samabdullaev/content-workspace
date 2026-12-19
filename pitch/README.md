@@ -11,7 +11,8 @@ This folder is for talking about Postbrain. It is not for building it. No code h
 | `05-qa-prep.md` | Before the final. Likely jury questions with short answers. |
 | `06-demo.md` | The live demo click path, plus the backup plan. |
 | `07-how-i-speak.md` | Style rules. Read it once before you speak. |
-| `08-traction.md` | Collecting users the jury will count. |
+| `08-traction.md` | Collecting users the jury will count, plus the deck fixes. |
+| `research/` | Background research for the pitch (market size with sources). Running in parallel with the build. |
 
 Facts come from `docs/mvp-spec.md`, `docs/decisions.md` and the hackathon site (si-hackathon.uz, read on Sat 19 Dec, 10:50).
 **[FILL]** marks a number or fact only Sam has. Never make one up.

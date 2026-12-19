@@ -35,6 +35,19 @@ Source: si-hackathon.uz guide. Check the organisers' Telegram group too, because
 - [ ] Live product link: https://postbrain-app.vercel.app, plus the demo login in the notes field
 - [ ] (Not required but smart) backup demo video link
 
+## Organizers' suggested pitch structure (sent to teams)
+
+1. **Problem:** what pain you solve, and for whom
+2. **Solution:** what you built and how it works
+3. **Demo:** the product, shown live
+4. **Market and customers:** who will pay, and how many of them there are
+5. **Business model:** how you make money
+6. **Hackathon results:** users, feedback, first sales
+7. **Team:** who you are and who does what
+8. **What's next:** the plan after the hackathon
+
+4 minutes for the pitch, then 3 minutes of jury questions. **The time is strict, so rehearse beforehand.** Pitch in Russian or English (we use English). Submit the deck by Sunday 14:00, together with the code and the product link.
+
 ## How you're scored (final)
 
 Four criteria, 1–5 each, equal weight, 20 points total:
