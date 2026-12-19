@@ -125,23 +125,26 @@ export function buildMcpServer(p: Principal) {
     "list_posts",
     {
       title: "List posts",
-      description: "Lists a brand's posts, newest planned date first. Filter by status and by planned date range.",
+      description:
+        "Lists a brand's posts, newest planned date first. Filter by status and by planned date range. AI ideas still waiting for the user to add or skip them are left out unless include_ai_ideas is true (they come back with is_suggestion: true).",
       inputSchema: z.object({
         brand: brandArg,
         status: z.enum(Constants.public.Enums.item_status).optional().describe("Only posts in this status."),
         from: isoDate.optional().describe("Planned on or after this date (YYYY-MM-DD)."),
         to: isoDate.optional().describe("Planned on or before this date (YYYY-MM-DD)."),
         limit: z.number().int().min(1).max(100).optional().describe("Default 50."),
+        include_ai_ideas: z.boolean().optional().describe("Also list AI ideas waiting on the Calendar for the user to add or skip. Default false."),
       }),
       annotations: { readOnlyHint: true },
     },
-    ({ brand, status, from, to, limit }) =>
+    ({ brand, status, from, to, limit, include_ai_ideas }) =>
       run(async () => {
         const b = await requireBrand(p, brand);
         let query = p.admin
           .from("content_items")
-          .select("id, title, status, channel_id, rubric_id, language, planned_for, scheduled_at, published_at")
+          .select("id, title, status, is_suggestion, channel_id, rubric_id, language, planned_for, scheduled_at, published_at")
           .eq("project_id", b.project_id);
+        if (!include_ai_ideas) query = query.eq("is_suggestion", false);
         if (status) query = query.eq("status", status);
         if (from) query = query.gte("planned_for", from);
         if (to) query = query.lte("planned_for", to);
