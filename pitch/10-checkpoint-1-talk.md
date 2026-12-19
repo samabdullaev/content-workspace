@@ -80,3 +80,21 @@ Write their answers down. Don't defend: "Thank you, that's useful."
 I couldn't read his profile, so don't assume his interests. From his title: expect **money questions** (who pays, unit economics, payments).
 - Have ready: about $9 a month, about 4 cents for three drafts, an active brand costs about $3–5.60 a month in AI, credits keep us above cost, payments through taps.
 - Don't pitch Postbrain as a fintech product.
+
+---
+
+## Optional: show Claude Code + Postbrain MCP (only if they ask "why not just Claude?")
+
+Set up and test before 15:00. If any step fails, skip it.
+
+1. Postbrain → **Settings → Integrations → API keys → Create key**: name `Claude Code`, **read and write**. Copy the key (shown once).
+2. Terminal: `claude mcp add --transport http postbrain https://postbrain-app.vercel.app/api/mcp --header "Authorization: Bearer <key>"`, then **`clear` the terminal** so the key isn't on screen.
+3. Start `claude`, type `/mcp`, and check that **postbrain** is connected. Test with: `List my Postbrain brands.`
+4. **Show (about 60 s):**
+   ```
+   Use Postbrain. Get the brand brain for UzTech. Create a post titled "Building at Zero to One" with these notes: Sam, one of the UzTech organisers, is building Postbrain at the Zero to One 48h AI Hackathon at Founders Hub, Tashkent, 18–20 December. Final pitches are on Sunday at 16:00. Write the post yourself in the brand's voice and language and submit it as a draft. Don't schedule it.
+   ```
+   Then: `Don't use exclamation marks in UzTech posts. Remember that.` → Claude proposes a rule.
+5. Switch to Postbrain: the post has the draft marked **Your AI**, with Postbrain's checks, and the rule waits under **From your AI assistant**.
+   > "My own Claude writes. Postbrain keeps the brand, checks the draft and learns the rule. We're the system around the chat, not a competitor to it."
+6. After the hackathon: revoke the key.
