@@ -36,6 +36,12 @@ Short answer:
 **"Do you have users?"**
 > Not yet. The product went live Friday night, and every account so far is my own testing. I launch to UzTech tonight, with a goal of 30 real users by Sunday noon. [Before the final: replace with real numbers from `/admin`.]
 
+**"Who do you sell to? SMM agencies?"** (asked at Checkpoint 1)
+> Founders who do their own content, not agencies. Many run several projects at once, and each needs its own voice. Agencies may come later: the Team plan already has client review links.
+
+**"Do you only work with text?"** (asked at Checkpoint 1)
+> Yes, on purpose. Text is where the voice lives, so I'm making text excellent first. Images and video come next.
+
 **"Who are your first brands?"**
 > UzTech, our tech community. Saydly, which builds software for clients and its own products. StarsOl, a Telegram Stars marketplace. And my personal brand. I'm onboarding them myself.
 

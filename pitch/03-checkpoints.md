@@ -74,6 +74,10 @@ That turns your weakest point into a question for them.
 
 ---
 
+## Checkpoint 1 result (Sat 15:15)
+
+Mentors: "You need customers to prove it's valuable." So Checkpoint 2 must open with **real users and, ideally, a first payment**, not features. Show what changed since: onboarding fixes plus real sign-ups from the UzTech launch.
+
 ## Checkpoint 2: Sun 20 Dec, 10:00–13:00
 
 Mentors pick the top 10 at 14:00, using one test: **"the product works, there are users, the problem is real."** Checkpoint 2 is your preview of that.
