@@ -55,3 +55,19 @@ export function computeWeeklyStreak({
   for (let key = current - 7; (counts.get(key) ?? 0) >= target; key -= 7) weeks += 1;
   return { weeks, target, thisWeek };
 }
+
+/**
+ * When each idea first went out: an idea (a top-level post) counts as published once any of its versions
+ * (itself or a per-channel child, parent_id) is published, and it counts once. Results, the streak and the
+ * brand cards all use this, so "published" means the same everywhere.
+ */
+export function firstPublishedPerIdea(rows: { id: string; parent_id: string | null; published_at: string | null }[]) {
+  const first = new Map<string, string>();
+  for (const r of rows) {
+    if (!r.published_at) continue;
+    const idea = r.parent_id ?? r.id;
+    const seen = first.get(idea);
+    if (!seen || r.published_at < seen) first.set(idea, r.published_at);
+  }
+  return [...first.values()];
+}

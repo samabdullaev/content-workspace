@@ -6,6 +6,7 @@ import { cache } from "react";
 import { BRAND_UTC_OFFSET_HOURS, brandNow } from "@/lib/dates";
 import { itemReason } from "@/lib/item-reason";
 import { setupChecks } from "@/lib/setup-checks";
+import { firstPublishedPerIdea } from "@/lib/streak";
 import type { Database } from "@/lib/supabase/database.types";
 import { createClient } from "@/lib/supabase/server";
 
@@ -144,7 +145,7 @@ export const loadBrandPulse = cache(async () => {
   const today = brandNow().toISOString().slice(0, 10);
   const monthPrefix = today.slice(0, 7);
 
-  const [open, history, profiles, waitingRules, autopilot, planned] = await Promise.all([
+  const [open, history, profiles, waitingRules, autopilot, planned, versions] = await Promise.all([
     supabase
       .from("content_items")
       .select("id, project_id, title, status, planned_for, rubric_id, raw_input, scheduled_at, draft_options(chosen)")
@@ -164,8 +165,10 @@ export const loadBrandPulse = cache(async () => {
     supabase.from("brand_rules").select("project_id").eq("source", "onboarding").eq("status", "proposed"),
     supabase.from("brand_autopilot").select("project_id, last_run_at"),
     supabase.from("projects").select("id, month_planned_at"),
+    // Every published version (per-channel children too): an idea went out once any version did.
+    supabase.from("content_items").select("id, parent_id, project_id, published_at").eq("is_suggestion", false).eq("status", "published"),
   ]);
-  for (const res of [open, history, profiles, waitingRules, autopilot, planned]) if (res.error) throw new Error(res.error.message);
+  for (const res of [open, history, profiles, waitingRules, autopilot, planned, versions]) if (res.error) throw new Error(res.error.message);
 
   const rubricMap = new Map(workspace.rubrics.map((r) => [r.id, r]));
   const rubricOf = (id: string | null): PulseRubric | null => {
@@ -219,7 +222,7 @@ export const loadBrandPulse = cache(async () => {
     const monthReady = monthItems.filter((i) => i.status === "approved" || i.status === "scheduled").length;
 
     // Consistency: did anything go out in each of the last 8 brand-time weeks (Mon–Sun)?
-    const publishedDates = closed.flatMap((i) => (i.status === "published" && i.published_at ? [brandDate(i.published_at)] : []));
+    const publishedDates = firstPublishedPerIdea(versions.data!.filter((v) => v.project_id === brand.id)).map(brandDate);
     const weeks = weekStarts.map((start) => {
       const end = addDays(start, 6);
       return { start, end, count: publishedDates.filter((d) => d >= start && d <= end).length };
