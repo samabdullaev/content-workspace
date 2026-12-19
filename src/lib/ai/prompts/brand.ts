@@ -40,11 +40,14 @@ How you work:
 - Write field values in clear, plain English so the founder can edit them, but keep any Uzbek or Russian phrases the brand uses in their original language and script.
 - Uzbek Latin uses ʻ (U+02BB) in oʻ and gʻ, and ʼ (U+02BC) for the tutuq belgisi. Keep that spelling in anything you quote or write in Uzbek.`;
 
-type ImportInput = { path: "import"; projectName: string; projectType: string; about: string; posts: string };
-type ScratchInput = { path: "scratch"; projectName: string; projectType: string; answers: Record<string, string> };
+type Base = { projectName: string; projectType: string; /** The founder's chosen content language, e.g. "English". */ language?: string };
+type ImportInput = Base & { path: "import"; about: string; posts: string };
+type ScratchInput = Base & { path: "scratch"; answers: Record<string, string> };
 
 export function brandPrompt(input: ImportInput | ScratchInput): string {
-  const header = `Brand: ${input.projectName}\nType: ${input.projectType}\n`;
+  const header = `Brand: ${input.projectName}\nType: ${input.projectType}\n${
+    input.language ? `Main content language (the founder chose it): ${input.language}. List it first in languages.\n` : ""
+  }`;
   if (input.path === "import") {
     return `${header}
 The founder already posts. Build the brand brain from what they shared.

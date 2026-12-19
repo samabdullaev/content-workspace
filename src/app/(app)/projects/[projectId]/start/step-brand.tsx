@@ -4,6 +4,7 @@ import {
   ArrowRightIcon,
   MessageCircleQuestionIcon,
   PencilIcon,
+  RocketIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState, useTransition } from "react";
@@ -12,7 +13,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { RULE_KIND_STYLES } from "@/lib/constants";
+import { SelectField } from "@/components/app/controls/select-field";
+import { LANGUAGE_LABELS, RULE_KIND_STYLES } from "@/lib/constants";
+import { Constants, type Database } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
 import { onboardBrand, reviewOnboardingRules } from "../brain/actions";
 import { isGuess, stripGuess } from "../brain/fields";
@@ -22,6 +25,18 @@ import { ErrorLine, StepFrame, Thinking, useStartNav } from "./step-frame";
 import type { SetupState } from "./steps";
 
 type Mode = "telegram" | "paste" | "questions";
+type Language = Database["public"]["Enums"]["content_language"];
+
+const LANGUAGE_OPTIONS = Constants.public.Enums.content_language.map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }));
+
+/** A first guess from the browser; the founder confirms or changes it right there. */
+function browserLanguage(): Language {
+  if (typeof navigator === "undefined") return "en";
+  const tag = (navigator.languages?.[0] ?? navigator.language ?? "").toLowerCase();
+  if (tag.startsWith("uz")) return tag.includes("cyrl") ? "uz_cyrl" : "uz";
+  if (tag.startsWith("ru")) return "ru";
+  return "en";
+}
 
 // Remembered for the Channels step, so the channel we read can be added in one click.
 export function telegramHandleKey(projectId: string) {
@@ -39,7 +54,9 @@ export function StepBrand({ state }: { state: SetupState }) {
 function BrandInput({ state }: { state: SetupState }) {
   const { projectId } = state;
   const { refresh } = useStartNav(projectId);
-  const [mode, setMode] = useState<Mode>("telegram");
+  // First question: is this a new brand (six questions) or one that already posts (read its posts)?
+  const [mode, setMode] = useState<Mode | null>(null);
+  const [language, setLanguage] = useState<Language>(browserLanguage);
   const [handle, setHandle] = useState("");
   const [found, setFound] = useState<{ title: string; count: number } | null>(
     null,
@@ -84,6 +101,7 @@ function BrandInput({ state }: { state: SetupState }) {
   function build() {
     setError(undefined);
     const fd = new FormData();
+    fd.set("language", language);
     if (mode === "questions") {
       fd.set("path", "scratch");
       answers.forEach((answer, i) => fd.set(`q${i}`, answer));
@@ -103,9 +121,12 @@ function BrandInput({ state }: { state: SetupState }) {
 
   const answered = answers.filter((a) => a.trim()).length;
   const canBuild =
-    mode === "questions"
-      ? answered >= 3
-      : posts.trim().length + about.trim().length >= 80;
+    mode === null
+      ? false
+      : mode === "questions"
+        ? answered >= 3
+        : posts.trim().length + about.trim().length >= 80;
+  const existing = mode === "telegram" || mode === "paste";
   const showMaterial =
     mode === "paste" || (mode === "telegram" && found !== null);
   const elapsed = startedAt
@@ -116,7 +137,7 @@ function BrandInput({ state }: { state: SetupState }) {
     <StepFrame
       step="brand"
       title="About your brand"
-      description="Show Postbrain how you already write. It drafts your voice, audience and first rules; you check them next."
+      description="Postbrain drafts your voice, audience and first rules from this. You check them next."
       actions={
         <>
           <Button
@@ -140,7 +161,9 @@ function BrandInput({ state }: { state: SetupState }) {
             />
           ) : !canBuild ? (
             <span className="text-sm text-muted-foreground">
-              {mode === "telegram"
+              {mode === null
+                ? "Choose one above."
+                : mode === "telegram"
                 ? "Read a channel first."
                 : mode === "questions"
                   ? `Answer at least 3 questions (${answered}/3).`
@@ -152,32 +175,72 @@ function BrandInput({ state }: { state: SetupState }) {
     >
       <div
         role="radiogroup"
-        aria-label="Where should Postbrain read from?"
-        className="grid gap-2 sm:grid-cols-3"
+        aria-label="Is this brand new, or does it already post?"
+        className="grid gap-2 sm:grid-cols-2"
       >
-        <ModeButton
-          checked={mode === "telegram"}
-          onClick={() => setMode("telegram")}
-          disabled={building}
-        >
-          <TelegramMark className="size-5" /> From a Telegram channel
-        </ModeButton>
-        <ModeButton
-          checked={mode === "paste"}
-          onClick={() => setMode("paste")}
-          disabled={building}
-        >
-          <PencilIcon className="size-4" /> Paste posts or text
-        </ModeButton>
         <ModeButton
           checked={mode === "questions"}
           onClick={() => setMode("questions")}
           disabled={building}
         >
-          <MessageCircleQuestionIcon className="size-4" /> We haven&apos;t
-          posted yet
+          <RocketIcon className="size-4" />
+          <span>
+            Launching something new
+            <span className="block text-xs font-normal text-muted-foreground">
+              No posts yet. Answer a few questions.
+            </span>
+          </span>
+        </ModeButton>
+        <ModeButton
+          checked={existing}
+          onClick={() => setMode("telegram")}
+          disabled={building}
+        >
+          <MessageCircleQuestionIcon className="size-4" />
+          <span>
+            It already posts
+            <span className="block text-xs font-normal text-muted-foreground">
+              Postbrain learns from your posts.
+            </span>
+          </span>
         </ModeButton>
       </div>
+
+      {existing ? (
+        <div
+          role="radiogroup"
+          aria-label="Where should Postbrain read your posts?"
+          className="flex flex-wrap gap-2"
+        >
+          <ModeButton
+            checked={mode === "telegram"}
+            onClick={() => setMode("telegram")}
+            disabled={building}
+          >
+            <TelegramMark className="size-5" /> From a Telegram channel
+          </ModeButton>
+          <ModeButton
+            checked={mode === "paste"}
+            onClick={() => setMode("paste")}
+            disabled={building}
+          >
+            <PencilIcon className="size-4" /> Paste posts or text
+          </ModeButton>
+        </div>
+      ) : null}
+
+      {mode !== null ? (
+        <div className="flex max-w-xs flex-col gap-1.5">
+          <Label htmlFor="start-language">Language you post in</Label>
+          <SelectField
+            id="start-language"
+            options={LANGUAGE_OPTIONS}
+            value={language}
+            onValueChange={(v) => v && setLanguage(v as Language)}
+            disabled={building}
+          />
+        </div>
+      ) : null}
 
       {mode === "questions" ? (
         <div className="flex flex-col gap-4">

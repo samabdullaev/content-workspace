@@ -66,7 +66,10 @@ export async function onboardBrand(projectId: string, _: ActionState, formData: 
       .single();
     if (projectError) return { error: "Project not found." };
 
-    const base = { projectName: project.name, projectType: PROJECT_TYPE_LABELS[project.type] };
+    // The language the founder posts in (setup asks it). It leads brand_profiles.languages, which every draft reads.
+    const chosen = z.enum(Constants.public.Enums.content_language).safeParse(formData.get("language"));
+    const language = chosen.success ? chosen.data : null;
+    const base = { projectName: project.name, projectType: PROJECT_TYPE_LABELS[project.type], language: language ? LANGUAGE_LABELS[language] : undefined };
     let prompt: string;
     if (parsed.data.path === "import") {
       if (parsed.data.about.trim().length + parsed.data.posts.trim().length < 80) {
@@ -92,7 +95,8 @@ export async function onboardBrand(projectId: string, _: ActionState, formData: 
       schema: brandDraftSchema,
     });
 
-    const { rules, ...profile } = draft;
+    const { rules, ...drafted } = draft;
+    const profile = language ? { ...drafted, languages: [language, ...drafted.languages.filter((l) => l !== language)] } : drafted;
     const { error: updateError } = await supabase
       .from("brand_profiles")
       .update({ ...profile, onboarding_path: parsed.data.path })
