@@ -50,6 +50,44 @@ export function findSlots(text: string): Slot[] {
   return Array.from(text.matchAll(SLOT_PATTERN), (m) => ({ text: m[0], index: m.index }));
 }
 
+const SLOT_CONTEXT = 24;
+
+/**
+ * The draft with each [slot] replaced by what the founder wrote in its place, found by the text around the slot.
+ * Learning from an edit compares the founder's version with this, so filling a slot (a fact, not a style choice)
+ * never looks like an edit. A slot whose surroundings were rewritten stays as it is.
+ */
+export function fillSlotsFrom(draft: string, edited: string): string {
+  const lineEnd = (text: string, from: number) => (text.indexOf("\n", from) === -1 ? text.length : text.indexOf("\n", from));
+  let out = "";
+  let last = 0;
+  let searchFrom = 0;
+  for (const slot of findSlots(draft)) {
+    const end = slot.index + slot.text.length;
+    // Context on the slot's own line only: the founder may have rewritten the lines around it.
+    const before = draft.slice(Math.max(last, slot.index - SLOT_CONTEXT), slot.index).split("\n").pop() ?? "";
+    const after = draft.slice(end, end + SLOT_CONTEXT).split("[")[0].split("\n")[0];
+    let start = -1;
+    let stop = -1;
+    if (before) {
+      const at = edited.indexOf(before, searchFrom);
+      if (at !== -1) {
+        start = at + before.length;
+        stop = after ? edited.indexOf(after, start) : lineEnd(edited, start);
+      }
+    } else if (after) {
+      stop = edited.indexOf(after, searchFrom);
+      if (stop !== -1) start = Math.max(searchFrom, edited.lastIndexOf("\n", stop - 1) + 1);
+    }
+    const filled = start !== -1 && stop !== -1 && stop >= start ? edited.slice(start, stop) : null;
+    const ok = filled !== null && filled.trim().length > 0 && filled.length <= 200 && !filled.includes("\n");
+    out += draft.slice(last, slot.index) + (ok ? filled : slot.text);
+    if (ok) searchFrom = stop;
+    last = end;
+  }
+  return out + draft.slice(last);
+}
+
 /** Where each AI-sounding phrase first appears in the text (same normalisation as findAiPhrases). */
 export function locateAiPhrases(text: string): Slot[] {
   const haystack = normaliseApostrophes(text);

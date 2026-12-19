@@ -8,6 +8,7 @@ import { adaptPrompt, clampYoutube, cleanAdaptedBody } from "@/lib/ai/adapt";
 import { ADAPT_SYSTEM, adaptSchema } from "@/lib/ai/prompts/adapt";
 import { writeDraftOptions } from "@/lib/ai/draft-options";
 import { RULE_FROM_EDIT_SYSTEM, ruleFromEditSchema } from "@/lib/ai/prompts/draft";
+import { fillSlotsFrom } from "@/lib/ai/style";
 import { PLATFORM_FIELDS_SCHEMAS, publishedChanges, publishedUrlProblem, telegramFieldsSchema } from "@/lib/platform-specs";
 import { Constants, type Database } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -179,6 +180,9 @@ export async function learnFromEdit(projectId: string, itemId: string): Promise<
       .maybeSingle();
     if (!chosen) return { proposed: 0, skipped: "Pick a draft first, then edit it." };
     if (!text || chosen.body.trim() === text) return { proposed: 0, skipped: "No edits to learn from yet." };
+    // Filled [slots] are facts, not voice: compare against the draft with them filled in, so they never become rules.
+    const baseline = fillSlotsFrom(chosen.body, text);
+    if (baseline.trim() === text) return { proposed: 0, skipped: "You only filled in the [slots], so there's nothing about your voice to learn." };
 
     const { data: rules, error: rulesError } = await supabase
       .from("brand_rules")
@@ -209,7 +213,7 @@ ${rejected.map((r) => `- [${r.kind}] ${r.text}`).join("\n") || "(none)"}
 </rejected_rules>
 
 <ai_draft>
-${chosen.body}
+${baseline}
 </ai_draft>
 
 <founder_version>
