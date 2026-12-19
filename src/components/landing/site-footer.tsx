@@ -10,7 +10,7 @@ export function FinalCta() {
           Your next month of posts, planned tonight
         </h2>
         <p className="mx-auto mt-4 max-w-md text-[17px] leading-relaxed text-[#cfcbc4]">
-          Set up your first brand in two minutes. Free while we&apos;re in beta.
+          Set up your first brand in about five minutes. Free while we&apos;re in beta.
         </p>
         <Button size="lg" variant="secondary" className="mt-7" nativeButton={false} render={<Link href="/login" />}>
           Start free ↘

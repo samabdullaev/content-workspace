@@ -15,7 +15,7 @@ export type StepMeta = { id: Exclude<StepId, "done" | "accounts">; title: string
 export const STEPS: StepMeta[] = [
   { id: "brand", title: "About your brand", hint: "New or already posting, and your language", minutes: 2, optional: false },
   { id: "pillars", title: "Pillars", hint: "Your recurring series", minutes: 1, optional: false },
-  { id: "post", title: "First post", hint: "Idea → drafts → your edit", minutes: 2, optional: false },
+  { id: "post", title: "First post", hint: "Idea → drafts → your edit", minutes: 1, optional: false },
   { id: "publish", title: "Approve & publish", hint: "Connect Telegram, then publish", minutes: 1, optional: false },
   { id: "month", title: "Your first month", hint: "Planned for you, Autopilot starts", minutes: 0, optional: false },
 ];

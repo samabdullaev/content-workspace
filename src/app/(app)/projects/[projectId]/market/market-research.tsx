@@ -413,7 +413,7 @@ export function ResearchForm({
           rows={3}
         />
         <p className="text-xs text-muted-foreground">
-          Postbrain searches the web through Claude (up to 5 searches) and cites what it finds. Counts as 2 AI actions.
+          Postbrain searches the web through Claude (up to 5 searches) and cites what it finds. Uses AI credits from your plan.
         </p>
       </div>
 

@@ -33,8 +33,14 @@ export function AuthForm({ mode, next }: { mode: Mode; next?: string }) {
           type="password"
           minLength={8}
           autoComplete={mode === "sign-in" ? "current-password" : "new-password"}
+          aria-describedby={mode === "sign-up" ? `${mode}-password-hint` : undefined}
           required
         />
+        {mode === "sign-up" ? (
+          <p id={`${mode}-password-hint`} className="text-xs text-muted-foreground">
+            At least 8 characters.
+          </p>
+        ) : null}
       </div>
       {state.error ? (
         <p role="alert" className="text-sm text-destructive">

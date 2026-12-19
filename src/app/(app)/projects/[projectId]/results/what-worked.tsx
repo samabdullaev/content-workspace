@@ -54,7 +54,7 @@ export function WhatWorked({
           </p>
         </div>
         {canEdit ? (
-          <Button onClick={run} disabled={!ready || pending} title={`Uses 1 of ${dailyLimit} daily AI actions`}>
+          <Button onClick={run} disabled={!ready || pending} title={`Uses AI credits from your plan (up to ${dailyLimit} AI requests a day)`}>
             {pending ? <Loader2Icon className="animate-spin" /> : <SparklesIcon />}
             {pending ? "Reading results…" : observations ? "Run again" : "Find what worked"}
           </Button>

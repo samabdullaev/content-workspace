@@ -171,7 +171,7 @@ function TestTheVoice({ projectId, languages, dailyLimit }: { projectId: string;
           ) : null}
         </div>
         <SheetFooter className="border-t">
-          <p className="text-xs text-muted-foreground">Uses 1 of your {dailyLimit} daily AI actions.</p>
+          <p className="text-xs text-muted-foreground">Uses AI credits from your plan (up to {dailyLimit} AI requests a day).</p>
         </SheetFooter>
       </SheetContent>
     </Sheet>

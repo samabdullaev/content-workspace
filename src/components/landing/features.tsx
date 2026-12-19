@@ -39,7 +39,7 @@ export function Features() {
             ))}
           </dl>
         </Tile>
-        <Tile className="md:col-span-2" title="A month, planned" text="Set your rubrics once. Postbrain proposes the month and you accept what you like.">
+        <Tile className="md:col-span-2" title="A month, planned" text="Set your pillars once. Postbrain plans the month and you keep what you like.">
           <div aria-hidden="true" className="grid grid-cols-7 gap-1">
             {CALENDAR.map((color, i) => (
               <span key={i} className="h-5 rounded-[5px] border border-[#eeece7]" style={{ background: color }} />

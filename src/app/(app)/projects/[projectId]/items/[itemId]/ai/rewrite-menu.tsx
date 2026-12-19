@@ -135,7 +135,7 @@ export function RewriteMenu({
         ) : (
           <>
             <div className="flex flex-col gap-1">
-              <p className="text-xs font-medium text-muted-foreground">Rewrite the selected text · 1 AI action</p>
+              <p className="text-xs font-medium text-muted-foreground">Rewrite the selected text</p>
               <p className="line-clamp-3 rounded-lg bg-muted px-2 py-1.5 text-sm break-words whitespace-pre-wrap">{selection}</p>
             </div>
 

@@ -67,8 +67,8 @@ function ProductShot() {
             <span className="flex size-7 items-center justify-center rounded-lg bg-linear-to-br from-[#ffb547] to-brand font-bold text-white">U</span>
             <b>UzTech</b>
           </div>
-          {["Home", "Plan", "Drafts", "Campaigns", "Brand brain"].map((item) => (
-            <span key={item} className={cn("rounded-lg px-2 py-1.5", item === "Plan" ? "bg-white font-semibold" : "text-[#3a3935]")}>
+          {["Calendar", "Campaigns", "Results", "Brain", "Pillars"].map((item) => (
+            <span key={item} className={cn("rounded-lg px-2 py-1.5", item === "Calendar" ? "bg-white font-semibold" : "text-[#3a3935]")}>
               {item}
             </span>
           ))}
@@ -78,7 +78,7 @@ function ProductShot() {
           <div className="flex items-center gap-2.5 rounded-lg bg-[#efede9] px-2.5 py-2 text-[13px]">
             <AiMark />
             <span>
-              <b>5 new ideas</b> <span className="text-muted-foreground">from your rubrics</span>
+              <b>5 new ideas</b> <span className="text-muted-foreground">from your pillars</span>
             </span>
           </div>
           <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">

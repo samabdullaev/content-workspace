@@ -199,7 +199,7 @@ export function AdaptPanel({
                 : "Pick channels"}
           </Button>
           <span className="text-xs text-muted-foreground">
-            One AI action for all of them.
+            One request for all of them.
             {selected.some((id) => others.find((c) => c.id === id)?.platform === "youtube")
               ? ` ${PLATFORMS.youtube.label} also gets a title, tags and a thumbnail brief.`
               : ""}

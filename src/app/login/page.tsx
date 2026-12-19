@@ -92,7 +92,7 @@ export default function LoginPage({ searchParams }: PageProps<"/login">) {
         </Link>
         <div className="my-auto w-full max-w-sm self-center py-10">
           <h1 className="font-heading text-3xl font-semibold tracking-tight">Start with your first brand</h1>
-          <p className="mt-2 mb-8 text-muted-foreground">Free during beta. Set up a brand in two minutes.</p>
+          <p className="mt-2 mb-8 text-muted-foreground">Free during beta. Set up a brand in about five minutes.</p>
           <Suspense fallback={<LoginTabs tab="sign-up" />}>
             <LoginTabsFromSearch searchParams={searchParams} />
           </Suspense>

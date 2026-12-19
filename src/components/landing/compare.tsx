@@ -2,7 +2,7 @@ import { SectionHeading } from "./section-heading";
 
 const ROWS = [
   ["Remembers your brand", "Paste it in every time", "After weeks of briefing", "Always, and learns from edits"],
-  ["Plans your month", "No", "Yes", "Yes, from your rubrics"],
+  ["Plans your month", "No", "Yes", "Yes, from your pillars"],
   ["Uzbek that sounds human", "Hit and miss", "Yes", "Yes, with your own rules"],
   ["Publishes for you", "No", "Yes", "Yes, to Telegram"],
   ["Cost", "About $20 a month", "$300+ a month", "From $0"],

@@ -238,7 +238,7 @@ function AccountsForm({ state, onStarted, onCancel }: { state: SetupState; onSta
             Cancel
           </Button>
         ) : null}
-        <p className="text-xs text-muted-foreground">Takes about a minute. Uses 1 AI action (2 with a website).</p>
+        <p className="text-xs text-muted-foreground">Takes about a minute. Uses AI credits from your plan.</p>
       </div>
     </form>
   );

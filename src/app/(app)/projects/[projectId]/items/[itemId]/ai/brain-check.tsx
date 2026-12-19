@@ -70,7 +70,7 @@ export function BrainCheck({
         </Button>
       </div>
       {!findings && !error ? (
-        <p className="text-xs text-muted-foreground">A second read against your rules, glossary, platform and notes. Uses 1 AI action.</p>
+        <p className="text-xs text-muted-foreground">A second read against your rules, glossary, platform and notes. Uses AI credits from your plan.</p>
       ) : null}
       {error ? (
         <p role="alert" className="text-sm text-destructive">

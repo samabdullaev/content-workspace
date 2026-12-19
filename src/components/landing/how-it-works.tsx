@@ -10,11 +10,11 @@ const STEP_MS = 5000;
 const STEPS = [
   {
     title: "Teach it your brand",
-    text: "Paste your website and a few past posts. Starting from zero? Answer six questions and pick the voice that feels like you.",
+    text: "Point it at your Telegram channel or website, or paste a few posts. Launching something new? Answer a few questions instead.",
   },
   {
     title: "Plan the month",
-    text: "Choose your rubrics, like meetup recaps, tips or launches, and how often they run. Accept the ideas you like.",
+    text: "Pick your pillars, like meetup recaps, tips or launches, and how often they run. Postbrain suggests them for you.",
   },
   {
     title: "Draft, edit and approve",
