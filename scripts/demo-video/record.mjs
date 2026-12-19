@@ -192,7 +192,9 @@ try {
   // 8. Month planned
   mark("scene", "month");
   await page.getByRole("button", { name: UI.skip }).click();
-  await wait("month", () => page.getByRole("button", { name: UI.openCalendar }).waitFor());
+  // The month is planned in the background: wait until setup says how many ideas wait on the Calendar.
+  const plannedLine = new RegExp(t("{count} planned ideas wait on your Calendar.").replace("{count}", "\\d+").replace(".", "\\."));
+  await wait("month", () => page.getByText(plannedLine).first().waitFor({ timeout: 120_000 }));
   await pause(2000);
   await page.getByRole("button", { name: UI.openCalendar }).click();
   await page.waitForURL(/\/plan/);
@@ -213,8 +215,8 @@ try {
 
   // 9. Published in the channel (a post Postbrain published there earlier today)
   mark("scene", "telegram");
-  await page.goto(`https://t.me/s/${CHANNEL}`);
-  await pause(4000);
+  await wait("telegram", () => page.goto(`https://t.me/s/${CHANNEL}`));
+  await pause(3500);
   mark("scene", "end");
 } finally {
   writeFileSync(join(out, "markers.json"), JSON.stringify(markers, null, 2));

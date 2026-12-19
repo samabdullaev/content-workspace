@@ -10,7 +10,10 @@ const LANG = process.argv[2] === "uz" ? "uz" : "en";
 const dir = join("scripts/demo-video/out", LANG);
 const markers = JSON.parse(readFileSync(join(dir, "markers.json"), "utf8"));
 const raw = join(dir, "raw.webm");
-const duration = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", raw]).toString().trim());
+const rawDuration = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", raw]).toString().trim());
+// Stop at the "end" marker: the raw file runs on while the browser closes.
+const endMarker = markers.find((m) => m.kind === "scene" && m.label === "end");
+const duration = endMarker ? Math.min(rawDuration, endMarker.at + 0.5) : rawDuration;
 
 const WAIT_SECONDS = 1.5;
 const LABEL = LANG === "uz" ? "AI ishlamoqda · tezlashtirilgan" : "AI at work · sped up";
