@@ -30,7 +30,7 @@ Take a screenshot of `/admin` at Sun 08:00 and 13:00 for the deck.
 - [ ] Ask the UzTech / Saydly / StarsOl leads for a 2–3 line letter of intent ("We use Postbrain for our Telegram content and plan to continue"). One letter from a company counts.
 - [ ] One real quote from a user for the traction slide.
 
-## Deck fixes needed (deck v1 is from Fri night)
+## Deck fixes (deck reordered Sat 13:30: done items removed)
 
 The organizers suggest 8 parts: problem, solution, demo, market and customers, business model, hackathon results, team, what's next. The Claude deck "Postbrain pitch deck" has 11 slides in a different order, so:
 - [ ] **Reorder to the 8 parts**, one slide each (map in `02-talk-tracks.md`, 4-minute section).
