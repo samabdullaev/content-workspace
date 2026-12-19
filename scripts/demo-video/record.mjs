@@ -125,11 +125,13 @@ try {
   }
   await pause(500);
   if (LANG === "uz") {
-    // Posts in Uzbek too: pick the content language in step 1.
-    await page.getByRole("combobox").first().click();
-    // The Latin-script Uzbek option (its label is "Oʻzbek…" in both UI languages).
+    // Posts in Uzbek too: pick the content language in step 1, and make sure it took.
+    const field = page.locator("#start-language");
+    await field.scrollIntoViewIfNeeded();
+    await field.click();
     await page.getByRole("option", { name: /^Oʻzbek[^(]*\((Latin|lotin)\)/i }).click();
-    await pause(400);
+    await pause(500);
+    if (!/Oʻzbek/.test(await field.innerText())) throw new Error("The content language didn't switch to Uzbek.");
   }
   await page.getByRole("button", { name: UI.build }).click();
   await wait("brain", () => page.getByRole("button", { name: UI.looksRight }).waitFor());
@@ -203,10 +205,10 @@ try {
     }
   });
   await pause(1500);
-  // The plan starts today: scroll to the weeks ahead, where the AI ideas are.
-  await page.mouse.move(640, 500);
-  await page.mouse.wheel(0, 420);
-  await pause(4000);
+  // The plan starts today: bring the weeks ahead, where the AI ideas are, into view.
+  const idea = page.locator("main [role=group].border-dashed").first();
+  if (await idea.count()) await idea.evaluate((el) => el.scrollIntoView({ block: "center", behavior: "smooth" }));
+  await pause(4500);
 
   // 9. Published in the channel (a post Postbrain published there earlier today)
   mark("scene", "telegram");
