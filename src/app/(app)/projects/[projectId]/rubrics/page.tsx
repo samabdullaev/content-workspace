@@ -3,6 +3,7 @@ import { PageBody, PageHeader } from "@/components/app/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { brandToday } from "@/lib/dates";
 import { createClient } from "@/lib/supabase/server";
+import { briefDateLabel } from "@/lib/research/brief-date";
 import { monthBounds } from "./month";
 import { RubricsView, type RubricHealth } from "./rubrics-view";
 
@@ -11,7 +12,7 @@ async function Rubrics({ params }: Pick<PageProps<"/projects/[projectId]/rubrics
   const supabase = await createClient();
   const today = brandToday();
   const month = monthBounds(today);
-  const [rubrics, channels, items] = await Promise.all([
+  const [rubrics, channels, items, brief] = await Promise.all([
     supabase
       .from("rubrics")
       .select("id, name, goal, format, per_month, description, channel_id, color, active")
@@ -27,10 +28,13 @@ async function Rubrics({ params }: Pick<PageProps<"/projects/[projectId]/rubrics
       .not("rubric_id", "is", null)
       .gte("planned_for", month.start)
       .lte("planned_for", month.end),
+    // "Suggest" reads the latest market brief through the brand context; the date tells the user.
+    supabase.from("market_briefs").select("created_at").eq("project_id", projectId).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
   if (rubrics.error) throw new Error(rubrics.error.message);
   if (channels.error) throw new Error(channels.error.message);
   if (items.error) throw new Error(items.error.message);
+  if (brief.error) throw new Error(brief.error.message);
 
   const health: Record<string, RubricHealth> = {};
   for (const item of items.data) {
@@ -49,6 +53,7 @@ async function Rubrics({ params }: Pick<PageProps<"/projects/[projectId]/rubrics
       health={health}
       monthLabel={month.label}
       pastMidMonth={pastMidMonth}
+      marketBriefDate={brief.data ? briefDateLabel(brief.data.created_at) : null}
     />
   );
 }

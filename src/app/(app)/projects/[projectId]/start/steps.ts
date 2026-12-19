@@ -1,15 +1,17 @@
+import type { MarketBriefRow } from "@/lib/research/brief";
 import type { Database } from "@/lib/supabase/database.types";
 
 type Tables = Database["public"]["Tables"];
 type Enums = Database["public"]["Enums"];
 
-export const STEP_IDS = ["brand", "voice", "channels", "pillars", "post", "publish", "done"] as const;
+export const STEP_IDS = ["brand", "market", "voice", "channels", "pillars", "post", "publish", "done"] as const;
 export type StepId = (typeof STEP_IDS)[number];
 
 export type StepMeta = { id: Exclude<StepId, "done">; title: string; hint: string; minutes: number; optional: boolean };
 
 export const STEPS: StepMeta[] = [
   { id: "brand", title: "About your brand", hint: "Postbrain reads how you write", minutes: 2, optional: false },
+  { id: "market", title: "Market research", hint: "What works in your niche", minutes: 2, optional: true },
   { id: "voice", title: "Pick a voice", hint: "Three tones, choose one", minutes: 1, optional: true },
   { id: "channels", title: "Channels", hint: "Where you post", minutes: 1, optional: true },
   { id: "pillars", title: "Pillars", hint: "Your recurring series", minutes: 1, optional: true },
@@ -34,6 +36,8 @@ export type SetupState = {
   channels: Pick<Tables["channels"]["Row"], "id" | "platform" | "name" | "handle" | "language" | "external_id">[];
   rubrics: Pick<Tables["rubrics"]["Row"], "id" | "name" | "color" | "channel_id">[];
   counts: { reviewed: number; approved: number; published: number };
+  /** Newest market brief, or null before the first research run. */
+  market: MarketBriefRow | null;
   post:
     | (Pick<Tables["content_items"]["Row"], "id" | "title" | "raw_input" | "body" | "status" | "channel_id" | "rubric_id" | "updated_at"> & {
         options: Pick<Tables["draft_options"]["Row"], "id" | "label" | "body" | "chosen">[];

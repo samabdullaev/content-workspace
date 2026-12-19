@@ -4,6 +4,8 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Sat 19 Dec 2026 (hackathon day 2)
 
+- **09:30 · Market research** (setup step 2 + Brand brain → Market): reads up to 5 competitor/similar public Telegram channels via `t.me/s` (stats computed in code, labelled approximate) + Claude web search (max 5 searches) → cited brief (evidence vs assumption; citations kept only if search actually returned them) stored in `market_briefs`; pillar suggestions and month plans use it. ≈$0.38 and 2 AI actions per run.
+- **09:30 · Setup step 1** has "We haven't posted yet" (six questions inline), so founders with no posts never leave setup.
 - **08:00 · Feature round from global products** (`research/product/features-{scheduling,ai-writing,collaboration,telegram}.md`): Telegram formatting (sent as entities, one parser for send + preview), buttons, silent, pin, edit after publish; "Mark as posted" for LinkedIn/YouTube so they reach Results; posting times per channel + queue + "Schedule my week" + paste a plan from Sheets; @postbrain_bot hub (link account, capture ideas, notifications with quiet hours 22–08, approve from Telegram); AI rewrite / hook lab / check with brain; Uzbek Latin ↔ Cyrillic ↔ 2026 Latin converter in code (no AI, our own, not `lotin-kirill`); weekly streak; invite links, no-login client review links, comments, activity log.
 - **08:00 · AI quick actions** (rewrite, hooks, check) each count as one of the 60 daily actions; brand context is cached across calls.
 - **08:00 · Security:** owner role can't be granted through membership changes (DB trigger); invite/review tokens stored only as sha256 hashes; webhook checks Telegram's secret header.

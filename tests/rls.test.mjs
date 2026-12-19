@@ -304,6 +304,35 @@ try {
   check("reviewer can read posting times", reviewerReadsSlots.data?.length === 2);
   const reviewerRpc = await a.client.rpc("set_channel_slots", { p_project_id: projectB.data.id, p_channel_id: channelB.data.id, p_slots: [] });
   check("reviewer cannot replace posting times", Boolean(reviewerRpc.error));
+  // Market briefs: members read, owners/editors insert, nobody rewrites history, created_by is locked.
+  const briefA = await a.client
+    .from("market_briefs")
+    .insert({ project_id: projectA.data.id, brief: { market_summary: "A" }, sources: [], channel_stats: [], inputs: {} })
+    .select("id, created_by")
+    .single();
+  check("owner stores a market brief", !briefA.error && briefA.data?.created_by === a.id);
+  const peekBrief = await b.client.from("market_briefs").select("id").eq("id", briefA.data.id);
+  check("B cannot read A's market brief", peekBrief.data?.length === 0);
+  const plantBrief = await b.client.from("market_briefs").insert({ project_id: projectA.data.id, brief: { market_summary: "x" } });
+  check("B cannot add a market brief to A's project", Boolean(plantBrief.error));
+  const briefB = await b.client
+    .from("market_briefs")
+    .insert({ project_id: projectB.data.id, brief: { market_summary: "B" }, created_by: a.id })
+    .select("id, created_by")
+    .single();
+  check("created_by on a market brief is set by the database", !briefB.error && briefB.data?.created_by === b.id);
+  const rewriteBrief = await b.client.from("market_briefs").update({ brief: { market_summary: "rewritten" } }).eq("id", briefB.data.id).select();
+  check("market briefs cannot be rewritten", Boolean(rewriteBrief.error) || rewriteBrief.data?.length === 0);
+  const deleteBrief = await b.client.from("market_briefs").delete().eq("id", briefB.data.id).select();
+  check("market briefs cannot be deleted by users", Boolean(deleteBrief.error) || deleteBrief.data?.length === 0);
+  const badBrief = await b.client.from("market_briefs").insert({ project_id: projectB.data.id, brief: ["not", "an", "object"] });
+  check("a market brief must be an object", Boolean(badBrief.error));
+  const reviewerReadsBrief = await a.client.from("market_briefs").select("id").eq("id", briefB.data.id);
+  check("reviewer can read the market brief", reviewerReadsBrief.data?.length === 1);
+  const reviewerAddsBrief = await a.client.from("market_briefs").insert({ project_id: projectB.data.id, brief: { market_summary: "x" } });
+  check("reviewer cannot run (store) market research", Boolean(reviewerAddsBrief.error));
+  const anonBriefs = await anon().from("market_briefs").select("id");
+  check("anon cannot read market briefs", anonBriefs.data?.length === 0 || Boolean(anonBriefs.error));
   await collabChecks({ admin, anon, signedInUser, check, a, b, projectA, projectB, itemA });
 } catch (error) {
   failures += 1;

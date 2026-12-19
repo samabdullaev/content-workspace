@@ -1,14 +1,16 @@
 import "server-only";
 import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS, PROJECT_TYPE_LABELS } from "@/lib/constants";
+import { briefForPrompt, loadLatestBrief } from "@/lib/research/brief";
 import { createClient } from "@/lib/supabase/server";
 
 // Reference posts can be long; the newest few are enough to show the style.
 const MAX_REFERENCE_POSTS = 6;
 
-// The same brand context goes into every AI call: brain, rules, voice samples, channels, rubrics and the Library.
+// The same brand context goes into every AI call: brain, rules, voice samples, channels, rubrics, the Library
+// and the latest market brief.
 export async function loadBrandContext(projectId: string) {
   const supabase = await createClient();
-  const [project, profile, rules, channels, rubrics, assets] = await Promise.all([
+  const [project, profile, rules, channels, rubrics, assets, brief] = await Promise.all([
     supabase.from("projects").select("id, name, type").eq("id", projectId).single(),
     supabase.from("brand_profiles").select("*").eq("project_id", projectId).single(),
     supabase.from("brand_rules").select("kind, text").eq("project_id", projectId).eq("status", "active"),
@@ -21,6 +23,7 @@ export async function loadBrandContext(projectId: string) {
       .in("kind", ["snippet", "glossary", "reference_post"])
       .not("text_value", "is", null)
       .order("created_at", { ascending: false }),
+    loadLatestBrief(projectId),
   ]);
   for (const res of [project, profile, rules, channels, rubrics, assets]) {
     if (res.error) throw new Error(res.error.message);
@@ -79,6 +82,8 @@ ${referencePosts.map((a, i) => `--- reference ${i + 1}: ${a.name}\n${a.text_valu
 This brand has fixed snippets that code inserts verbatim. Do not write your own header, footer, sign-off or event block; write only the post body.
 ${snippetNames.join("\n")}
 </snippets>`,
+    // Market research (newest brief), only when one exists.
+    brief && briefForPrompt(brief),
   ].filter(Boolean);
 
   const text = `<brand_brain>

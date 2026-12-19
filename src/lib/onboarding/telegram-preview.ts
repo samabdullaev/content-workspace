@@ -1,4 +1,5 @@
 import "server-only";
+import { decodeEntities, htmlToText, parsePreviewPosts, parseSubscribers, type PreviewPost } from "./telegram-html";
 
 // Reads recent posts from a public Telegram channel's web preview (https://t.me/s/<handle>).
 // SSRF safety: the host is fixed, the handle is validated against Telegram's username format before
@@ -27,30 +28,6 @@ export function parseChannelHandle(input: string): string | null {
   return USERNAME.test(trimmed) ? trimmed : null;
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
-
-function decodeEntities(text: string) {
-  return text.replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code: string) => {
-    if (code[0] === "#") {
-      const n = code[1] === "x" || code[1] === "X" ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10);
-      return Number.isFinite(n) && n > 0 && n <= 0x10ffff ? String.fromCodePoint(n) : match;
-    }
-    return ENTITIES[code.toLowerCase()] ?? match;
-  });
-}
-
-function htmlToText(html: string) {
-  return decodeEntities(
-    html
-      .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<[^>]+>/g, "")
-      .replace(/\r/g, ""),
-  )
-    .replace(/[ \t]+\n/g, "\n")
-    .replace(/\n{3,}/g, "\n\n")
-    .trim();
-}
-
 function meta(html: string, property: string) {
   const match = html.match(new RegExp(`<meta property="${property}" content="([^"]*)"`, "i"));
   return match ? decodeEntities(match[1]).trim() : "";
@@ -76,7 +53,8 @@ async function readCapped(res: Response): Promise<string> {
 
 export type ChannelPreview = { handle: string; title: string; description: string; posts: string[] };
 
-export async function fetchChannelPreview(handle: string): Promise<ChannelPreview> {
+/** One capped, no-redirect GET of https://t.me/s/<handle>; the only URL this module ever fetches. */
+async function fetchPreviewHtml(handle: string): Promise<string> {
   if (!USERNAME.test(handle)) throw new TelegramPreviewError("That doesn't look like a Telegram channel username.");
 
   let res: Response;
@@ -98,8 +76,11 @@ export async function fetchChannelPreview(handle: string): Promise<ChannelPrevie
   if (!(res.headers.get("content-type") ?? "").includes("text/html")) {
     throw new TelegramPreviewError("Couldn't read that channel. Paste a few posts instead.");
   }
+  return readCapped(res);
+}
 
-  const html = await readCapped(res);
+export async function fetchChannelPreview(handle: string): Promise<ChannelPreview> {
+  const html = await fetchPreviewHtml(handle);
   // Only the post's own text block; quoted replies use js-message_reply_text and are skipped.
   const posts = [...html.matchAll(/<div class="tgme_widget_message_text js-message_text"[^>]*>([\s\S]*?)<\/div>/g)]
     .map((m) => htmlToText(m[1]).slice(0, MAX_POST_CHARS))
@@ -111,5 +92,27 @@ export async function fetchChannelPreview(handle: string): Promise<ChannelPrevie
     description: meta(html, "og:description"),
     // The page lists posts oldest first; keep the newest.
     posts: posts.slice(-MAX_POSTS).reverse(),
+  };
+}
+
+export type ChannelPage = {
+  handle: string;
+  title: string;
+  description: string;
+  /** Approximate, as shown on the public preview; null when not shown. */
+  subscribers: number | null;
+  /** Newest first. Views and reactions are the public preview's counters (approximate). */
+  posts: PreviewPost[];
+};
+
+/** The same single preview page, with per-post metadata (date, views, reactions, media) for market research. */
+export async function fetchChannelPage(handle: string): Promise<ChannelPage> {
+  const html = await fetchPreviewHtml(handle);
+  return {
+    handle,
+    title: meta(html, "og:title"),
+    description: meta(html, "og:description"),
+    subscribers: parseSubscribers(html),
+    posts: parsePreviewPosts(html).reverse(),
   };
 }

@@ -381,6 +381,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"market_briefs": {
+                  Row: {
+                    "brief": NonNullable<Json>,"channel_stats": NonNullable<Json>,"created_at": string,"created_by": string | null,"id": string,"inputs": NonNullable<Json>,"project_id": string,"sources": NonNullable<Json>
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "brief": NonNullable<Json>,"channel_stats"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"inputs"?: NonNullable<Json>,"project_id": string,"sources"?: NonNullable<Json>
+                  }
+                  Update: {
+                    "brief"?: NonNullable<Json>,"channel_stats"?: NonNullable<Json>,"created_at"?: string,"created_by"?: string | null,"id"?: string,"inputs"?: NonNullable<Json>,"project_id"?: string,"sources"?: NonNullable<Json>
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "market_briefs_created_by_fkey"
+      columns: ["created_by"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "market_briefs_project_id_fkey"
+      columns: ["project_id"]
+isOneToOne: false
+      referencedRelation: "projects"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"notifications": {
                   Row: {
                     "attempts": number,"claimed_at": string | null,"created_at": string,"error": string | null,"id": number,"item_id": string | null,"kind": Database["public"]['Enums']["notification_kind"],"payload": NonNullable<Json>,"project_id": string,"sent_at": string | null,"user_id": string

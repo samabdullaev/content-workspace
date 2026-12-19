@@ -37,6 +37,9 @@ function StartSkeleton() {
   );
 }
 
+// Server actions on this page include market research, which runs for up to ~2 minutes.
+export const maxDuration = 300;
+
 export default function StartPage(props: PageProps<"/projects/[projectId]/start">) {
   return (
     <PageBody>

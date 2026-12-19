@@ -5,6 +5,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { StepBrand } from "./step-brand";
 import { StepChannels } from "./step-channels";
+import { StepMarket } from "./step-market";
 import { FinishScreen } from "./finish";
 import { StepPillars } from "./step-pillars";
 import { StepPost } from "./step-post";
@@ -14,10 +15,13 @@ import { STEPS, startHref, type SetupState, type StepId } from "./steps";
 
 type Done = Record<StepId, boolean>;
 
+const EXTRAS = new Set<StepId>(["voice", "market"]);
+
 export function Journey({ state, step, done }: { state: SetupState; step: StepId; done: Done }) {
-  const tracked = STEPS.filter((s) => s.id !== "voice");
+  // Voice and market research are optional extras: they don't count toward progress or time left.
+  const tracked = STEPS.filter((s) => !EXTRAS.has(s.id));
   const finished = tracked.filter((s) => done[s.id]).length;
-  const minutesLeft = STEPS.filter((s) => !done[s.id] && s.id !== "voice").reduce((sum, s) => sum + s.minutes, 0);
+  const minutesLeft = tracked.filter((s) => !done[s.id]).reduce((sum, s) => sum + s.minutes, 0);
   const index = STEPS.findIndex((s) => s.id === step);
 
   return (
@@ -36,6 +40,7 @@ export function Journey({ state, step, done }: { state: SetupState; step: StepId
         <MobileProgress current={step} index={index} finished={finished} total={tracked.length} />
         <main className="min-w-0">
           {step === "brand" ? <StepBrand state={state} /> : null}
+          {step === "market" ? <StepMarket state={state} /> : null}
           {step === "voice" ? <StepVoice state={state} /> : null}
           {step === "channels" ? <StepChannels state={state} /> : null}
           {step === "pillars" ? <StepPillars state={state} /> : null}

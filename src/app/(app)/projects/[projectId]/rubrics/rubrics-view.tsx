@@ -425,10 +425,12 @@ function SuggestionTray({
   channels,
   onRemove,
   onClear,
+  marketBriefDate,
 }: {
   projectId: string;
   suggestions: RubricSuggestion[];
   channels: Channel[];
+  marketBriefDate: string | null;
   onRemove: (s: RubricSuggestion) => void;
   onClear: () => void;
 }) {
@@ -437,7 +439,10 @@ function SuggestionTray({
     <section className="flex flex-col gap-3 rounded-2xl bg-brand-soft/40 p-4">
       <div className="flex flex-wrap items-center gap-2">
         <AiMark className="size-6" />
-        <h2 className="text-sm font-semibold">Postbrain suggests {suggestions.length} rubrics</h2>
+        <h2 className="text-sm font-semibold">
+          Postbrain suggests {suggestions.length} rubrics
+          {marketBriefDate ? <span className="font-normal text-muted-foreground"> · using your market brief from {marketBriefDate}</span> : null}
+        </h2>
         <div className="ml-auto flex gap-2">
           <Button size="sm" variant="ghost" onClick={onClear} disabled={pending}>
             Dismiss all
@@ -476,6 +481,7 @@ export function RubricsView({
   health,
   monthLabel,
   pastMidMonth,
+  marketBriefDate,
 }: {
   projectId: string;
   rubrics: Rubric[];
@@ -483,6 +489,8 @@ export function RubricsView({
   health: Record<string, RubricHealth>;
   monthLabel: string;
   pastMidMonth: boolean;
+  /** Date of the latest market brief (suggestions read it through the brand context), or null. */
+  marketBriefDate: string | null;
 }) {
   const [suggestions, setSuggestions] = useState<RubricSuggestion[]>([]);
   const [error, setError] = useState<string>();
@@ -557,7 +565,7 @@ export function RubricsView({
       {thinking ? (
         <section className="flex flex-col gap-3 rounded-2xl bg-brand-soft/40 p-4" aria-live="polite">
           <p className="flex items-center gap-2 text-sm text-muted-foreground">
-            <AiMark className="size-6" /> Reading the brand brain · checking your rubrics…
+            <AiMark className="size-6" /> Reading the brand brain{marketBriefDate ? " and market brief" : ""} · checking your rubrics…
           </p>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {[0, 1, 2].map((i) => (
@@ -572,6 +580,7 @@ export function RubricsView({
           channels={channels}
           onRemove={(s) => setSuggestions((list) => list.filter((x) => x !== s))}
           onClear={() => setSuggestions([])}
+          marketBriefDate={marketBriefDate}
         />
       ) : null}
 

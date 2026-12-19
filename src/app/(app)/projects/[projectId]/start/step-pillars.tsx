@@ -4,13 +4,37 @@ import { ArrowRightIcon, CheckIcon, RefreshCwIcon } from "lucide-react";
 import { useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { FORMAT_LABELS, GOAL_LABELS, RUBRIC_COLOR_STYLES } from "@/lib/constants";
+import { Constants } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
-import { acceptSuggestion, suggestRubrics, type RubricSuggestion } from "../rubrics/actions";
+import { acceptAllSuggestions, acceptSuggestion, suggestRubrics, type RubricSuggestion } from "../rubrics/actions";
 import { ErrorLine, StepFrame, Thinking, useStartNav } from "./step-frame";
 import type { SetupState } from "./steps";
 
+const COLORS = Constants.public.Enums.rubric_color;
+
+/** The market brief's recommended pillars as ready-to-add rubric suggestions (no AI call). */
+function briefPillars(state: SetupState): RubricSuggestion[] {
+  const taken = new Set(state.rubrics.map((r) => r.name.trim().toLowerCase()));
+  const used = new Set(state.rubrics.map((r) => r.color));
+  const free = [...COLORS.filter((c) => !used.has(c)), ...COLORS];
+  return (state.market?.brief.recommended_pillars ?? [])
+    .filter((p) => !taken.has(p.name.trim().toLowerCase()))
+    .map((p, i) => ({
+      name: p.name.slice(0, 80),
+      goal: p.goal,
+      format: p.format,
+      channel_id: null,
+      per_month: p.per_month,
+      description: p.description.slice(0, 1000),
+      example: p.example,
+      why: p.why,
+      color: free[i % free.length],
+    }));
+}
+
 export function StepPillars({ state }: { state: SetupState }) {
   const { projectId, rubrics } = state;
+  const fromBrief = briefPillars(state);
   const { go, refresh } = useStartNav(projectId);
   const [suggestions, setSuggestions] = useState<RubricSuggestion[] | null>(null);
   const [added, setAdded] = useState<Set<string>>(new Set());
@@ -85,6 +109,9 @@ export function StepPillars({ state }: { state: SetupState }) {
           ))}
         </div>
       ) : null}
+      {fromBrief.length > 0 && !suggestions && !loading ? (
+        <BriefPillars projectId={projectId} pillars={fromBrief} onAdded={refresh} onError={setError} />
+      ) : null}
       {loading ? <Thinking text="Matching pillars to your goal and audience…" /> : null}
       <ErrorLine message={error} />
       {suggestions && !loading ? (
@@ -125,5 +152,68 @@ export function StepPillars({ state }: { state: SetupState }) {
         </ul>
       ) : null}
     </StepFrame>
+  );
+}
+
+/** Pillars recommended by the market brief, pre-selected: add all at once or one by one. */
+function BriefPillars({
+  projectId,
+  pillars,
+  onAdded,
+  onError,
+}: {
+  projectId: string;
+  pillars: RubricSuggestion[];
+  onAdded: () => void;
+  onError: (message: string) => void;
+}) {
+  const [pending, startTransition] = useTransition();
+  const [adding, setAdding] = useState<string | null>(null);
+
+  function addAll() {
+    startTransition(async () => {
+      const result = await acceptAllSuggestions(projectId, pillars);
+      if (result.error) return onError(result.error);
+      onAdded();
+    });
+  }
+
+  async function addOne(p: RubricSuggestion) {
+    setAdding(p.name);
+    const result = await acceptSuggestion(projectId, p);
+    setAdding(null);
+    if (result.error) return onError(result.error);
+    onAdded();
+  }
+
+  return (
+    <section aria-labelledby="brief-pillars" className="flex flex-col gap-3 rounded-xl bg-brand-soft/40 p-3 sm:p-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 id="brief-pillars" className="text-sm font-semibold">
+          From your market research
+        </h3>
+        <Button type="button" size="sm" className="ml-auto" onClick={addAll} disabled={pending || adding !== null}>
+          {pending ? "Adding…" : `Add all ${pillars.length}`}
+        </Button>
+      </div>
+      <ul className="grid gap-3 md:grid-cols-2">
+        {pillars.map((p) => (
+          <li key={p.name} className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", RUBRIC_COLOR_STYLES[p.color].className)}>{p.name}</span>
+              <span className="ml-auto font-mono text-xs text-muted-foreground">{p.per_month}/mo</span>
+            </div>
+            <p className="text-sm leading-relaxed break-words">{p.description}</p>
+            <p className="text-xs break-words text-brand-ink">Why: {p.why}</p>
+            <p className="text-xs text-muted-foreground">
+              {GOAL_LABELS[p.goal]} · {FORMAT_LABELS[p.format]} · e.g. “{p.example}”
+            </p>
+            <Button type="button" size="sm" variant="outline" className="mt-auto self-start" disabled={pending || adding !== null} onClick={() => addOne(p)}>
+              {adding === p.name ? "Adding…" : "Add"}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

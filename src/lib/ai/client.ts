@@ -11,14 +11,15 @@ export const DAILY_AI_LIMIT = 60;
 export class AiError extends Error {}
 
 let client: Anthropic | null = null;
-function anthropic() {
+export function anthropic() {
   // Reads ANTHROPIC_API_KEY from the server environment; never exposed to the browser.
   client ??= new Anthropic();
   return client;
 }
 
 // Reserve one action atomically (DB function locks per user), so parallel requests can't exceed the cap.
-async function reserveUsage(userId: string, projectId: string, action: string): Promise<number> {
+// Exported for calls generate() can't make (server tools: market research).
+export async function reserveUsage(userId: string, projectId: string, action: string): Promise<number> {
   const { data, error } = await createAdminClient().rpc("reserve_ai_usage", {
     p_user_id: userId,
     p_project_id: projectId,
