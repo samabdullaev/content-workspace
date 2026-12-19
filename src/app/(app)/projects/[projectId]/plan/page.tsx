@@ -8,7 +8,6 @@ import { PlanOpportunities } from "./autopilot";
 import { dayOf, isLate, monthBounds, monthTarget, shiftMonth } from "./plan-rules";
 import { MonthNav } from "./month-nav";
 import { PlanView } from "./plan-view";
-import { ReadySection } from "./ready/ready-section";
 
 /** UTC instant of 00:00 brand time on the given day. */
 function brandMidnightUtc(iso: string) {
@@ -125,9 +124,6 @@ function PlanSkeleton() {
 export default function PlanPage(props: PageProps<"/projects/[projectId]/plan">) {
   return (
     <PageBody>
-      <Suspense fallback={<Skeleton className="h-12 rounded-2xl" />}>
-        <ReadySection params={props.params} />
-      </Suspense>
       <Suspense fallback={<PlanSkeleton />}>
         <Plan {...props} />
       </Suspense>

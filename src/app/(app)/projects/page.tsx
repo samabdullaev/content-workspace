@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { SidebarToggle } from "@/components/app/sidebar-toggle";
 import { AppSidebar } from "@/components/app/app-sidebar";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -27,7 +26,6 @@ async function AllBrands() {
     <SidebarProvider className="bg-frame">
       <AppSidebar project={null} projects={brands} user={user} />
       <SidebarInset className="relative min-w-0 border bg-panel md:peer-data-[variant=inset]:shadow-none">
-        <SidebarToggle />
         <div className="flex items-center gap-2 px-4 pt-4 md:hidden">
           <SidebarTrigger />
           <span className="font-semibold">All brands</span>

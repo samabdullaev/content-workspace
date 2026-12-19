@@ -1,5 +1,4 @@
 import { Suspense } from "react";
-import { SidebarToggle } from "@/components/app/sidebar-toggle";
 import { AppSidebar } from "@/components/app/app-sidebar";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,7 +12,6 @@ async function Shell({ params, children }: { params: LayoutProps<"/projects/[pro
     <SidebarProvider className="bg-frame">
       <AppSidebar {...shell} />
       <SidebarInset className="relative min-w-0 border bg-panel md:peer-data-[variant=inset]:shadow-none">
-        <SidebarToggle />
         <div className="flex items-center gap-2 px-4 pt-4 md:hidden">
           <SidebarTrigger />
           <span className="min-w-0 flex-1 truncate font-semibold">{shell.project.name}</span>

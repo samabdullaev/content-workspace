@@ -1,6 +1,5 @@
 import { AppSidebar } from "@/components/app/app-sidebar";
 import { SettingsFrame } from "@/components/app/settings-frame";
-import { SidebarToggle } from "@/components/app/sidebar-toggle";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadWorkspace } from "@/lib/data/brand-pulse";
@@ -16,7 +15,6 @@ export async function AccountChrome({ children }: { children: React.ReactNode })
     <SidebarProvider className="bg-frame">
       <AppSidebar project={null} projects={brands} user={user} />
       <SidebarInset className="relative min-w-0 border bg-panel md:peer-data-[variant=inset]:shadow-none">
-        <SidebarToggle />
         <div className="flex items-center gap-2 px-4 pt-4 md:hidden">
           <SidebarTrigger />
           <span className="font-semibold">Settings</span>

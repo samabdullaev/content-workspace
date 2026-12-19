@@ -6,7 +6,9 @@ import { NewPostButton } from "@/components/app/new-post-dialog";
 import { NotificationsBell } from "@/components/app/notifications-bell";
 import {
   BookMarkedIcon,
+  BotIcon,
   CalendarDaysIcon,
+  PlugIcon,
   ChartLineIcon,
   CheckIcon,
   ChevronsUpDownIcon,
@@ -50,6 +52,7 @@ import { NAV_GROUPS, placeOf, type NavKey } from "@/components/app/nav-map";
 import { PROJECT_TYPE_LABELS } from "@/lib/constants";
 import { meterLabel, type CreditsMeter } from "@/lib/credits";
 import type { ProjectShell } from "@/lib/data/projects";
+import { SidebarToggle } from "@/components/app/sidebar-toggle";
 
 // The brand sidebar lists every page, in groups (NAV_GROUPS in nav-map.ts). No page has section tabs.
 const ICONS: Record<NavKey, LucideIcon> = {
@@ -61,6 +64,8 @@ const ICONS: Record<NavKey, LucideIcon> = {
   rubrics: ListTreeIcon,
   channels: SendIcon,
   library: BookMarkedIcon,
+  autopilot: BotIcon,
+  agents: PlugIcon,
 };
 
 const ACTIVE = "data-active:bg-white data-active:shadow-[0_1px_2px_rgba(17,17,17,0.06)]";
@@ -182,6 +187,7 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
             </DropdownMenuContent>
           </DropdownMenu>
           <NotificationsBell />
+          <SidebarToggle />
         </div>
         {project && (role === "owner" || role === "editor") ? <NewPostButton projectId={project.id} /> : null}
         {project ? <CommandPalette projectId={project.id} brands={projects} /> : null}
