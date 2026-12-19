@@ -2,6 +2,7 @@
 
 import {
   ArrowRightIcon,
+  GlobeIcon,
   MessageCircleQuestionIcon,
   PencilIcon,
   RocketIcon,
@@ -20,12 +21,12 @@ import { cn } from "@/lib/utils";
 import { onboardBrand, reviewOnboardingRules } from "../brain/actions";
 import { isGuess, stripGuess } from "../brain/fields";
 import { SCRATCH_QUESTIONS } from "@/lib/onboarding-questions";
-import { ensureFirstChannel, readTelegramChannel } from "./actions";
+import { ensureFirstChannel, readTelegramChannel, readWebsite } from "./actions";
 import { prefetchPillars } from "./pillar-prefetch";
 import { ErrorLine, StepFrame, Thinking, useStartNav } from "./step-frame";
 import type { SetupState } from "./steps";
 
-type Mode = "telegram" | "paste" | "questions";
+type Mode = "telegram" | "website" | "paste" | "questions";
 type Language = Database["public"]["Enums"]["content_language"];
 
 const LANGUAGE_OPTIONS = Constants.public.Enums.content_language.map((l) => ({ value: l, label: LANGUAGE_LABELS[l] }));
@@ -59,6 +60,8 @@ function BrandInput({ state }: { state: SetupState }) {
   const [mode, setMode] = useState<Mode | null>(null);
   const [language, setLanguage] = useState<Language>(browserLanguage);
   const [handle, setHandle] = useState("");
+  const [site, setSite] = useState("");
+  const [siteRead, setSiteRead] = useState(false);
   const [found, setFound] = useState<{ title: string; count: number } | null>(
     null,
   );
@@ -99,6 +102,16 @@ function BrandInput({ state }: { state: SetupState }) {
     });
   }
 
+  function readSite() {
+    setError(undefined);
+    startReading(async () => {
+      const result = await readWebsite(projectId, site);
+      if (result.error || !result.about) return setError(result.error ?? "Couldn't read that website.");
+      setAbout(result.about);
+      setSiteRead(true);
+    });
+  }
+
   function build() {
     setError(undefined);
     const fd = new FormData();
@@ -127,9 +140,9 @@ function BrandInput({ state }: { state: SetupState }) {
       : mode === "questions"
         ? answered >= 3
         : posts.trim().length + about.trim().length >= 80;
-  const existing = mode === "telegram" || mode === "paste";
+  const existing = mode === "telegram" || mode === "website" || mode === "paste";
   const showMaterial =
-    mode === "paste" || (mode === "telegram" && found !== null);
+    mode === "paste" || (mode === "telegram" && found !== null) || (mode === "website" && siteRead);
   const elapsed = startedAt
     ? Math.max(0, Math.round((now - startedAt) / 1000))
     : 0;
@@ -166,6 +179,8 @@ function BrandInput({ state }: { state: SetupState }) {
                 ? "Choose one above."
                 : mode === "telegram"
                 ? "Read a channel first."
+                : mode === "website"
+                ? "Read the website first."
                 : mode === "questions"
                   ? `Answer at least 3 questions (${answered}/3).`
                   : "Paste a few posts or a short description."}
@@ -221,6 +236,13 @@ function BrandInput({ state }: { state: SetupState }) {
             <TelegramMark className="size-5" /> From a Telegram channel
           </ModeButton>
           <ModeButton
+            checked={mode === "website"}
+            onClick={() => setMode("website")}
+            disabled={building}
+          >
+            <GlobeIcon className="size-4" /> From a website
+          </ModeButton>
+          <ModeButton
             checked={mode === "paste"}
             onClick={() => setMode("paste")}
             disabled={building}
@@ -272,6 +294,43 @@ function BrandInput({ state }: { state: SetupState }) {
               />
             </div>
           ))}
+        </div>
+      ) : null}
+
+      {mode === "website" ? (
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="start-site">Website</Label>
+          <form
+            className="flex flex-col gap-2 sm:flex-row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (site.trim() && !reading) readSite();
+            }}
+          >
+            <Input
+              id="start-site"
+              value={site}
+              onChange={(e) => setSite(e.target.value)}
+              maxLength={300}
+              placeholder="yourbrand.uz"
+              autoComplete="off"
+              inputMode="url"
+              className="sm:flex-1"
+              disabled={building}
+            />
+            <Button type="submit" variant="outline" disabled={!site.trim() || reading || building}>
+              {reading ? "Reading…" : "Read website"}
+            </Button>
+          </form>
+          <p className="text-xs text-muted-foreground">
+            Postbrain reads the home and About pages, nothing else. Takes up to a minute.
+          </p>
+          {reading ? <Thinking text="Reading the website…" /> : null}
+          {siteRead ? (
+            <p role="status" className="mt-1 rounded-xl bg-[#e5f6ec] px-3 py-2 text-sm text-[#18794e]">
+              Read the website. Check what it found below, add a few posts if you have them, then build.
+            </p>
+          ) : null}
         </div>
       ) : null}
 

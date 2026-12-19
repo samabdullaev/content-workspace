@@ -10,6 +10,8 @@ import { FIRST_IDEAS_SYSTEM, firstIdeasSchema } from "@/lib/onboarding/prompts";
 import { TelegramPreviewError, fetchChannelPreview, parseChannelHandle, type ChannelPreview } from "@/lib/onboarding/telegram-preview";
 import { createClient } from "@/lib/supabase/server";
 import { draftOptions, learnFromEdit, publishNow, schedulePost } from "../items/[itemId]/actions";
+import { parseWebsite } from "@/lib/history/accounts";
+import { summariseWebsite, websiteSummaryText } from "@/lib/history/website";
 import { importChannelHistory } from "./history-actions";
 
 // Thin wrappers for the guided setup. Brand onboarding, rules, channels, rubrics, drafts, learning
@@ -65,6 +67,19 @@ export async function readTelegramChannel(projectId: string, input: string): Pro
       return { error: `@${handle} has no text posts in its public preview. Paste a few posts instead.` };
     }
     return { preview };
+  });
+}
+
+// ---------- 1a. About your brand: read a website (home and About pages) ----------
+
+/** "It already posts" → website: Claude reads the site (its own fetch, limited to that domain) and the summary becomes the brand's "about". */
+export async function readWebsite(projectId: string, input: string): Promise<Result & { about?: string }> {
+  return guarded(async () => {
+    const { userId } = await requireEditor(projectId);
+    const url = parseWebsite(input);
+    if (!url) return { error: "Enter the website address, for example yourbrand.uz." };
+    const summary = await summariseWebsite(url, userId, projectId);
+    return { about: websiteSummaryText(summary) };
   });
 }
 
