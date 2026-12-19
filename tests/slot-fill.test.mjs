@@ -43,3 +43,8 @@ test("Check with brain fixes the founder applied are part of the baseline, not e
   // A fix whose text is gone is skipped.
   assert.equal(applyFixes("Other text", fixes), "Other text");
 });
+
+test("a fix is inserted literally, even with $ patterns in it", async () => {
+  const { applyFixes } = await import("../src/lib/ai/style.ts");
+  assert.equal(applyFixes("Price: X", [{ from: "X", to: "$& and $1" }]), "Price: $& and $1");
+});

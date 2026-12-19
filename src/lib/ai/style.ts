@@ -102,5 +102,7 @@ export type AppliedFix = { from: string; to: string };
  * A fix whose text is no longer in the draft is skipped.
  */
 export function applyFixes(draft: string, fixes: AppliedFix[]): string {
-  return fixes.reduce((text, f) => (f.from && text.includes(f.from) ? text.replace(f.from, f.to) : text), draft);
+  // A function replacer inserts `to` literally (a plain string would treat $& and $1 in it as patterns).
+  // Each fix is capped at 2,000 chars and the list at 30 (recordAppliedFix), so the baseline stays bounded.
+  return fixes.reduce((text, f) => (f.from && text.includes(f.from) ? text.replace(f.from, () => f.to) : text), draft);
 }
