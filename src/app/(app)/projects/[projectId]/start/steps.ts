@@ -50,9 +50,9 @@ export type SetupState = {
       })
     | null;
   telegram: { botUsername: string; botAdminUrl: string; codes: Record<string, string> } | null;
-  /** "Plan your first month": AI-planned posts and ideas so far, and Autopilot's state. */
+  /** "Plan your first month": month-plan ideas waiting on the Calendar, and Autopilot's state. */
   month: {
-    aiPlanned: number;
+    planSuggestions: number;
     autopilot: { enabled: boolean; everyDays: number | null; lastRunAt: string | null; nextRunAt: string | null; running: boolean };
   };
 };

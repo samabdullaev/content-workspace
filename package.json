@@ -16,6 +16,7 @@
     "test:signatures": "npx -y tsx --test tests/signatures.test.mjs",
     "test:webhooks": "npx -y tsx --test tests/webhooks.test.mjs",
     "test:credits": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/credits.test.mjs",
+    "test:setup": "npx -y tsx --test tests/setup-checks.test.mjs",
     "test:autopilot": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test tests/autopilot.test.mjs",
     "db:apply": "bash -c 'export SUPABASE_DB_PASSWORD=$(grep ^SUPABASE_DB_PASSWORD= .env.local | cut -d= -f2-) && npx -y supabase db push --remote --yes </dev/null && npm run db:types </dev/null'"
   },

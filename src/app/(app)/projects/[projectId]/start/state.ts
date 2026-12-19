@@ -2,6 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { loadLatestHistory } from "@/lib/history/data";
 import { loadLatestBrief } from "@/lib/research/brief";
+import { setupChecks } from "@/lib/setup-checks";
 import { createClient } from "@/lib/supabase/server";
 import { botAdminLink, getBot, verificationCode } from "@/lib/telegram";
 import { STEP_IDS, type SetupState, type StepId } from "./steps";
@@ -19,7 +20,7 @@ export async function loadSetupState(projectId: string, requestedItem: string | 
   const items = () => supabase.from("content_items").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("is_suggestion", false);
   const itemId = requestedItem && z.uuid().safeParse(requestedItem).success ? requestedItem : null;
 
-  const [project, membership, profile, rules, channels, rubrics, reviewed, approved, published, latest, requested, market, history, aiPlanned, autopilot, cadence] = await Promise.all([
+  const [project, membership, profile, rules, channels, rubrics, reviewed, approved, published, latest, requested, market, history, planSuggestions, autopilot, cadence] = await Promise.all([
     supabase.from("projects").select("name").eq("id", projectId).single(),
     supabase.from("project_members").select("role").eq("project_id", projectId).eq("user_id", userId).maybeSingle(),
     supabase.from("brand_profiles").select("onboarding_path, character, audience_demographics, languages").eq("project_id", projectId).single(),
@@ -49,15 +50,15 @@ export async function loadSetupState(projectId: string, requestedItem: string | 
       : Promise.resolve({ data: null, error: null }),
     loadLatestBrief(projectId),
     loadLatestHistory(projectId),
-    // Posts and waiting ideas the AI planned (Plan with AI or Autopilot): the "first month" step is done once any exist.
-    supabase.from("content_items").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("source", "ai_plan").neq("status", "archived"),
+    // Month-plan ideas waiting on the Calendar (Plan with AI or Autopilot). The first post's own ideas don't count.
+    supabase.from("content_items").select("id", { count: "exact", head: true }).eq("project_id", projectId).eq("source", "ai_plan").eq("is_suggestion", true),
     supabase.from("brand_autopilot").select("enabled, last_run_at, next_run_at, running_since").eq("project_id", projectId).maybeSingle(),
     supabase.rpc("project_autopilot_every_days", { p_project_id: projectId }),
   ]);
   // Snippet texts already in the Library, so suggested headers/footers show as saved.
   const snippets = await supabase.from("assets").select("text_value").eq("project_id", projectId).eq("kind", "snippet");
   if (snippets.error) throw new Error(snippets.error.message);
-  for (const res of [project, membership, profile, rules, channels, rubrics, reviewed, approved, published, latest, requested, aiPlanned, autopilot, cadence]) {
+  for (const res of [project, membership, profile, rules, channels, rubrics, reviewed, approved, published, latest, requested, planSuggestions, autopilot, cadence]) {
     if (res.error) throw new Error(res.error.message);
   }
 
@@ -101,7 +102,7 @@ export async function loadSetupState(projectId: string, requestedItem: string | 
       : null,
     telegram: await telegramSetup(telegramChannels.map((c) => c.id)),
     month: {
-      aiPlanned: aiPlanned.count ?? 0,
+      planSuggestions: planSuggestions.count ?? 0,
       autopilot: {
         enabled: autopilot.data?.enabled ?? false,
         everyDays: cadence.data,
@@ -149,19 +150,25 @@ export function resumeStep(state: SetupState): StepId {
 }
 
 export function stepDone(state: SetupState): Record<StepId, boolean> {
-  const brand = state.brand.onboarded && state.brand.proposedRules.length === 0;
-  const publish = state.counts.approved > 0;
+  // The tracked steps come from the one shared definition (also used by the sidebar and the Calendar card).
+  const checks = Object.fromEntries(
+    setupChecks({
+      brainBuilt: state.brand.onboarded,
+      onboardingRulesWaiting: state.brand.proposedRules.length,
+      pillars: state.rubrics.length,
+      reviewed: state.counts.reviewed,
+      approved: state.counts.approved,
+      planSuggestions: state.month.planSuggestions,
+      autopilotHasRun: state.month.autopilot.lastRunAt !== null,
+    }).map((c) => [c.key, c.done]),
+  ) as Record<"brand" | "pillars" | "post" | "publish" | "month", boolean>;
   return {
-    brand,
+    ...checks,
     accounts: state.history.latest !== null,
     market: state.market !== null,
     voice: false,
     channels: state.channels.length > 0,
-    pillars: state.rubrics.length > 0,
-    post: state.counts.reviewed > 0,
-    publish,
-    month: state.month.aiPlanned > 0,
-    done: brand && publish,
+    done: checks.brand && checks.publish,
   };
 }
 

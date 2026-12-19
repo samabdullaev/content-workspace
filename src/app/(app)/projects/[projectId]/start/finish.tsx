@@ -22,7 +22,7 @@ export function FinishScreen({ state, done }: { state: SetupState; done: Record<
       value: counts.published > 0 ? "Out" : counts.approved > 0 ? "Approved" : "Not yet",
       ok: counts.approved > 0,
     },
-    { label: "First month", value: state.month.aiPlanned > 0 ? `${state.month.aiPlanned} planned` : "Not yet", ok: state.month.aiPlanned > 0 },
+    { label: "First month", value: done.month ? "Planned" : "Not yet", ok: done.month },
   ];
 
   return (

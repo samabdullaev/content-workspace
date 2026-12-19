@@ -2,6 +2,7 @@
 
 import { CheckIcon } from "lucide-react";
 import Link from "next/link";
+import { SETUP_CHECK_KEYS } from "@/lib/setup-checks";
 import { cn } from "@/lib/utils";
 import { StepAccounts } from "./step-accounts";
 import { StepBrand } from "./step-brand";
@@ -17,11 +18,12 @@ import { STEPS, startHref, type SetupState, type StepId } from "./steps";
 
 type Done = Record<StepId, boolean>;
 
-const EXTRAS = new Set<StepId>(["accounts", "voice", "market"]);
+const TRACKED = new Set<StepId>(SETUP_CHECK_KEYS);
 
 export function Journey({ state, step, done }: { state: SetupState; step: StepId; done: Done }) {
-  // Accounts, voice and market research are optional extras: they don't count toward progress or time left.
-  const tracked = STEPS.filter((s) => !EXTRAS.has(s.id));
+  // Progress counts the shared setup checks (src/lib/setup-checks.ts), the same ones the sidebar and Calendar show.
+  // Accounts, market research, voice and channels are extras: they don't count toward progress or time left.
+  const tracked = STEPS.filter((s) => TRACKED.has(s.id));
   const finished = tracked.filter((s) => done[s.id]).length;
   const minutesLeft = tracked.filter((s) => !done[s.id]).reduce((sum, s) => sum + s.minutes, 0);
   const index = STEPS.findIndex((s) => s.id === step);

@@ -68,7 +68,7 @@ export function StepMonth({ state }: { state: SetupState }) {
   }
 
   const planned = result?.planned !== undefined && !result.error;
-  const alreadyPlanned = !result && month.aiPlanned > 0;
+  const alreadyPlanned = !result && (month.planSuggestions > 0 || month.autopilot.lastRunAt !== null);
 
   return (
     <StepFrame
@@ -78,7 +78,7 @@ export function StepMonth({ state }: { state: SetupState }) {
         planned
           ? "Here's what just happened."
           : alreadyPlanned
-            ? `The AI has planned ${month.aiPlanned} ${month.aiPlanned === 1 ? "post" : "posts"} for this brand so far. Plan again anytime from the Calendar.`
+            ? "Your month is planned. Plan again anytime from the Calendar."
             : "One click: Postbrain plans the month and starts Autopilot, so you come back to drafts instead of a blank page."
       }
       actions={
@@ -114,7 +114,9 @@ export function StepMonth({ state }: { state: SetupState }) {
       ) : alreadyPlanned ? (
         <ul className="flex flex-col gap-2.5">
           <Outcome ok>
-            {month.aiPlanned} AI-planned {month.aiPlanned === 1 ? "post" : "posts"} on your Calendar.
+            {month.planSuggestions > 0
+              ? `${month.planSuggestions} planned ${month.planSuggestions === 1 ? "idea waits" : "ideas wait"} on your Calendar.`
+              : "Autopilot has planned the next two weeks."}
           </Outcome>
           <Outcome ok={month.autopilot.enabled}>
             {month.autopilot.everyDays === null
