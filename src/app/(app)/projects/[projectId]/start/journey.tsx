@@ -6,14 +6,11 @@ import { SETUP_CHECK_KEYS } from "@/lib/setup-checks";
 import { cn } from "@/lib/utils";
 import { StepAccounts } from "./step-accounts";
 import { StepBrand } from "./step-brand";
-import { StepChannels } from "./step-channels";
-import { StepMarket } from "./step-market";
 import { StepMonth } from "./step-month";
 import { FinishScreen } from "./finish";
 import { StepPillars } from "./step-pillars";
 import { StepPost } from "./step-post";
 import { StepPublish } from "./step-publish";
-import { StepVoice } from "./step-voice";
 import { STEPS, startHref, type SetupState, type StepId } from "./steps";
 
 type Done = Record<StepId, boolean>;
@@ -22,7 +19,6 @@ const TRACKED = new Set<StepId>(SETUP_CHECK_KEYS);
 
 export function Journey({ state, step, done }: { state: SetupState; step: StepId; done: Done }) {
   // Progress counts the shared setup checks (src/lib/setup-checks.ts), the same ones the sidebar and Calendar show.
-  // Accounts, market research, voice and channels are extras: they don't count toward progress or time left.
   const tracked = STEPS.filter((s) => TRACKED.has(s.id));
   const finished = tracked.filter((s) => done[s.id]).length;
   const minutesLeft = tracked.filter((s) => !done[s.id]).reduce((sum, s) => sum + s.minutes, 0);
@@ -45,9 +41,6 @@ export function Journey({ state, step, done }: { state: SetupState; step: StepId
         <main className="min-w-0">
           {step === "brand" ? <StepBrand state={state} /> : null}
           {step === "accounts" ? <StepAccounts state={state} /> : null}
-          {step === "market" ? <StepMarket state={state} /> : null}
-          {step === "voice" ? <StepVoice state={state} /> : null}
-          {step === "channels" ? <StepChannels state={state} /> : null}
           {step === "pillars" ? <StepPillars state={state} /> : null}
           {step === "post" ? <StepPost key={state.post?.id ?? "new"} state={state} done={done} /> : null}
           {step === "publish" ? <StepPublish key={state.post?.id ?? "none"} state={state} /> : null}
@@ -104,7 +97,7 @@ function StepRail({ projectId, current, done, finished, total }: { projectId: st
                     {isDone ? <span className="sr-only"> (done)</span> : null}
                   </span>
                   <span className="text-xs text-muted-foreground">
-                    {s.optional ? "Optional · " : ""}~{s.minutes} min
+                    {s.optional ? "Optional · " : ""}{s.minutes > 0 ? `~${s.minutes} min` : "Runs by itself"}
                   </span>
                 </span>
               </Link>

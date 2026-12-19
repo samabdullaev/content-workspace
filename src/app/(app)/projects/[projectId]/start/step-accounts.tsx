@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { ArrowRightIcon, PlusIcon, RefreshCwIcon, XIcon } from "lucide-react";
 import { useEffect, useState, useTransition } from "react";
 import { PlatformMark } from "@/components/app/platform-mark";
@@ -24,7 +25,10 @@ const MAX_PASTE = 5;
 
 export function StepAccounts({ state }: { state: SetupState }) {
   const { projectId } = state;
-  const { go, refresh } = useStartNav(projectId);
+  const { refresh } = useStartNav(projectId);
+  const router = useRouter();
+  // Reached from Channels → "Import history" (it isn't a setup step any more), so it returns there.
+  const backToChannels = () => router.push(`/projects/${projectId}/channels`);
   const [run, setRun] = useHistoryRun(projectId, state.history.latest, () => refresh());
   const fallback = state.history.learned;
   const learned = hasInsights(run) ? run : hasInsights(fallback) ? fallback : null;
@@ -41,11 +45,11 @@ export function StepAccounts({ state }: { state: SetupState }) {
       step="accounts"
       title="Do you already post somewhere?"
       description="Add your accounts and Postbrain reads your last 12 months of posts: what you post, how you write, and what gets the most views. Drafts then sound like you from day one."
-      onSkip={run ? undefined : () => go("market")}
+      onSkip={run ? undefined : () => backToChannels()}
       actions={
         run && !formOpen ? (
           <>
-            <Button type="button" onClick={() => go("market")} disabled={isActive(run)}>
+            <Button type="button" onClick={() => backToChannels()} disabled={isActive(run)}>
               Continue
               <ArrowRightIcon />
             </Button>
@@ -54,7 +58,7 @@ export function StepAccounts({ state }: { state: SetupState }) {
                 <RefreshCwIcon /> Add or re-read accounts
               </Button>
             ) : (
-              <Button type="button" variant="ghost" onClick={() => go("market")}>
+              <Button type="button" variant="ghost" onClick={() => backToChannels()}>
                 Continue while it reads
               </Button>
             )}

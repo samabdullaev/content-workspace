@@ -131,21 +131,10 @@ async function telegramSetup(channelIds: string[]): Promise<SetupState["telegram
   }
 }
 
-/**
- * Where the journey resumes: the first step whose data isn't there yet. Optional steps don't block later progress.
- * Accounts, market research and voice are optional extras (one costs two AI actions), so resuming never sends you back to them.
- */
+/** Where the journey resumes: the first of the five steps that isn't done yet. */
 export function resumeStep(state: SetupState): StepId {
   const done = stepDone(state);
-  const pastSetup = Boolean(state.post) || done.post;
-  if (!done.brand) return "brand";
-  // Asked once, right after the brand: skipping it moves on, and adding channels counts as moving past it.
-  if (!done.accounts && !done.channels && !pastSetup) return "accounts";
-  if (!done.channels && !pastSetup) return "channels";
-  if (!done.pillars && !pastSetup) return "pillars";
-  if (!done.post) return "post";
-  if (!done.publish) return "publish";
-  if (!done.month) return "month";
+  for (const step of ["brand", "pillars", "post", "publish", "month"] as const) if (!done[step]) return step;
   return "done";
 }
 
@@ -165,9 +154,6 @@ export function stepDone(state: SetupState): Record<StepId, boolean> {
   return {
     ...checks,
     accounts: state.history.latest !== null,
-    market: state.market !== null,
-    voice: false,
-    channels: state.channels.length > 0,
     done: checks.brand && checks.publish,
   };
 }

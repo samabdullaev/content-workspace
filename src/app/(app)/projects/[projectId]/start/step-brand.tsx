@@ -20,7 +20,8 @@ import { cn } from "@/lib/utils";
 import { onboardBrand, reviewOnboardingRules } from "../brain/actions";
 import { isGuess, stripGuess } from "../brain/fields";
 import { SCRATCH_QUESTIONS } from "@/lib/onboarding-questions";
-import { readTelegramChannel } from "./actions";
+import { ensureFirstChannel, readTelegramChannel } from "./actions";
+import { prefetchPillars } from "./pillar-prefetch";
 import { ErrorLine, StepFrame, Thinking, useStartNav } from "./step-frame";
 import type { SetupState } from "./steps";
 
@@ -38,7 +39,7 @@ function browserLanguage(): Language {
   return "en";
 }
 
-// Remembered for the Channels step, so the channel we read can be added in one click.
+// Remembered until "Looks right", which creates the brand's Telegram channel with this handle.
 export function telegramHandleKey(projectId: string) {
   return `postbrain:start:telegram:${projectId}`;
 }
@@ -411,7 +412,21 @@ function BrandSummary({ state }: { state: SetupState }) {
         );
         if (result.error) return setError(result.error);
       }
-      go("accounts");
+      const saved = window.sessionStorage.getItem(telegramHandleKey(projectId));
+      let handle: string | undefined;
+      try {
+        handle = saved ? (JSON.parse(saved) as { handle?: string }).handle : undefined;
+      } catch {
+        handle = undefined;
+      }
+      // The brand's Telegram channel is created here (no Channels step); its past posts are read in the background.
+      const channel = await ensureFirstChannel(projectId, handle);
+      if (channel.error) return setError(channel.error);
+      window.sessionStorage.removeItem(telegramHandleKey(projectId));
+      // Start the slow pillar suggestions now (after the quick saves: Next runs server actions one at a time),
+      // so they're on their way while the Pillars step loads.
+      prefetchPillars(projectId);
+      go("pillars");
     });
   }
 

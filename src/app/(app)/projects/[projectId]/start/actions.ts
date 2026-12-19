@@ -4,18 +4,12 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
-import { LANGUAGE_LABELS } from "@/lib/constants";
 import { brandToday } from "@/lib/dates";
-import {
-  FIRST_IDEAS_SYSTEM,
-  VOICE_OPTIONS_SYSTEM,
-  firstIdeasSchema,
-  voiceOptionsSchema,
-  type VoiceOption,
-} from "@/lib/onboarding/prompts";
+import { FIRST_IDEAS_SYSTEM, firstIdeasSchema } from "@/lib/onboarding/prompts";
 import { TelegramPreviewError, fetchChannelPreview, parseChannelHandle, type ChannelPreview } from "@/lib/onboarding/telegram-preview";
 import { createClient } from "@/lib/supabase/server";
 import { draftOptions, publishNow, schedulePost } from "../items/[itemId]/actions";
+import { importChannelHistory } from "./history-actions";
 
 // Thin wrappers for the guided setup. Brand onboarding, rules, channels, rubrics, drafts, learning
 // and status moves all go through the existing page actions; only what they lack lives here.
@@ -73,31 +67,45 @@ export async function readTelegramChannel(projectId: string, input: string): Pro
   });
 }
 
-// ---------- 2. Pick a voice: three voices in one AI call ----------
+// ---------- 1b. After "Looks right": the brand's first channel, made for you ----------
 
-export async function suggestVoices(projectId: string): Promise<Result & { voices?: VoiceOption[] }> {
+/**
+ * Setup no longer has a Channels step: a brand with no channels gets its Telegram channel here, named after the
+ * brand, in its main language, with the handle read in step 1 if there was one. Reading that channel's past posts
+ * (history import) then starts in the background, so drafts learn from it while the founder picks pillars.
+ */
+export async function ensureFirstChannel(projectId: string, handleInput?: string): Promise<Result> {
   return guarded(async () => {
-    const { userId } = await requireEditor(projectId);
-    const context = await loadBrandContext(projectId);
-    if (!context.onboarded) return { error: "Build the brand brain first." };
-    const language = context.profile.languages[0] ?? "en";
-    const result = await generate({
-      action: "voice_options",
-      userId,
-      projectId,
-      system: VOICE_OPTIONS_SYSTEM,
-      context: context.text,
-      prompt: `Write the samples in ${LANGUAGE_LABELS[language]}.`,
-      schema: voiceOptionsSchema,
-      effort: "low",
-      maxTokens: 4000,
-    });
-    const voices = result.voices
-      .map((v) => ({ name: v.name.trim().slice(0, 60), traits: v.traits.trim().slice(0, 4000), sample: v.sample.trim().slice(0, 600) }))
-      .filter((v) => v.name && v.traits && v.sample)
-      .slice(0, 3);
-    if (voices.length === 0) return { error: "The AI returned no voices. Try again." };
-    return { voices };
+    const { supabase } = await requireEditor(projectId);
+    const [project, profile, channels] = await Promise.all([
+      supabase.from("projects").select("name").eq("id", projectId).single(),
+      supabase.from("brand_profiles").select("languages").eq("project_id", projectId).single(),
+      supabase.from("channels").select("id", { count: "exact", head: true }).eq("project_id", projectId),
+    ]);
+    for (const res of [project, profile, channels]) if (res.error) return { error: res.error.message };
+    if ((channels.count ?? 0) > 0) return {};
+
+    const handle = handleInput ? parseChannelHandle(handleInput) : null;
+    const { data: channel, error } = await supabase
+      .from("channels")
+      .insert({
+        project_id: projectId,
+        platform: "telegram",
+        name: project.data!.name.slice(0, 80),
+        handle: handle ? `@${handle}` : null,
+        language: profile.data!.languages[0] ?? "en",
+      })
+      .select("id")
+      .single();
+    if (error) return { error: error.message };
+
+    if (handle) {
+      // Best effort: a failed import never blocks setup; Channels shows "Import history" to retry.
+      const imported = await importChannelHistory(projectId, channel.id);
+      if (imported.error) console.error("start: history import didn't start", imported.error);
+    }
+    revalidatePath(startPath(projectId));
+    return {};
   });
 }
 

@@ -1,12 +1,13 @@
 "use client";
 
 import { ArrowRightIcon, CheckIcon, RefreshCwIcon } from "lucide-react";
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Button } from "@/components/ui/button";
 import { FORMAT_LABELS, GOAL_LABELS, RUBRIC_COLOR_STYLES } from "@/lib/constants";
 import { Constants } from "@/lib/supabase/database.types";
 import { cn } from "@/lib/utils";
-import { acceptAllSuggestions, acceptSuggestion, suggestRubrics, type RubricSuggestion } from "../rubrics/actions";
+import { acceptAllSuggestions, suggestRubrics, type RubricSuggestion } from "../rubrics/actions";
+import { takePillars } from "./pillar-prefetch";
 import { ErrorLine, StepFrame, Thinking, useStartNav } from "./step-frame";
 import type { SetupState } from "./steps";
 
@@ -34,13 +35,29 @@ function briefPillars(state: SetupState): RubricSuggestion[] {
 
 export function StepPillars({ state }: { state: SetupState }) {
   const { projectId, rubrics } = state;
-  const fromBrief = briefPillars(state);
   const { go, refresh } = useStartNav(projectId);
-  const [suggestions, setSuggestions] = useState<RubricSuggestion[] | null>(null);
-  const [added, setAdded] = useState<Set<string>>(new Set());
-  const [adding, setAdding] = useState<string | null>(null);
+  const hasAny = rubrics.length > 0;
+  const fromBrief = briefPillars(state);
+  // Market research (if it ran) already recommends pillars: use those and skip the AI call.
+  const [suggestions, setSuggestions] = useState<RubricSuggestion[] | null>(fromBrief.length > 0 ? fromBrief : null);
+  // Every suggestion starts selected: most founders keep them, and unpicking is one tap.
+  const [selected, setSelected] = useState<Set<string>>(() => new Set(fromBrief.map((p) => p.name)));
   const [error, setError] = useState<string>();
   const [loading, startLoading] = useTransition();
+  const [saving, startSaving] = useTransition();
+  const needsSuggestions = state.brand.onboarded && !hasAny && suggestions === null;
+
+  function show(result: Awaited<ReturnType<typeof suggestRubrics>>) {
+    if (result.error || !result.suggestions) return setError(result.error ?? "No pillars came back. Try again.");
+    setSuggestions(result.suggestions);
+    setSelected(new Set(result.suggestions.map((s) => s.name)));
+  }
+
+  // Open with suggestions: the ones setup started fetching in the background, or a fresh request.
+  useEffect(() => {
+    if (!needsSuggestions) return;
+    startLoading(async () => show(await takePillars(projectId)));
+  }, [needsSuggestions, projectId]);
 
   if (!state.brand.onboarded) {
     return (
@@ -52,51 +69,59 @@ export function StepPillars({ state }: { state: SetupState }) {
     );
   }
 
-  function load() {
+  function again() {
     setError(undefined);
-    startLoading(async () => {
-      const result = await suggestRubrics(projectId);
-      if (result.error || !result.suggestions) return setError(result.error ?? "No pillars came back. Try again.");
-      setSuggestions(result.suggestions);
-      setAdded(new Set());
+    startLoading(async () => show(await suggestRubrics(projectId)));
+  }
+
+  function toggle(name: string) {
+    setSelected((set) => {
+      const next = new Set(set);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
     });
   }
 
-  async function add(s: RubricSuggestion) {
+  function useSelected() {
+    const picked = (suggestions ?? []).filter((s) => selected.has(s.name));
+    if (picked.length === 0) return go("post");
     setError(undefined);
-    setAdding(s.name);
-    const result = await acceptSuggestion(projectId, s);
-    setAdding(null);
-    if (result.error) return setError(result.error);
-    setAdded((set) => new Set(set).add(s.name));
-    refresh();
+    startSaving(async () => {
+      const result = await acceptAllSuggestions(projectId, picked);
+      if (result.error) return setError(result.error);
+      refresh();
+      go("post");
+    });
   }
 
-  const hasAny = rubrics.length > 0;
+  const count = suggestions ? suggestions.filter((s) => selected.has(s.name)).length : 0;
+  const showList = suggestions !== null && !loading;
 
   return (
     <StepFrame
       step="pillars"
-      title="Pick your content pillars"
-      description="Pillars are the recurring series you post: a weekly tip, a member story, an event recap. Postbrain plans and writes around them."
-      onSkip={hasAny ? undefined : () => go("post")}
+      title="Your content pillars"
+      description="Pillars are the recurring series you post: a weekly tip, a member story, an event recap. Postbrain plans and writes around them. Untick any you don't want."
+      onSkip={hasAny || showList ? undefined : () => go("post")}
       actions={
         <>
-          {hasAny ? (
+          {showList && count > 0 ? (
+            <Button type="button" onClick={useSelected} disabled={saving}>
+              {saving ? "Saving…" : `Use ${count} ${count === 1 ? "pillar" : "pillars"}`}
+              <ArrowRightIcon />
+            </Button>
+          ) : hasAny ? (
             <Button type="button" onClick={() => go("post")}>
               Continue
               <ArrowRightIcon />
             </Button>
           ) : null}
-          {suggestions ? (
-            <Button type="button" variant="outline" onClick={load} disabled={loading}>
-              <RefreshCwIcon /> Suggest again
+          {suggestions !== null || hasAny ? (
+            <Button type="button" variant="outline" onClick={again} disabled={loading || saving}>
+              <RefreshCwIcon /> {hasAny && suggestions === null ? "Suggest more" : "Suggest again"}
             </Button>
-          ) : (
-            <Button type="button" variant={hasAny ? "outline" : "default"} onClick={load} disabled={loading}>
-              {loading ? "Thinking…" : "Suggest pillars"}
-            </Button>
-          )}
+          ) : null}
         </>
       }
     >
@@ -109,111 +134,49 @@ export function StepPillars({ state }: { state: SetupState }) {
           ))}
         </div>
       ) : null}
-      {fromBrief.length > 0 && !suggestions && !loading ? (
-        <BriefPillars projectId={projectId} pillars={fromBrief} onAdded={refresh} onError={setError} />
-      ) : null}
       {loading ? <Thinking text="Matching pillars to your goal and audience…" /> : null}
       <ErrorLine message={error} />
-      {suggestions && !loading ? (
-        <ul className="grid gap-3 md:grid-cols-2">
+      {showList ? (
+        <ul className="grid gap-3 md:grid-cols-2" aria-label="Suggested pillars">
           {suggestions.map((s) => {
-            const isAdded = added.has(s.name);
+            const on = selected.has(s.name);
             return (
-              <li key={s.name} className={cn("flex min-w-0 flex-col gap-2 rounded-xl border p-4", isAdded ? "bg-panel" : "border-dashed border-brand/40")}>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", RUBRIC_COLOR_STYLES[s.color].className)}>{s.name}</span>
-                  <span className="ml-auto font-mono text-xs text-muted-foreground">{s.per_month}/mo</span>
-                </div>
-                <p className="text-sm leading-relaxed break-words">{s.description}</p>
-                <p className="text-xs text-muted-foreground">
-                  {GOAL_LABELS[s.goal]} · {FORMAT_LABELS[s.format]} · e.g. “{s.example}”
-                </p>
-                <Button
+              <li key={s.name} className="min-w-0">
+                <button
                   type="button"
-                  size="sm"
-                  variant={isAdded ? "ghost" : "outline"}
-                  className="mt-auto self-start"
-                  disabled={isAdded || adding !== null}
-                  onClick={() => add(s)}
-                >
-                  {isAdded ? (
-                    <>
-                      <CheckIcon /> Added
-                    </>
-                  ) : adding === s.name ? (
-                    "Adding…"
-                  ) : (
-                    "Add"
+                  role="checkbox"
+                  aria-checked={on}
+                  onClick={() => toggle(s.name)}
+                  disabled={saving}
+                  className={cn(
+                    "flex h-full w-full cursor-pointer flex-col gap-2 rounded-xl border p-4 text-left transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                    on ? "border-foreground/40 bg-background ring-1 ring-foreground/20" : "border-dashed opacity-70 hover:opacity-100",
                   )}
-                </Button>
+                >
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        "flex size-4 shrink-0 items-center justify-center rounded border",
+                        on ? "border-foreground bg-foreground text-background" : "border-foreground/30",
+                      )}
+                    >
+                      {on ? <CheckIcon className="size-3" /> : null}
+                    </span>
+                    <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", RUBRIC_COLOR_STYLES[s.color].className)}>{s.name}</span>
+                    <span className="ml-auto font-mono text-xs text-muted-foreground">{s.per_month}/mo</span>
+                  </span>
+                  <span className="text-sm leading-relaxed break-words">{s.description}</span>
+                  {s.why ? <span className="text-xs break-words text-brand-ink">Why: {s.why}</span> : null}
+                  <span className="text-xs text-muted-foreground">
+                    {GOAL_LABELS[s.goal]} · {FORMAT_LABELS[s.format]} · e.g. “{s.example}”
+                  </span>
+                </button>
               </li>
             );
           })}
         </ul>
       ) : null}
     </StepFrame>
-  );
-}
-
-/** Pillars recommended by the market brief, pre-selected: add all at once or one by one. */
-function BriefPillars({
-  projectId,
-  pillars,
-  onAdded,
-  onError,
-}: {
-  projectId: string;
-  pillars: RubricSuggestion[];
-  onAdded: () => void;
-  onError: (message: string) => void;
-}) {
-  const [pending, startTransition] = useTransition();
-  const [adding, setAdding] = useState<string | null>(null);
-
-  function addAll() {
-    startTransition(async () => {
-      const result = await acceptAllSuggestions(projectId, pillars);
-      if (result.error) return onError(result.error);
-      onAdded();
-    });
-  }
-
-  async function addOne(p: RubricSuggestion) {
-    setAdding(p.name);
-    const result = await acceptSuggestion(projectId, p);
-    setAdding(null);
-    if (result.error) return onError(result.error);
-    onAdded();
-  }
-
-  return (
-    <section aria-labelledby="brief-pillars" className="flex flex-col gap-3 rounded-xl bg-brand-soft/40 p-3 sm:p-4">
-      <div className="flex flex-wrap items-center gap-2">
-        <h3 id="brief-pillars" className="text-sm font-semibold">
-          From your market research
-        </h3>
-        <Button type="button" size="sm" className="ml-auto" onClick={addAll} disabled={pending || adding !== null}>
-          {pending ? "Adding…" : `Add all ${pillars.length}`}
-        </Button>
-      </div>
-      <ul className="grid gap-3 md:grid-cols-2">
-        {pillars.map((p) => (
-          <li key={p.name} className="flex min-w-0 flex-col gap-2 rounded-xl border bg-card p-4">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", RUBRIC_COLOR_STYLES[p.color].className)}>{p.name}</span>
-              <span className="ml-auto font-mono text-xs text-muted-foreground">{p.per_month}/mo</span>
-            </div>
-            <p className="text-sm leading-relaxed break-words">{p.description}</p>
-            <p className="text-xs break-words text-brand-ink">Why: {p.why}</p>
-            <p className="text-xs text-muted-foreground">
-              {GOAL_LABELS[p.goal]} · {FORMAT_LABELS[p.format]} · e.g. “{p.example}”
-            </p>
-            <Button type="button" size="sm" variant="outline" className="mt-auto self-start" disabled={pending || adding !== null} onClick={() => addOne(p)}>
-              {adding === p.name ? "Adding…" : "Add"}
-            </Button>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
