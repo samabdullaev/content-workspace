@@ -52,6 +52,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { NEW_POST_EVENT } from "@/components/app/new-post-dialog";
+import { accountHref, type AccountSection } from "@/components/app/settings-nav";
 import { STATUS_STYLES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -82,7 +83,7 @@ const PAGES: {
 ];
 
 // Account-level settings (no brand in the URL); ?brand= keeps this brand in the sidebar.
-const ACCOUNT_PAGES: { path: string; label: string; keywords: string[]; icon: LucideIcon }[] = [
+const ACCOUNT_PAGES: { path: AccountSection; label: string; keywords: string[]; icon: LucideIcon }[] = [
   { path: "profile", label: "Profile", keywords: ["account", "name"], icon: UserIcon },
   { path: "telegram", label: "Telegram notifications", keywords: ["account", "bot", "notifications"], icon: BellIcon },
   { path: "plan", label: "Plan & credits", keywords: ["billing", "credits", "upgrade"], icon: CoinsIcon },
@@ -362,7 +363,7 @@ export function CommandPalette({
                       key={p.path}
                       value={`Settings ${p.label}`}
                       keywords={p.keywords}
-                      onSelect={() => go(`/account/${p.path}?brand=${projectId}`)}
+                      onSelect={() => go(accountHref(p.path, projectId))}
                     >
                       <p.icon />
                       <span className="text-muted-foreground">Settings ·</span>

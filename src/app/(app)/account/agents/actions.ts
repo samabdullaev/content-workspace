@@ -16,7 +16,8 @@ import { checkWebhookUrl } from "@/lib/webhooks/ssrf";
 type Result<T = object> = { error?: string } & Partial<T>;
 
 // Settings → Integrations: the agents, keys and webhooks pages all show this data.
-const PAGES = ["/account/agents", "/account/keys", "/account/webhooks"];
+// Both addresses of each page: /account/<section> and inside a brand /projects/[id]/settings/<section>.
+const PAGES = ["agents", "keys", "webhooks"].flatMap((section) => [`/account/${section}`, `/projects/[projectId]/settings/${section}`]);
 const SESSION_EXPIRED = "Your session expired. Sign in again.";
 const TESTS_PER_10_MINUTES = 5;
 

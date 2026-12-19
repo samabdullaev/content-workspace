@@ -4,30 +4,24 @@ import { SidebarToggle } from "@/components/app/sidebar-toggle";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { loadWorkspace } from "@/lib/data/brand-pulse";
-import { getProjectShell } from "@/lib/data/projects";
-
-type Search = Promise<Record<string, string | string[] | undefined>>;
 
 /**
- * Account-level settings pages (Profile, Telegram, Plan & credits, Integrations) inside the one Settings hub.
- * ?brand=<id> keeps the brand you came from: its sidebar and the hub's Brand group. Only brands you belong to count.
+ * Account-level Settings with no brand open (reached from All brands): the all-brands sidebar and the Settings nav.
+ * Rendered once by account/layout.tsx, so moving between these pages keeps it in place. Inside a brand the same
+ * pages live under /projects/[id]/settings/* (see sections.tsx).
  */
-export async function AccountShell({ searchParams, children }: { searchParams: Search; children: React.ReactNode }) {
-  const [{ brands, user }, search] = await Promise.all([loadWorkspace(), searchParams]);
-  const requested = typeof search.brand === "string" ? search.brand : null;
-  const brandId = requested && brands.some((b) => b.id === requested) ? requested : null;
-  const shell = brandId ? await getProjectShell(brandId) : null;
-
+export async function AccountChrome({ children }: { children: React.ReactNode }) {
+  const { brands, user } = await loadWorkspace();
   return (
     <SidebarProvider className="bg-frame">
-      {shell ? <AppSidebar {...shell} /> : <AppSidebar project={null} projects={brands} user={user} />}
+      <AppSidebar project={null} projects={brands} user={user} />
       <SidebarInset className="relative min-w-0 border bg-panel md:peer-data-[variant=inset]:shadow-none">
         <SidebarToggle />
         <div className="flex items-center gap-2 px-4 pt-4 md:hidden">
           <SidebarTrigger />
           <span className="font-semibold">Settings</span>
         </div>
-        <SettingsFrame brandId={brandId}>{children}</SettingsFrame>
+        <SettingsFrame brandId={null}>{children}</SettingsFrame>
       </SidebarInset>
     </SidebarProvider>
   );

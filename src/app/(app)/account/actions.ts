@@ -61,6 +61,7 @@ export async function disconnectTelegram(): Promise<{ error?: string }> {
     return { error: "Couldn't disconnect. Try again." };
   }
   revalidatePath("/account/telegram");
+  revalidatePath("/projects/[projectId]/settings/telegram", "page");
   return {};
 }
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { CommandPalette } from "@/components/app/command-palette";
+import { accountHref } from "@/components/app/settings-nav";
 import { NewPostButton } from "@/components/app/new-post-dialog";
 import { NotificationsBell } from "@/components/app/notifications-bell";
 import {
@@ -263,7 +264,7 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
-        <CreditsMeterLink meter={user.credits} active={pathname === "/account/plan"} href={project ? `/account/plan?brand=${project.id}` : "/account/plan"} />
+        <CreditsMeterLink meter={user.credits} active={pathname === accountHref("plan", project?.id ?? null)} href={accountHref("plan", project?.id ?? null)} />
         <DropdownMenu>
           <DropdownMenuTrigger
             render={

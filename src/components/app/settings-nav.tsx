@@ -8,14 +8,22 @@ import { cn } from "@/lib/utils";
 type NavLink = { href: string; label: string; external?: boolean };
 type NavGroup = { label: string; links: NavLink[] };
 
+/** Account-level Settings pages: yours across all brands, reachable with or without a brand open. */
+export const ACCOUNT_SECTIONS = ["profile", "telegram", "plan", "agents", "keys", "webhooks"] as const;
+export type AccountSection = (typeof ACCOUNT_SECTIONS)[number];
+
 /**
- * The Settings hub's left nav, grouped like Linear/Vercel: Brand (when a brand is open), Account, Billing,
- * Integrations. Brand pages live under /projects/[id]/settings/*, the rest under /account/*. Account links
- * carry ?brand= so the sidebar and this nav stay on the brand you came from.
+ * Where an account page lives: inside the open brand's Settings (/projects/[id]/settings/<section>) so the brand's
+ * layout and this nav stay in place, or under /account/<section> when no brand is open.
  */
+export function accountHref(section: AccountSection, brandId: string | null) {
+  return brandId ? `/projects/${brandId}/settings/${section}` : `/account/${section}`;
+}
+
+/** The Settings hub's left nav, grouped like Linear/Vercel: Brand (when a brand is open), Account, Billing, Integrations. */
 export function settingsGroups(brandId: string | null): NavGroup[] {
-  const q = brandId ? `?brand=${brandId}` : "";
   const brand = brandId ? `/projects/${brandId}` : null;
+  const account = (section: AccountSection) => accountHref(section, brandId);
   return [
     ...(brand
       ? [
@@ -33,17 +41,17 @@ export function settingsGroups(brandId: string | null): NavGroup[] {
     {
       label: "Account",
       links: [
-        { href: `/account/profile${q}`, label: "Profile" },
-        { href: `/account/telegram${q}`, label: "Telegram notifications" },
+        { href: account("profile"), label: "Profile" },
+        { href: account("telegram"), label: "Telegram notifications" },
       ],
     },
-    { label: "Billing", links: [{ href: `/account/plan${q}`, label: "Plan & credits" }] },
+    { label: "Billing", links: [{ href: account("plan"), label: "Plan & credits" }] },
     {
       label: "Integrations",
       links: [
-        { href: `/account/agents${q}`, label: "AI agents" },
-        { href: `/account/keys${q}`, label: "API keys" },
-        { href: `/account/webhooks${q}`, label: "Webhooks" },
+        { href: account("agents"), label: "AI agents" },
+        { href: account("keys"), label: "API keys" },
+        { href: account("webhooks"), label: "Webhooks" },
       ],
     },
   ];
