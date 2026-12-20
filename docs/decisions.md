@@ -2,6 +2,11 @@
 
 Newest first. One line per decision, with the reason. Anything not here is still open (see bottom).
 
+## Sun 20 Dec 2026 (hackathon day 3)
+
+- **02:30 · Ready to share publicly (Sam):** test accounts deleted (e2e-onboarding, e2e-saydly, e2e-video, an RLS test user); `demo@postbrain.test` stays for the on-stage demo, and `/admin` traction now leaves out every `@postbrain.test` account and the AI usage of deleted accounts. Language switch shows flag + EN/UZ (British flag for English). Vercel Web Analytics on (Sam enabled it in the dashboard). Link previews for `/` and `/uz`. The AI 60 actions/day cap (resets 05:00 Tashkent) stays.
+- **02:30 · Brand notes in the brand's language (Sam):** brain, rules (setup, edits, history), pillars, plan/campaign angles, research and weekly-scan notes are written in the brand's main content language (first in `brand_profiles.languages`), so Uzbek brands read their brain in Uzbek. Verified live with a new Uzbek brand. Existing brains keep their text until rebuilt.
+
 ## Sat 19 Dec 2026 (hackathon day 2)
 
 - **20:30 · Cleanup list grows:** `e2e-video-1912@postbrain.test` was created for the demo video recordings (the Saydly test account hit the daily cap of 60 AI actions). Delete it with the other test accounts before Checkpoint 2.
