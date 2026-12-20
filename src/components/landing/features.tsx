@@ -76,7 +76,7 @@ export function Features({ locale }: { locale: Locale }) {
           <div className="flex items-center gap-2.5 text-[13px]">
             <TelegramMark />
             <span className="flex-1">
-              <b>@UzTechUK</b>
+              <b>@kodchilarhub</b>
               <br />
               <span className="text-muted-foreground">{t("Scheduled for Mon 10:00")}</span>
             </span>

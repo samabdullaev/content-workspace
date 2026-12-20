@@ -1,6 +1,5 @@
 import type { Locale } from "@/lib/i18n/config";
 import { Compare } from "./compare";
-import { DemoVideo } from "./demo-video";
 import { Faq } from "./faq";
 import { Features } from "./features";
 import { Hero } from "./hero";
@@ -18,7 +17,6 @@ export function LandingPage({ locale }: { locale: Locale }) {
       <div className="-mt-20 bg-[radial-gradient(60%_50%_at_50%_0%,#ffe1d2_0%,rgba(246,245,242,0)_100%)] pt-20">
         <Hero locale={locale} />
       </div>
-      <DemoVideo locale={locale} />
       <Features locale={locale} />
       <HowItWorks locale={locale} />
       <Compare locale={locale} />

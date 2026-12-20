@@ -3,11 +3,11 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { AiMark, TelegramMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
-import { STATUS_STYLES } from "@/lib/constants";
 import type { Locale } from "@/lib/i18n/config";
-import { makeT, type T } from "@/lib/i18n/translate";
+import { makeT } from "@/lib/i18n/translate";
 import { createAnonClient } from "@/lib/supabase/anon";
 import { cn } from "@/lib/utils";
+import { HeroVideo } from "./demo-video";
 
 function Check({ children }: { children: React.ReactNode }) {
   return (
@@ -53,59 +53,6 @@ async function SignupCount({ locale }: { locale: Locale }) {
   return <> · {makeT(locale)("{count} founders already signed up", { count: data })}</>;
 }
 
-const BOARD = [
-  { status: "idea", rubric: "TECH EVENTS", rubricClass: "bg-[#e6f0ff] text-[#1f57b8]", title: "Week 51 tech events", date: "Dec 21" },
-  { status: "drafting", rubric: "TOOLS", rubricClass: "bg-[#e5f6ec] text-[#18794e]", title: "Bunker generator: how it works", date: "Dec 22" },
-  { status: "in_review", rubric: "ARTICLE", rubricClass: "bg-[#efeafe] text-[#5b3fc4]", title: "Claude Code in Uzbek, part 3", date: "Dec 22" },
-  { status: "scheduled", rubric: "RECAP", rubricClass: "bg-[#fff4d6] text-[#7a5600]", title: "AI agents night: what we learned", date: "Mon 10:00" },
-] as const;
-
-function ProductShot({ t }: { t: T }) {
-  return (
-    <div className="mx-auto mt-16 max-w-5xl rounded-3xl border bg-[#eceae5] p-2.5">
-      <div className="flex overflow-hidden rounded-2xl bg-frame text-left">
-        <div className="hidden w-44 shrink-0 flex-col gap-1 p-3 text-[13px] sm:flex">
-          <div className="mb-2 flex items-center gap-2">
-            <span className="flex size-7 items-center justify-center rounded-lg bg-linear-to-br from-[#ffb547] to-brand font-bold text-white">U</span>
-            <b>UzTech</b>
-          </div>
-          {["Calendar", "Campaigns", "Results", "Brain", "Pillars"].map((item) => (
-            <span key={item} className={cn("rounded-lg px-2 py-1.5", item === "Calendar" ? "bg-white font-semibold" : "text-[#3a3935]")}>
-              {t(item)}
-            </span>
-          ))}
-        </div>
-        <div className="m-2.5 flex min-w-0 flex-1 flex-col gap-3.5 rounded-xl border bg-panel p-4 sm:ml-0">
-          <div className="font-heading text-lg font-semibold">{t("December plan")}</div>
-          <div className="flex items-center gap-2.5 rounded-lg bg-[#efede9] px-2.5 py-2 text-[13px]">
-            <AiMark />
-            <span>
-              <b>{t("5 new ideas")}</b> <span className="text-muted-foreground">{t("from your pillars")}</span>
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
-            {BOARD.map((card) => {
-              const status = STATUS_STYLES[card.status];
-              return (
-                <div key={card.title} className="flex min-w-0 flex-col gap-2">
-                  <span className={cn("self-start rounded-full px-2.5 py-0.5 text-xs font-medium", status.className)}>
-                    {status.symbol} {t(status.label)}
-                  </span>
-                  <div className="flex flex-col gap-1.5 rounded-lg border bg-card p-2.5">
-                    <span className={cn("self-start rounded-full px-2 py-0.5 text-[11px] font-medium", card.rubricClass)}>{card.rubric}</span>
-                    <span className="text-[12.5px] font-semibold">{card.title}</span>
-                    <span className="text-[11px] text-muted-foreground">{t(card.date)}</span>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function Hero({ locale }: { locale: Locale }) {
   const t = makeT(locale);
   return (
@@ -114,7 +61,7 @@ export function Hero({ locale }: { locale: Locale }) {
         <div className="flex items-center gap-2">
           <TelegramMark />
           <div>
-            <div className="text-[13px] font-semibold">UzTech UK</div>
+            <div className="text-[13px] font-semibold">Kodchilar Hub</div>
             <div className="text-[11.5px] text-muted-foreground">{t("Posted · Mon 10:00")}</div>
           </div>
         </div>
@@ -184,7 +131,7 @@ export function Hero({ locale }: { locale: Locale }) {
         </Suspense>
         .
       </p>
-      <ProductShot t={t} />
+      <HeroVideo locale={locale} />
     </section>
   );
 }

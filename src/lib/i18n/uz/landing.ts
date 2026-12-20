@@ -28,12 +28,9 @@ export const landing: Record<string, string> = {
   "{count} founders already signed up": "{count} ta asoschi allaqachon roʻyxatdan oʻtdi",
 
   // Product mock-ups (UI labels only; sample posts stay as written)
-  "December plan": "Dekabr rejasi",
   "5 new ideas": "5 ta yangi gʻoya",
   "from your pillars": "rubrikalaringizdan",
   "for December": "dekabr uchun",
-  "Dec 21": "21-dekabr",
-  "Dec 22": "22-dekabr",
   "Mon 10:00": "Dush, 10:00",
   "Posted · Mon 10:00": "Joylandi · Dush, 10:00",
   "Scheduled for Mon 10:00": "Dush, 10:00 ga rejalashtirilgan",
@@ -53,7 +50,7 @@ export const landing: Record<string, string> = {
   "Warm, humble, “we”": "Samimiy, kamtar, “biz”",
   "Warm, humble, always “we”": "Samimiy, kamtar, doim “biz”",
   "Clickbait, “guarantee”": "Klikbeyt, “kafolat”",
-  "Uzbeks in the UK, learning tech together": "Britaniyadagi oʻzbeklar texnologiyani birga oʻrganadi",
+  "Tashkent developers, learning AI together": "Toshkentlik dasturchilar AIni birga oʻrganadi",
   "Students, engineers, career switchers": "Talabalar, muhandislar, kasbini oʻzgartirayotganlar",
   "Never: clickbait": "Hech qachon: klikbeyt",
   "Never: “guarantee”": "Hech qachon: “kafolat”",
@@ -273,6 +270,4 @@ export const landing: Record<string, string> = {
     "Bu post endi koʻrib chiqishni kutmayapti. Holatini koʻrish uchun sahifani yangilang.",
   "Too many actions at once. Wait a minute and try again.": "Juda koʻp amal bajarildi. Bir daqiqa kutib, qayta urinib koʻring.",
   "Watch it work in 70 seconds": "70 soniyada qanday ishlashini koʻring",
-  "A real run, nothing staged: a new brand, its first post, a rule learned from one edit, the month planned. The AI waits are sped up.":
-    "Haqiqiy ish, sahnalashtirilmagan: yangi brend, birinchi post, bitta tahrirdan oʻrganilgan qoida va rejalashtirilgan oy. AI kutish vaqtlari tezlashtirilgan.",
 };

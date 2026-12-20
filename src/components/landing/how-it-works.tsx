@@ -31,9 +31,9 @@ const STEPS = [
 function BrandVisual({ t }: { t: T }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="text-sm font-semibold">UzTech · {t("Brand brain")}</div>
+      <div className="text-sm font-semibold">Kodchilar Hub · {t("Brand brain")}</div>
       {[
-        ["Message", "Uzbeks in the UK, learning tech together"],
+        ["Message", "Tashkent developers, learning AI together"],
         ["Tone", "Warm, humble, always “we”"],
         ["Audience", "Students, engineers, career switchers"],
       ].map(([k, v]) => (
@@ -101,7 +101,7 @@ function PublishVisual({ t }: { t: T }) {
     <div className="flex flex-col gap-3">
       <div className="rounded-2xl bg-[#dce8f2] p-3.5">
         <div className="rounded-2xl rounded-bl-md bg-white px-3.5 py-3">
-          <div className="text-[13px] font-semibold text-[#2481cc]">UzTech UK</div>
+          <div className="text-[13px] font-semibold text-[#2481cc]">Kodchilar Hub</div>
           <p className="mt-1 text-[13.5px] leading-relaxed">40 kishi. 3 soat. Stullar yetmadi.</p>
           <div className="mt-1 text-right text-[11px] text-[#7d8d99]">10:00</div>
         </div>
@@ -109,7 +109,7 @@ function PublishVisual({ t }: { t: T }) {
       <div className="flex items-center gap-2.5 rounded-xl border bg-card px-3.5 py-2.5 text-[13px]">
         <TelegramMark />
         <span className="flex-1">
-          <b>@UzTechUK</b> <span className="text-muted-foreground">· {t("Mon 10:00")}</span>
+          <b>@kodchilarhub</b> <span className="text-muted-foreground">· {t("Mon 10:00")}</span>
         </span>
         <span className="rounded-full bg-[#e5f6ec] px-2.5 py-0.5 text-xs font-medium text-[#18794e]">✓ {t("Scheduled")}</span>
       </div>
