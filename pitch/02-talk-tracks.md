@@ -48,42 +48,32 @@ End with a question, not a pitch: *"Do you post for more than one brand yourself
 
 ## 4 minutes (the final: 4 min on stage + 3 min Q&A)
 
-Matches the final deck (11 slides, Sun 20 Dec): the organizers' 8 points, in the style of the President Tech Award template. No business names on stage. About 470 words. **Stop at 3:50.** These lines are a guide: say them in your own words.
+Matches the final 7-slide deck (Sun 20 Dec, after the "4 минуты на сцене" workshop). The workshop's skeleton: problem 30 s, solution 20 s, demo 90 s, proof 40 s, business 30 s, team and ask 30 s. About 480 words. **Last rehearsal must finish by 3:45.** Solo presenter: the demo is the recorded video on slide 03; you talk over it.
 
-**01 Cover [0:00–0:10]**
-> Hi, I'm Sam. I built Postbrain this weekend: an AI content assistant for brands on Telegram. It plans your month, writes in your brand's voice in Uzbek or English, learns from your edits and posts for you.
+**01 Problem [0:00–0:30]** *(first sentence by heart; no "hi, I'm…")*
+> Every Monday, a founder pastes her brand into ChatGPT, fixes the same tone again, and copies the post into Telegram by hand. Next week, the chat has forgotten it all. The other option is an agency, at 2.6 million soʻm a month.
 
-**02 Problem [0:10–0:35]**
-> Founders and small businesses here market themselves on Telegram, mostly alone. They already use AI. But every week it's the same loop: paste the brand into a chat, fix the tone, copy the post into Telegram by hand. Next week the chat has forgotten everything. With two or three brands, you do it for each one.
+**02 Solution [0:30–0:50]**
+> Postbrain plans, writes and posts for your brand, and every edit you make becomes a rule it follows next time. Brand brain, pillars, a month plan, three drafts in your voice, your edit becomes a rule, and it publishes to Telegram.
 
-**03 Solution [0:35–0:55]**
-> Postbrain keeps a brain for each brand: its voice, its audience, what it never says. It plans, writes and publishes. And when you fix a draft, your fix becomes a rule, so every next post follows it. This one on the right is real.
+**03 Demo [0:50–2:20]** *(video plays with the slide, no sound)*
+> This is a founder setting up her brand. Six questions, and Postbrain writes her brand brain and pillars. Three drafts, in her voice. She changes the first line. *(pause)* Postbrain turns that edit into a rule for every next post. She approves, the month gets planned, and here it is, live in the channel.
 
-**04 How it works [0:55–1:25]**
-> Start to finish. One: six questions, or it reads your channel, and it writes your brand brain. Two: it suggests your pillars, backed by market research. Three: it plans the month. Four: three drafts from your notes. Five: you fix one, and the fix becomes a rule. Six: approve, and it posts to Telegram. After that, Autopilot keeps the next two weeks planned.
+**04 Proof [2:20–3:00]** *(update from `/admin` + Vercel Analytics just before)*
+> In 48 hours: 11 people signed up, 10 brands, 4 posts published to real channels, [__] visits. *(pause)* No payments yet: the beta is free until the end of January.
 
-**05 Live demo [1:25–2:25]** *(see `06-demo.md`; backup: the video on the landing page)*
-> Let me show you. *(Brain → month → drafts → one edit → stop at the rule, count to two → approve → the channel.)*
+**05 Business [3:00–3:30]**
+> Who pays: people who run their own Telegram channel with no SMM team. 115 thousand soʻm a month for three brands. Our AI cost is about 3 dollars per active brand. 32 thousand owners times 115 thousand times 12 is about 3.5 million dollars a year, here. The next hundred come from Telegram communities and founder events.
 
-**06 Market [2:25–2:45]**
-> 25 million Telegram users here, 160 thousand channels. Our customers run their own channel with no SMM team. If one in five does, that's 32 thousand. An agency costs them 205 dollars a month or more. Postbrain is 9.
+**06 Team and ask [3:30–3:55]**
+> I'm Sam, a software engineer. I've run Telegram communities for years, and I built this alone in 48 hours. I'm looking for 10 businesses with a Telegram channel for a January pilot, and an intro to Click to take payments in soʻm.
 
-**07 Competitors [2:45–3:00]**
-> AI chats write, but don't remember your brand or your fixes, and don't post. Schedulers post, but don't decide what to say. Agencies do it all, for 205 dollars and up.
+**07 Contact [3:55–4:00]**
+> Postbrain. Scan the code to try it.
 
-**08 Business model [3:00–3:15]**
-> Monthly subscription with AI credits. Free for one brand, 9 dollars for three, 29 for teams. Three drafts cost us about 4 cents. Creator is free for everyone until 31 January.
+**If you're running long:** cut the six steps on slide 02 (say only the first sentence) → shorten the market sentence on 05. **Never cut the demo's rule moment, the numbers or the ask.**
 
-**09 Results [3:15–3:30]** *(update from `/admin` and Vercel Analytics right before you go on)*
-> In 48 hours: [4] people signed up, [4] brands, [1] post published, [__] site visits. No sales yet: the beta is free.
-
-**10 Team [3:30–3:40]**
-> It's just me. I'm a software engineer, and I've run Telegram communities for years. I built this because I needed it.
-
-**11 What's next [3:40–3:50]**
-> This month, first users from this hackathon and Telegram communities. Payments when the beta ends on 31 January. Then LinkedIn. Scan the code to try it. Thank you.
-
-**If you're running long, cut in this order:** the competitors slide (just show it) → the cost line on 08 → "Then LinkedIn". **Never cut the rule moment in the demo or the results.**
+**Four numbers to know by heart for Q&A:** price 115,000 soʻm (≈$9) a month · AI cost ≈$3 per active brand a month (≈$6 margin) · cost to win a customer: near zero so far (communities, word of mouth), measured from January · payback: under a month at current costs.
 
 ---
 
