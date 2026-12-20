@@ -1,4 +1,4 @@
-// Records a real Postbrain run for the demo video: landing → sign in → new brand → setup (brain, pillars,
+// Records a real Postbrain run for the demo video: sign in → new brand → setup (brain, pillars,
 // first post, learned rule, approve) → month on the Calendar → the post live in the Telegram channel.
 // Nothing is faked: it drives the live site with a test account. AI waits are logged as "wait" markers so
 // edit.mjs can speed them up.
@@ -14,15 +14,19 @@ const BASE = process.env.DEMO_BASE ?? "https://postbrain-app.vercel.app";
 const LANG = process.env.DEMO_LANG === "uz" ? "uz" : "en";
 const EMAIL = process.env.DEMO_EMAIL;
 const PASSWORD = process.env.DEMO_PASSWORD;
-const BRAND = process.env.DEMO_BRAND ?? "Saydly";
+// A made-up brand: no real brand is named publicly (docs/decisions.md, Sun 20 Dec).
+const BRAND = process.env.DEMO_BRAND ?? "Kodchilar Hub";
 const CHANNEL = process.env.DEMO_CHANNEL ?? "postbrain_tg";
+// DEMO_PREPARE=1: no video, stop after approving the first post. Run it once to make the brand whose post the
+// video ends on; connect the channel to that brand and publish the post in the app, then record.
+const PREPARE = process.env.DEMO_PREPARE === "1";
 if (!EMAIL || !PASSWORD) throw new Error("Set DEMO_EMAIL and DEMO_PASSWORD (a test account).");
 
 // Buttons are found by the app's own words, through the same dictionary the app uses (src/lib/i18n), so the
 // recorder works in English and Uzbek. Run it with tsx so it can import the TypeScript dictionary.
 const t = makeT(LANG);
 const UI = {
-  business: t("Business"),
+  community: t("Community"),
   create: t("Create and set up voice"),
   build: t("Build brand brain"),
   looksRight: t("Looks right"),
@@ -39,25 +43,25 @@ const UI = {
 
 const ANSWERS = {
   en: [
-    "Saydly is a small team in Tashkent that builds websites, apps, CRMs, dashboards and Telegram bots for founders and businesses, from the first idea to a shipped product.",
-    "Founders and business owners in Uzbekistan and abroad (UK, US, South Korea) who have an idea but no tech team.",
-    "They tried freelancers or agencies who disappeared halfway. They need people they can trust to actually ship.",
-    "We treat client projects as our own products. Same-day quote after a free call, weekly demos, code and accounts in the client's name.",
-    "No buzzwords like 'innovative solutions'. No fake urgency. No bashing other agencies.",
-    "Get 3 booked discovery calls a month from people who saw our work.",
+    "Kodchilar Hub is a community of developers in Tashkent. Every month we meet to learn AI tools together: short talks, hands-on workshops and an open Telegram channel.",
+    "Junior and mid-level developers, students and career switchers in Uzbekistan who want to use AI in their everyday work.",
+    "AI news moves too fast and most of it is hype. They don't know which tools are worth learning or where to start.",
+    "Everything we share is tried by a member first: live demos, honest results, free meetups.",
+    "No hype words like 'revolutionary'. No fake urgency. Never make fun of beginners.",
+    "Fill every monthly meetup: 60 registrations from the channel.",
   ],
   uz: [
-    "Saydly — Toshkentdagi kichik jamoa. Asoschilar va bizneslar uchun sayt, ilova, CRM, dashboard va Telegram botlarni g'oyadan tayyor mahsulotgacha yaratamiz.",
-    "O'zbekistondagi va xorijdagi (Buyuk Britaniya, AQSh, Janubiy Koreya) g'oyasi bor, lekin texnik jamoasi yo'q asoschilar va biznes egalari.",
-    "Ular frilanser yoki agentliklarga murojaat qilgan, lekin ish yarmida to'xtab qolgan. Ularga ishni oxiriga yetkazadigan ishonchli jamoa kerak.",
-    "Mijoz loyihasini o'z mahsulotimizdek ko'ramiz. Bepul qo'ng'iroqdan keyin o'sha kuni narx, har hafta demo, kod va akkauntlar mijoz nomida.",
-    "'Innovatsion yechimlar' kabi baland so'zlar yo'q. Soxta shoshilish yo'q. Boshqa agentliklarni yomonlash yo'q.",
-    "Ishimizni ko'rgan odamlardan oyiga 3 ta tanishuv qo'ng'irog'i.",
+    "Kodchilar Hub — Toshkentdagi dasturchilar hamjamiyati. Har oy AI vositalarini birga oʻrganish uchun yigʻilamiz: qisqa chiqishlar, amaliy mashgʻulotlar va ochiq Telegram kanal.",
+    "Oʻzbekistondagi junior va middle dasturchilar, talabalar va kasbini oʻzgartirayotganlar — kundalik ishida AIdan foydalanmoqchi boʻlganlar.",
+    "AI yangiliklari juda tez oʻzgaradi, koʻpi shunchaki shov-shuv. Qaysi vositani oʻrganishga arziydi, nimadan boshlash kerak — bilishmaydi.",
+    "Biz ulashgan hamma narsani avval aʼzolarimizdan biri sinab koʻradi: jonli demo, halol natija, bepul uchrashuvlar.",
+    "'Inqilobiy' kabi baland soʻzlar yoʻq. Soxta shoshilish yoʻq. Yangi boshlovchilar ustidan hech qachon kulmaymiz.",
+    "Har oylik uchrashuvni toʻldirish: kanaldan 60 ta roʻyxatdan oʻtish.",
   ],
 }[LANG];
 const FIRST_POST_DETAIL = {
-  en: "Our first client was a UK cafe chain that needed a booking bot in two weeks; we shipped it in nine days.",
-  uz: "Birinchi mijozimiz Buyuk Britaniyadagi kafe tarmog'i edi: ularga ikki haftada bron qilish boti kerak edi, biz to'qqiz kunda topshirdik.",
+  en: "At our December meetup 40 people stayed for 3 hours and built a working Telegram bot with Claude Code live.",
+  uz: "Dekabrdagi uchrashuvimizda 40 kishi 3 soat qoldi va Claude Code bilan jonli ravishda ishlaydigan Telegram bot yasadi.",
 }[LANG];
 
 const out = join("scripts/demo-video/out", LANG);
@@ -71,7 +75,7 @@ const browser = await chromium.launch();
 const context = await browser.newContext({
   viewport: { width: 1280, height: 800 },
   deviceScaleFactor: 2,
-  recordVideo: { dir: out, size: { width: 1280, height: 800 } },
+  ...(PREPARE ? {} : { recordVideo: { dir: out, size: { width: 1280, height: 800 } } }),
 });
 // The UI language follows the pb_lang cookie (src/lib/i18n/config.ts).
 await context.addCookies([{ name: "pb_lang", value: LANG, url: BASE }]);
@@ -85,13 +89,6 @@ async function wait(label, fn) {
 }
 
 try {
-  // 1. Landing
-  mark("scene", "landing");
-  await page.goto(LANG === "uz" ? `${BASE}/uz` : BASE);
-  await pause(2500);
-  await page.mouse.wheel(0, 700);
-  await pause(1500);
-
   // 2. Sign in
   mark("scene", "sign-in");
   await page.goto(`${BASE}/login?tab=sign-in`);
@@ -109,7 +106,7 @@ try {
   mark("scene", "new-brand");
   await page.goto(`${BASE}/projects?new=1`);
   await page.getByRole("textbox", { name: t("Brand name") }).fill(BRAND);
-  await page.getByRole("radio", { name: new RegExp(`^${UI.business}`) }).click();
+  await page.getByRole("radio", { name: new RegExp(`^${UI.community}`) }).click();
   await pause(600);
   await page.getByRole("button", { name: UI.create }).click();
   await page.waitForURL(/\/start/);
@@ -167,14 +164,24 @@ try {
   const text = await box.inputValue();
   const lines = text.split("\n");
   // A real style edit: open with the reader's question, and cut the closing line before the call to action.
-  const OPENER = { en: "What happens to your product when your developer stops answering?", uz: "Dasturchingiz javob bermay qoʻysa, mahsulotingiz nima boʻladi?" }[LANG];
-  lines[0] = OPENER;
-  const cta = lines.findLastIndex((l) => /cal\.com|\[link|\[havola|book|qoʻngʻiroq/i.test(l));
+  const OPENER = { en: "Which AI tool did you actually use at work this week?", uz: "Bu hafta ishda qaysi AI vositasidan haqiqatan foydalandingiz?" }[LANG];
+  // Add the question above the draft's first line (replacing it would drop the story the post builds on).
+  lines.unshift(OPENER, "");
+  const cta = lines.findLastIndex((l) => /t\.me|\[link|\[havola|regist|roʻyxat/i.test(l));
   const closing = lines.findLastIndex((l, i) => i > 1 && i < (cta > 0 ? cta : lines.length) && l.trim().length > 15);
   if (closing > 1) lines.splice(closing, 1);
   // Fill the [slots] like a founder would: the booking link, and a real fact for anything else.
-  const SLOT_FACTS = { en: "we kept fixing half-finished projects other teams left behind", uz: "boshqalar yarim yoʻlda tashlab ketgan loyihalarni tuzatib yurardik" }[LANG];
-  const filled = lines.join("\n").replace(/\[(link|havola)[^\]]*\]/gi, "cal.com/saydly").replace(/\[[^\]\n]{2,80}\]/g, SLOT_FACTS);
+  const SLOT_FACTS = { en: "we built a working Telegram bot with Claude Code in one evening", uz: "bir kechada Claude Code bilan ishlaydigan Telegram bot yasadik" }[LANG];
+  // Each kind of slot gets its own real value (date, time, place, link); anything else gets the one fact.
+  const SLOT_VALUES = [
+    [/^(date|day|sana|kun)/i, { en: "27 December", uz: "27-dekabr" }[LANG]],
+    [/^(time|vaqt|soat)/i, "19:00"],
+    [/^(place|venue|location|joy|manzil)/i, { en: "central Tashkent", uz: "Toshkent markazi" }[LANG]],
+    [/^(link|havola|url)/i, `t.me/${CHANNEL}`],
+  ];
+  const filled = lines
+    .join("\n")
+    .replace(/\[([^\]\n]{2,80})\]/g, (_, name) => SLOT_VALUES.find(([re]) => re.test(name.trim()))?.[1] ?? SLOT_FACTS);
   await box.fill(filled);
   await pause(1200);
   await page.getByRole("button", { name: UI.done }).click();
@@ -188,6 +195,10 @@ try {
   await pause(1500);
   await page.getByRole("button", { name: UI.approve, exact: true }).click();
   await pause(2500);
+  if (PREPARE) {
+    console.log("prepared:", page.url());
+    process.exit(0);
+  }
 
   // 8. Month planned
   mark("scene", "month");
