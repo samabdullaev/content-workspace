@@ -12,7 +12,6 @@ export const landing: Record<string, string> = {
   "Postbrain, back to top": "Postbrain, sahifa boshiga",
   "Postbrain home": "Postbrain bosh sahifasi",
   "Made in Tashkent, 2026": "Toshkentda yaratildi, 2026",
-  "Built with our first brands": "Ilk brendlarimiz bilan birga yaratilgan",
 
   // Hero
   New: "Yangi",
