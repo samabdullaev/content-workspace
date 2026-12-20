@@ -270,4 +270,6 @@ export const landing: Record<string, string> = {
     "Bu post endi koʻrib chiqishni kutmayapti. Holatini koʻrish uchun sahifani yangilang.",
   "Too many actions at once. Wait a minute and try again.": "Juda koʻp amal bajarildi. Bir daqiqa kutib, qayta urinib koʻring.",
   "Watch it work in 70 seconds": "70 soniyada qanday ishlashini koʻring",
+  "Sound on": "Ovozni yoqish",
+  "Sound off": "Ovozni oʻchirish",
 };
