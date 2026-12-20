@@ -6,7 +6,7 @@ export const campaignChainSchema = z.object({
     z.object({
       offset_days: z.number().int().describe("Days relative to the event day: negative before, 0 the day itself, positive after. Between -14 and 7."),
       title: z.string().describe("Post title in the brand's main content language. No English label or prefix like 'Reminder:'."),
-      angle: z.string().describe("One sentence in English: what this post does in the chain (e.g. 'Reminder the day before, with the registration link')."),
+      angle: z.string().describe("One sentence in the brand's working language: what this post does in the chain (e.g. 'Reminder the day before, with the registration link')."),
       rubric_name: z.string().describe("Exact name of a matching rubric from <rubrics>, or an empty string."),
     }),
   ),

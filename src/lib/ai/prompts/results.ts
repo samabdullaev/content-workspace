@@ -5,7 +5,7 @@ export const resultsReviewSchema = z.object({
   observations: z
     .array(
       z.object({
-        text: z.string().describe("One observation in plain English, one or two sentences."),
+        text: z.string().describe("One observation in plain words, in the brand's working language, one or two sentences."),
         evidence: z
           .string()
           .describe('The numbers behind it, copied from <facts> or <summary>, with n. E.g. "Recaps: median 1,900 views (n=4) vs 1,100 overall (n=12)".'),

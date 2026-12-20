@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { AiError, generate } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
+import { languageName } from "@/lib/ai/language";
 import {
   BRAND_SYSTEM,
   brandDraftSchema,
@@ -77,7 +78,7 @@ export async function onboardBrand(projectId: string, _: ActionState, formData: 
     // The language the founder posts in (setup asks it). It leads brand_profiles.languages, which every draft reads.
     const chosen = z.enum(Constants.public.Enums.content_language).safeParse(formData.get("language"));
     const language = chosen.success ? chosen.data : null;
-    const base = { projectName: project.name, projectType: PROJECT_TYPE_LABELS[project.type], language: language ? LANGUAGE_LABELS[language] : undefined };
+    const base = { projectName: project.name, projectType: PROJECT_TYPE_LABELS[project.type], language: language ? languageName(language) : undefined };
     let prompt: string;
     if (parsed.data.path === "import") {
       if (parsed.data.about.trim().length + parsed.data.posts.trim().length < 80) {

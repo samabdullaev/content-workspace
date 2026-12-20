@@ -1,5 +1,6 @@
 import "server-only";
 import { FORMAT_LABELS, GOAL_LABELS, LANGUAGE_LABELS, PLATFORMS, PROJECT_TYPE_LABELS } from "@/lib/constants";
+import { workingLanguage } from "@/lib/ai/language";
 import { INDUSTRY_LABELS, isIndustry } from "@/lib/profile-options";
 import { briefForPrompt, loadLatestBrief } from "@/lib/research/brief";
 import type { Db } from "@/lib/supabase/admin";
@@ -48,6 +49,7 @@ export async function loadBrandContext(projectId: string, db?: Db) {
     p.kpi && `Key number: ${p.kpi}`,
     p.publishing_rhythm && `Publishing rhythm: ${p.publishing_rhythm}`,
     `Content languages: ${p.languages.map((l) => LANGUAGE_LABELS[l]).join(", ")}`,
+    `Working language (notes for the founder are written in it): ${workingLanguage(p.languages)}`,
   ].filter(Boolean);
 
   const ruleLines = rules.data!.map((r) => `- [${r.kind}] ${r.text}`);

@@ -37,16 +37,16 @@ How you work:
 - Use only what the material says or clearly implies. Never invent numbers, names, products, results or history. If something is unknown, write a short, honest suggestion and start it with "Suggested:".
 - Taste is mostly what a brand refuses. Spend most of your rules on "never": phrases it avoids, claims it doesn't make, topics it stays away from, shapes of writing that would feel fake for it (for example generic AI openers, clickbait, excessive emoji). Make every rule specific enough to check a draft against.
 - Voice samples are the brand's own posts, copied exactly, never rewritten. Pick the ones that sound most like the brand.
-- Write field values in clear, plain English so the founder can edit them, but keep any Uzbek or Russian phrases the brand uses in their original language and script.
+- Write field values and rules in clear, plain words in the brand's working language (its main content language; English if none is given) so the founder can read and edit them. Keep phrases the brand uses in their original language and script.
 - Uzbek Latin uses ʻ (U+02BB) in oʻ and gʻ, and ʼ (U+02BC) for the tutuq belgisi. Keep that spelling in anything you quote or write in Uzbek.`;
 
-type Base = { projectName: string; projectType: string; /** The founder's chosen content language, e.g. "English". */ language?: string };
+type Base = { projectName: string; projectType: string; /** The founder's chosen content language, e.g. "Uzbek (Latin script)". */ language?: string };
 type ImportInput = Base & { path: "import"; about: string; posts: string };
 type ScratchInput = Base & { path: "scratch"; answers: Record<string, string> };
 
 export function brandPrompt(input: ImportInput | ScratchInput): string {
   const header = `Brand: ${input.projectName}\nType: ${input.projectType}\n${
-    input.language ? `Main content language (the founder chose it): ${input.language}. List it first in languages.\n` : ""
+    input.language ? `Main content language (the founder chose it): ${input.language}. List it first in languages. Working language: ${input.language}.\n` : ""
   }`;
   if (input.path === "import") {
     return `${header}

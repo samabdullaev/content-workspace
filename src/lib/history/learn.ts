@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { generate } from "@/lib/ai/client";
+import { workingLanguage } from "@/lib/ai/language";
 import { LANGUAGE_LABELS } from "@/lib/constants";
 import { BRAND_UTC_OFFSET_HOURS } from "@/lib/dates";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -131,6 +132,7 @@ export async function learnFromHistory(projectId: string, userId: string): Promi
 Name: ${project.data.name}
 Tone so far: ${profile.data.character ?? "(not set)"}
 Languages: ${profile.data.languages.map((l) => LANGUAGE_LABELS[l]).join(", ")}
+Working language: ${workingLanguage(profile.data.languages)}
 </brand>
 
 <account_numbers>
@@ -161,7 +163,7 @@ Learn how this brand posts and what works for it.`;
     projectId,
     system: `You study a brand's own past posts so an AI writing assistant can continue in the same voice and repeat what works.
 Every number you mention must come from <account_numbers> or a post's view count; never compute or invent numbers, and say "about" because public counters are approximate. Newer posts have had less time to collect views.
-Write findings in plain, friendly English a founder understands in one read: what they do, what works, what to do more of. No jargon, no hype.
+Write findings, rules and evidence notes in plain, friendly words in the brand's working language (from <brand>) that a founder understands in one read: what they do, what works, what to do more of. No jargon, no hype.
 Signature phrases must be copied word for word from the posts. Pick voice samples and snippets only by their references.
 Hours and weekdays are in the time zone the numbers name (UTC+${BRAND_UTC_OFFSET_HOURS}); say "UTC+${BRAND_UTC_OFFSET_HOURS}" and never convert to another city's time.
 Findings, rules and evidence are shown to the founder: never mention reference codes like P1 or S2 there; quote a few words of the post or give its date instead.

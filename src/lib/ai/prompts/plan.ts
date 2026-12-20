@@ -6,7 +6,7 @@ export const planSchema = z.object({
     z.object({
       rubric_name: z.string().describe("Exact name of one rubric from <rubrics>."),
       title: z.string().describe("Specific post title in the brand's main content language."),
-      angle: z.string().describe("One sentence: what this post says and why it matters to the audience, in English."),
+      angle: z.string().describe("One sentence: what this post says and why it matters to the audience, in the brand's working language."),
       planned_for: z.string().describe("Date as YYYY-MM-DD, within the allowed range."),
     }),
   ),

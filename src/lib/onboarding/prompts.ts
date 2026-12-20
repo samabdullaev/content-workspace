@@ -8,7 +8,7 @@ export const firstIdeasSchema = z.object({
     .array(
       z.object({
         title: z.string().describe("Specific post title in the brand's main content language."),
-        angle: z.string().describe("One sentence in English: what the post says and why the audience cares."),
+        angle: z.string().describe("One sentence in the brand's working language: what the post says and why the audience cares."),
         rubric_name: z.string().describe("Exact name of one rubric from <rubrics>, or an empty string if there are none."),
       }),
     )

@@ -8,17 +8,17 @@ export const rubricSuggestionsSchema = z.object({
   rubrics: z
     .array(
       z.object({
-        name: z.string().describe("Short series name, 1-4 words."),
+        name: z.string().describe("Short series name, 1-4 words, in the brand's working language."),
         goal: z.enum(E.content_goal),
         format: z.enum(E.content_format),
         channel_name: z.string().describe("Exact name of one channel from <channels>, or an empty string if none fits."),
         per_month: z.number().int().describe("Posts per month, 1-12."),
-        description: z.string().describe("What a post in this series contains, in one or two sentences."),
+        description: z.string().describe("What a post in this series contains, in one or two sentences, in the brand's working language."),
         example: z.string().describe("One concrete example post title for this brand."),
         why: z
           .string()
           .describe(
-            "Why it fits this brand, under 20 words, in English. When it comes from <market_brief>, name the evidence and say if it's an assumption, e.g. 'Market brief: competitor recaps are their top posts (evidence)'. Otherwise e.g. 'Fits your goal: community growth'.",
+            "Why it fits this brand, under 20 words, in the brand's working language. When it comes from <market_brief>, name the evidence and say if it's an assumption, e.g. 'Market brief: competitor recaps are their top posts (evidence)'. Otherwise e.g. 'Fits your goal: community growth'.",
           ),
         color: z.enum(E.rubric_color),
       }),

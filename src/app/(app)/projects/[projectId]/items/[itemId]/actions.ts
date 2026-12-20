@@ -5,6 +5,7 @@ import { z } from "zod";
 import { getT } from "@/lib/i18n/server";
 import { AiError, generate, HAIKU } from "@/lib/ai/client";
 import { loadBrandContext } from "@/lib/ai/context";
+import { workingLanguage } from "@/lib/ai/language";
 import { adaptPrompt, clampYoutube, cleanAdaptedBody } from "@/lib/ai/adapt";
 import { ADAPT_SYSTEM, adaptSchema } from "@/lib/ai/prompts/adapt";
 import { writeDraftOptions } from "@/lib/ai/draft-options";
@@ -222,6 +223,8 @@ export async function learnFromEdit(projectId: string, itemId: string): Promise<
       .select("kind, text, status, item_id")
       .eq("project_id", projectId);
     if (rulesError) return { error: rulesError.message };
+    const { data: profile, error: profileError } = await supabase.from("brand_profiles").select("languages").eq("project_id", projectId).single();
+    if (profileError) return { error: profileError.message };
     // One open set of suggestions per post: no duplicates while earlier ones wait for an answer.
     if (rules.some((r) => r.item_id === itemId && r.status === "proposed")) {
       return { proposed: 0, skipped: t("Answer the rules below first.") };
@@ -237,7 +240,9 @@ export async function learnFromEdit(projectId: string, itemId: string): Promise<
       // Small comparison job: Haiku 5.5 (docs/research/ai-costs.md).
       model: HAIKU,
       effort: "low",
-      prompt: `<rules>
+      prompt: `<working_language>${workingLanguage(profile.languages)}</working_language>
+
+<rules>
 ${kept.map((r) => `- [${r.kind}] ${r.text}`).join("\n") || "(none)"}
 </rules>
 
