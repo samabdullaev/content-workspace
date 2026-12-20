@@ -63,10 +63,10 @@ Matches the final 7-slide deck (Sun 20 Dec, after the "4 минуты на сц�
 > In 48 hours: 11 people signed up, 10 brands, 4 posts published to real channels, [__] visits. *(pause)* No payments yet: the beta is free until the end of January.
 
 **05 Business [3:00–3:30]**
-> Uzbekistan has 160 thousand Telegram channels. At 115 thousand soʻm a month, that's a 17 million dollar a year market, here alone. Our first goal is a thousand paying brands: about 108 thousand dollars a year. Our AI cost is two to three dollars per active brand, so about 70 percent stays as profit.
+> Our first customers are founders. Uzbekistan has more than 3,500 IT Park tech companies and about 950 startups, up 37 percent in a year, and the government wants 5,000 startups by 2030. At 115 thousand soʻm a month, the 3,500 alone are about 400 thousand dollars a year. Our first goal is 350 paying customers, one in ten: about 40 thousand dollars a year. Our AI cost is two to three dollars per customer, so about 70 percent is profit. After founders: small businesses, creators and the rest of Central Asia.
 
 **06 Team and what's next [3:30–3:55]**
-> I'm Sam, a software engineer. I've run Telegram communities for years, and I built this alone in 48 hours. Next: the first users, one by one, over the next 30 days. Paid plans start when the beta ends on 31 January. Then LinkedIn and Instagram, and a thousand paying brands.
+> I'm Sam, a software engineer. I've run Telegram communities for years, and I built this alone in 48 hours. Next: the first users, one by one, over the next 30 days. Paid plans start when the beta ends on 31 January. Then 350 paying customers, and LinkedIn and Instagram.
 
 **07 Contact [3:55–4:00]**
 > Postbrain. Scan the code to try it.
