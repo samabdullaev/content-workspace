@@ -4,6 +4,7 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Sun 20 Dec 2026 (hackathon day 3)
 
+- **08:50 · Landing video with music (Sam):** the hero video now carries the music; it starts muted (browsers block sound on autoplay) and a "Sound on" button turns it on, restarting from the beginning.
 - **08:05 · Demo videos re-recorded (Sam):** made-up brand Kodchilar Hub end to end (sign-in picture and in-app placeholders too), Uzbek pillars, no landing scene, the real post in @postbrain_tg at the end (old Saydly test posts deleted from the channel). Music versions for Telegram/Instagram use Mixkit "Motivating Mornings" (free license, no credit); the landing keeps the silent cut. Test account `e2e-video-2012@postbrain.test` keeps the Kodchilar Hub brand that owns the channel post.
 - **03:10 · Landing (Sam):** the demo video replaces the product screen under the hero (muted autoplay loop, own title removed); no real brand is named on the landing page (mockups use the made-up "Kodchilar Hub"). Demo videos get re-recorded next: no landing scene, a made-up brand, Uzbek pillars.
 - **02:50 · Landing (Sam):** "Built with our first brands" strip removed; brands are onboarded now but not named publicly. Deck Results slide gets Vercel Analytics visits next to /admin numbers before the last checkpoint.
