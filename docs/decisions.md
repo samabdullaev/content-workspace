@@ -4,6 +4,7 @@ Newest first. One line per decision, with the reason. Anything not here is still
 
 ## Sun 20 Dec 2026 (hackathon day 3)
 
+- **03:10 · Landing (Sam):** the demo video replaces the product screen under the hero (muted autoplay loop, own title removed); no real brand is named on the landing page (mockups use the made-up "Kodchilar Hub"). Demo videos get re-recorded next: no landing scene, a made-up brand, Uzbek pillars.
 - **02:50 · Landing (Sam):** "Built with our first brands" strip removed; brands are onboarded now but not named publicly. Deck Results slide gets Vercel Analytics visits next to /admin numbers before the last checkpoint.
 - **02:30 · Ready to share publicly (Sam):** test accounts deleted (e2e-onboarding, e2e-saydly, e2e-video, an RLS test user); `demo@postbrain.test` stays for the on-stage demo, and `/admin` traction now leaves out every `@postbrain.test` account and the AI usage of deleted accounts. Language switch shows flag + EN/UZ (British flag for English). Vercel Web Analytics on (Sam enabled it in the dashboard). Link previews for `/` and `/uz`. The AI 60 actions/day cap (resets 05:00 Tashkent) stays.
 - **02:30 · Brand notes in the brand's language (Sam):** brain, rules (setup, edits, history), pillars, plan/campaign angles, research and weekly-scan notes are written in the brand's main content language (first in `brand_profiles.languages`), so Uzbek brands read their brain in Uzbek. Verified live with a new Uzbek brand. Existing brains keep their text until rebuilt.
