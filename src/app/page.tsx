@@ -15,9 +15,9 @@ export const metadata: Metadata = {
     title: "Postbrain: on-brand content, every time",
     description,
     locale: "en_US",
-    images: [{ url: "/og/postbrain-en.png", width: 1200, height: 630 }],
+    images: [{ url: "/og/postbrain-en-2.png", width: 1200, height: 630 }],
   },
-  twitter: { card: "summary_large_image", images: ["/og/postbrain-en.png"] },
+  twitter: { card: "summary_large_image", images: ["/og/postbrain-en-2.png"] },
 };
 
 export default function Home() {
