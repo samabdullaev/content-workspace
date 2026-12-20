@@ -51,7 +51,7 @@ End with a question, not a pitch: *"Do you post for more than one brand yourself
 Matches the final 7-slide deck (Sun 20 Dec, after the "4 минуты на сцене" workshop). The workshop's skeleton: problem 30 s, solution 20 s, demo 90 s, proof 40 s, business 30 s, team and ask 30 s. About 480 words. **Last rehearsal must finish by 3:45.** Solo presenter: the demo is the recorded video on slide 03; you talk over it.
 
 **01 Problem [0:00–0:30]** *(first sentence by heart; no "hi, I'm…")*
-> Every Monday, a founder pastes her brand into ChatGPT, fixes the same tone again, and copies the post into Telegram by hand. Next week, the chat has forgotten it all. The other option is an agency, at 2.6 million soʻm a month.
+> Every Monday, a founder pastes her brand into ChatGPT. Again. She fixes the same tone. Again. She copies the post into Telegram by hand. Next week, the chat has forgotten all of it. The other option is an agency: 2.6 million soʻm a month.
 
 **02 Solution [0:30–0:50]**
 > Postbrain plans, writes and posts for your brand, and every edit you make becomes a rule it follows next time. Brand brain, pillars, a month plan, three drafts in your voice, your edit becomes a rule, and it publishes to Telegram.
@@ -63,17 +63,17 @@ Matches the final 7-slide deck (Sun 20 Dec, after the "4 минуты на сц�
 > In 48 hours: 11 people signed up, 10 brands, 4 posts published to real channels, [__] visits. *(pause)* No payments yet: the beta is free until the end of January.
 
 **05 Business [3:00–3:30]**
-> Who pays: people who run their own Telegram channel with no SMM team. 115 thousand soʻm a month for three brands. Our AI cost is about 3 dollars per active brand. 32 thousand owners times 115 thousand times 12 is about 3.5 million dollars a year, here. The next hundred come from Telegram communities and founder events.
+> Uzbekistan has 160 thousand Telegram channels. At 115 thousand soʻm a month, that's a 17 million dollar a year market, here alone. Our first goal is a thousand paying brands: about 108 thousand dollars a year. Our AI cost is two to three dollars per active brand, so about 70 percent stays as profit.
 
-**06 Team and ask [3:30–3:55]**
-> I'm Sam, a software engineer. I've run Telegram communities for years, and I built this alone in 48 hours. I'm looking for 10 businesses with a Telegram channel for a January pilot, and an intro to Click to take payments in soʻm.
+**06 Team and what's next [3:30–3:55]**
+> I'm Sam, a software engineer. I've run Telegram communities for years, and I built this alone in 48 hours. Next: the first users, one by one, over the next 30 days. Paid plans start when the beta ends on 31 January. Then LinkedIn and Instagram, and a thousand paying brands.
 
 **07 Contact [3:55–4:00]**
 > Postbrain. Scan the code to try it.
 
-**If you're running long:** cut the six steps on slide 02 (say only the first sentence) → shorten the market sentence on 05. **Never cut the demo's rule moment, the numbers or the ask.**
+**If you're running long:** cut the six steps on slide 02 (say only the first sentence) → drop the 2027 line on 06. **Never cut the demo's rule moment or the numbers.**
 
-**Four numbers to know by heart for Q&A:** price 115,000 soʻm (≈$9) a month · AI cost ≈$3 per active brand a month (≈$6 margin) · cost to win a customer: near zero so far (communities, word of mouth), measured from January · payback: under a month at current costs.
+**Four numbers to know by heart for Q&A:** price 115,000 soʻm (≈$9.50) a month · AI cost ≈$2–3 per active brand a month (≈70% margin; a heavy user who spends all 300 credits on drafting can cost ≈$9–16, the credit cap limits it) · cost to win a customer: near zero so far (communities, word of mouth), measured from January · payback: under a month at current costs.
 
 ---
 
