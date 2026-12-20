@@ -99,7 +99,7 @@ export function parseAccounts(input: AccountsInput): { error: string } | { accou
   const v = parsed.data;
 
   const telegram = v.telegram ? parseChannelHandle(v.telegram) : null;
-  if (v.telegram && !telegram) return { error: "Use a public Telegram channel's @username or t.me link, for example @UzTechUK." };
+  if (v.telegram && !telegram) return { error: "Use a public Telegram channel's @username or t.me link, for example @kodchilarhub." };
   const youtube = v.youtube ? parseYouTube(v.youtube) : null;
   if (v.youtube && !youtube) return { error: "Use your YouTube channel link (youtube.com/@name or youtube.com/channel/UC…)." };
   const website = v.website ? parseWebsite(v.website) : null;

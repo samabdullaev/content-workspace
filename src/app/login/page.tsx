@@ -72,7 +72,7 @@ function ProductPanel({ t }: { t: T }) {
         <div className="mr-8 flex items-center gap-3 rounded-2xl bg-white p-3.5 text-foreground shadow-2xl">
           <TelegramMark />
           <span className="flex-1 text-sm">
-            <b>@UzTechUK</b> <span className="text-muted-foreground">· {t("Mon 10:00")}</span>
+            <b>@kodchilarhub</b> <span className="text-muted-foreground">· {t("Mon 10:00")}</span>
           </span>
           <span className="rounded-full bg-[#e5f6ec] px-2.5 py-0.5 text-xs font-medium text-[#18794e]">✓ {t("Published")}</span>
         </div>

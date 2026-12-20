@@ -223,11 +223,11 @@ function ChannelForm({
       <SheetBody>
         {!editing ? <input type="hidden" name="platform" value={platform} /> : null}
         <Field label={t("Name")} htmlFor="ch-name">
-          <Input id="ch-name" name="name" defaultValue={editing?.name} placeholder={t("e.g. {example}", { example: "UzTech UK" })} maxLength={80} required autoFocus />
+          <Input id="ch-name" name="name" defaultValue={editing?.name} placeholder={t("e.g. {example}", { example: "Kodchilar Hub" })} maxLength={80} required autoFocus />
         </Field>
         {platform !== "telegram" ? (
           <Field label={t("Handle or link")} htmlFor="ch-handle">
-            <Input id="ch-handle" name="handle" defaultValue={editing?.handle ?? ""} placeholder="@uztech" maxLength={120} />
+            <Input id="ch-handle" name="handle" defaultValue={editing?.handle ?? ""} placeholder="@kodchilarhub" maxLength={120} />
           </Field>
         ) : editing?.handle ? (
           <p className="text-xs text-muted-foreground">

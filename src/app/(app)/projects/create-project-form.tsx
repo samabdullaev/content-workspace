@@ -38,7 +38,7 @@ export function CreateBrandForm({ onCancel, autoFocus = true }: { onCancel?: () 
         <Input
           id="brand-name"
           name="name"
-          placeholder={t("e.g. UzTech")}
+          placeholder={t("e.g. Kodchilar Hub")}
           required
           maxLength={80}
           autoFocus={autoFocus}

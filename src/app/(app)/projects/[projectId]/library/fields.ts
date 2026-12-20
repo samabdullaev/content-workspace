@@ -58,7 +58,7 @@ export const KIND_COPY: Record<
     nameLabel: "Name",
     namePlaceholder: "Header, Footer, Event block…",
     textLabel: "Text (inserted exactly as written)",
-    textPlaceholder: "🇺🇿 UzTech - IT Hamjamiyati 🇬🇧",
+    textPlaceholder: "🇺🇿 Kodchilar Hub - IT Hamjamiyati",
     empty: "Fixed headers, footers and event blocks are part of a channel's identity. Save them once; Postbrain inserts them verbatim, and the AI won't improvise its own. Star one with “Add to every new post” to make it a signature.",
   },
   glossary: {

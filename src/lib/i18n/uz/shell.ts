@@ -144,7 +144,7 @@ export const shell: Record<string, string> = {
 
   // ---------- New brand form ----------
   "Brand name": "Brend nomi",
-  "e.g. UzTech": "masalan, UzTech",
+  "e.g. Kodchilar Hub": "masalan, Kodchilar Hub",
   "What kind of brand is it?": "Bu qanday brend?",
   Industry: "Soha",
   "(optional)": "(ixtiyoriy)",

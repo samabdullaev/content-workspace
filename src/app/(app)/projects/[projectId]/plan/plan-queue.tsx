@@ -64,7 +64,7 @@ export function FailedRow({ projectId, item, channel, canEdit }: { projectId: st
 
 // ---------- paste a plan ----------
 
-const EXAMPLE = "2026-12-22\tWhy we started UzTech\tStories\tPhoto from the first meetup\n24.12.2026\t3 tools we use every day\tTips";
+const EXAMPLE = "2026-12-22\tWhy we started Kodchilar Hub\tStories\tPhoto from the first meetup\n24.12.2026\t3 tools we use every day\tTips";
 
 export function ImportDialog({ projectId, rubrics, today, open, onOpenChange }: { projectId: string; rubrics: Rubric[]; today: string; open: boolean; onOpenChange: (open: boolean) => void }) {
   return (

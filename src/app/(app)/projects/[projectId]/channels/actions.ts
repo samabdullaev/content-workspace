@@ -141,7 +141,7 @@ export async function lookupChannel(projectId: string, input: string): Promise<{
   const access = await requireEditor(projectId);
   if ("error" in access) return { error: access.error };
   const username = normaliseChannelUsername(String(input ?? "").slice(0, 200));
-  if (!username) return { error: t("Enter the channel's public @username or t.me link, for example @UzTechUK.") };
+  if (!username) return { error: t("Enter the channel's public @username or t.me link, for example @kodchilarhub.") };
 
   try {
     const chat = await getChat(username);
@@ -194,7 +194,7 @@ export async function verifyAndConnect(
   const t = await getT();
   if (!idSchema.safeParse(channelId).success) return { error: t("Channel not found."), step: 1 };
   const username = normaliseChannelUsername(String(input ?? "").slice(0, 200));
-  if (!username) return { error: t("Enter the channel's public @username, for example @UzTechUK."), step: 1 };
+  if (!username) return { error: t("Enter the channel's public @username, for example @kodchilarhub."), step: 1 };
 
   const access = await requireEditor(projectId);
   if ("error" in access) return { error: access.error };
