@@ -60,7 +60,7 @@ Matches the final 7-slide deck (Sun 20 Dec, after the "4 минуты на сц�
 > This is a founder setting up her brand. Six questions, and Postbrain writes her brand brain and pillars. Three drafts, in her voice. She changes the first line. *(pause)* Postbrain turns that edit into a rule for every next post. She approves, the month gets planned, and here it is, live in the channel.
 
 **04 Proof [2:20–3:00]** *(update from `/admin` + Vercel Analytics just before)*
-> In 48 hours: 11 people signed up, 10 brands, 4 posts published to real channels, [__] visits. *(pause)* No payments yet: the beta is free until the end of January.
+> In 48 hours: 12 people signed up, 11 brands, 5 posts published to real channels, [__] visits. *(pause)* No payments yet: the beta is free until the end of January.
 
 **05 Business [3:00–3:30]**
 > Our first customers are founders. Uzbekistan has more than 3,500 IT Park tech companies and about 950 startups, up 37 percent in a year, and the government wants 5,000 startups by 2030. At 115 thousand soʻm a month, the 3,500 alone are about 400 thousand dollars a year. Our first goal is 350 paying customers, one in ten: about 40 thousand dollars a year. Our AI cost is two to three dollars per customer, so about 70 percent is profit. After founders: small businesses, creators and the rest of Central Asia.
