@@ -91,7 +91,9 @@ async function wait(label, fn) {
 try {
   // 2. Sign in
   mark("scene", "sign-in");
-  await page.goto(`${BASE}/login?tab=sign-in`);
+  await page.goto(`${BASE}/login?tab=sign-in`, { waitUntil: "networkidle" });
+  // The video starts here: before this the browser shows a blank page while sign-in loads.
+  mark("scene", "start");
   await page.getByRole("tab").nth(1).click();
   await page.locator('input[type="email"]').fill(EMAIL);
   await page.locator('input[type="password"]').fill(PASSWORD);

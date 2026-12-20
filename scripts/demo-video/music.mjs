@@ -23,7 +23,7 @@ if (!existsSync(track)) {
 const duration = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video]).toString().trim());
 const FADE_IN = 1;
 const FADE_OUT = 2.5;
-// Social platforms play at about -14 LUFS; -16 keeps the bed lively without clipping on phone speakers.
+// Target -16 LUFS; with fades the result measures about -14 LUFS, where social platforms play.
 const audio = `[1:a]atrim=0:${duration.toFixed(3)},asetpts=PTS-STARTPTS,afade=t=in:d=${FADE_IN},afade=t=out:st=${(duration - FADE_OUT).toFixed(3)}:d=${FADE_OUT},loudnorm=I=-16:TP=-1.5:LRA=11[a]`;
 execFileSync(
   "ffmpeg",

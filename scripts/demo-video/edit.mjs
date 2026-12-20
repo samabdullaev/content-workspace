@@ -20,7 +20,8 @@ const LABEL = LANG === "uz" ? "AI ishlamoqda Â· tezlashtirilgan" : "AI at work Â
 
 // Segments between wait markers: [start, end, speed].
 const segments = [];
-let cursor = 0;
+// Start at the "start" marker: before it the browser shows a blank page while the first one loads.
+let cursor = markers.find((m) => m.kind === "scene" && m.label === "start")?.at ?? 0;
 for (const m of markers) {
   if (m.kind === "wait-start") {
     if (m.at > cursor) segments.push({ from: cursor, to: m.at, speed: 1, label: false });
