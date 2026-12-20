@@ -282,7 +282,6 @@ export function AppSidebar({ project, projects, user, setup = null, role = null 
               mode="action"
               side="top"
               align="end"
-              short
               compact={sidebarState === "collapsed"}
               className="h-8 shrink-0 px-2 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
             />

@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckIcon, ChevronDownIcon } from "lucide-react";
+import { ChevronDownIcon } from "lucide-react";
 import { useTransition } from "react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { setUiLanguage } from "@/lib/i18n/actions";
@@ -40,7 +40,7 @@ export function Flag({ locale, className }: { locale: Locale; className?: string
 }
 
 /**
- * Language switch: flag + name + chevron, a menu with both languages.
+ * Language switch: flag + "EN" / "UZ" + chevron; the menu lists flag, full name and code.
  * - mode "link" (landing, sign-in): full navigation to /uz or /en?next=…, so the proxy sets the cookie.
  * - mode "action" (inside the app): saves on the profile with setUiLanguage and re-renders.
  */
@@ -49,7 +49,6 @@ export function LanguageMenu({
   mode,
   next,
   compact = false,
-  short = false,
   className,
   align = "end",
   side = "bottom",
@@ -60,8 +59,6 @@ export function LanguageMenu({
   next?: string;
   /** Flag only (collapsed sidebar, tight headers). */
   compact?: boolean;
-  /** Flag + "EN" / "UZ" instead of the full name. */
-  short?: boolean;
   className?: string;
   align?: "start" | "end";
   side?: "top" | "bottom";
@@ -91,15 +88,21 @@ export function LanguageMenu({
         )}
       >
         <Flag locale={locale} />
-        {compact ? null : <span className={short ? "text-xs font-medium" : undefined}>{short ? locale.toUpperCase() : LOCALE_LABELS[locale]}</span>}
+        {compact ? null : <span className="text-xs font-semibold tracking-wide">{locale.toUpperCase()}</span>}
         {compact ? null : <ChevronDownIcon className="size-3.5 opacity-60" />}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={align} side={side} className="w-44">
+      <DropdownMenuContent align={align} side={side} className="w-48">
         {LOCALES.map((l) => (
-          <DropdownMenuItem key={l} lang={l} onClick={() => choose(l)} className="gap-2.5">
+          <DropdownMenuItem
+            key={l}
+            lang={l}
+            onClick={() => choose(l)}
+            aria-current={l === locale ? "true" : undefined}
+            className={cn("gap-2.5 py-2", l === locale && "bg-foreground/[0.05] font-medium")}
+          >
             <Flag locale={l} />
             <span className="flex-1">{LOCALE_LABELS[l]}</span>
-            {l === locale ? <CheckIcon className="size-4" aria-label="✓" /> : null}
+            <span className="text-xs font-medium text-muted-foreground">{l.toUpperCase()}</span>
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>
